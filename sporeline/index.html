@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sporeline: Colony Wars</title>
+<meta name="claude:search" content="Sporeline is a real-time tower wars strategy game where glowing mushroom colonies grow spores and you drag from your colonies to send swarms that capture neutral and rival colonies. Rival AI colonies fight back across ten night-forest maps with spore spires that shoot passing swarms. Similar to tower conquest and base capture mobile games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lively, glowing, quick-to-grasp strategy arcade
+   IDEA: a forest floor at night where mushroom colonies wage spore wars, a field biologist's lamp-lit map
+   PICTURE: the live battlefield canvas, glowing caps and drifting swarms, top of the page
+   COLOUR and TYPE: one night palette in both themes; deep moss ground, cyan for you, magenta / amber / lime for rivals; Lilita One + Nunito
+   LAYOUT: title row with level and controls, faction tug bar, board, hint line; menus are overlays on the board; portrait board on phones */
+:root{color-scheme:dark;--bg:#0c120f;--panel:#16201b;--line:#2a3a31;--ink:#eaf2e6;--dim:#9fb3a4;--p1:#3fe0ff;--p2:#ff4fa8;--p3:#ffb23f;--p4:#b6f24a;--neu:#8b9a8f}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#18251d,var(--bg) 70%) fixed;color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+.wrap{max-width:1100px;margin:0 auto;padding:10px max(2vw,10px) 24px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:8px}
+h1{font:400 clamp(26px,4vw,38px)/1.05 'Lilita One',Impact,sans-serif;margin:0;color:var(--p1);text-shadow:0 0 18px #3fe0ff55;letter-spacing:.5px}
+#lvlName{font-weight:800;color:var(--dim)}
+.ctl{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+button{font:800 15px Nunito,sans-serif;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:12px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer}
+button:hover{border-color:#41594a}button:focus-visible{outline:3px solid var(--p1);outline-offset:2px}
+.go{background:var(--p1);color:#04202a;border-color:var(--p1)}.go:hover{border-color:#fff}
+.tug{display:flex;height:12px;border-radius:8px;overflow:hidden;background:var(--panel);border:1px solid var(--line);margin-bottom:8px}
+.tug i{display:block;height:100%;transition:width .4s}
+.board{position:relative;border-radius:16px;overflow:hidden;border:2px solid var(--line);box-shadow:0 14px 40px #0009;aspect-ratio:16/10;background:#101a14;touch-action:none;user-select:none;-webkit-user-select:none}
+.board.tall{aspect-ratio:10/15;max-height:78vh;margin-inline:auto}
+.board canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#up{position:absolute;transform:translate(-50%,0);background:#0d1a14ee;border-color:var(--p1);color:var(--p1);font-size:14px;padding:0 12px;white-space:nowrap;z-index:2}
+#up:disabled{opacity:.5;border-color:var(--line);color:var(--dim)}
+.ovl{position:absolute;inset:0;display:none;place-items:center;background:#08100ccc;text-align:center;padding:14px;overflow:auto;z-index:3}
+.ovl.on{display:grid}
+.ovl h2{font:400 clamp(28px,6vw,52px)/1.05 'Lilita One',sans-serif;margin:0 0 6px;color:var(--p1);text-wrap:balance}
+.ovl p{margin:0 auto 14px;color:var(--dim);max-width:46ch}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-width:560px;margin:0 auto 14px}
+.lv{display:grid;place-items:center;gap:0;padding:8px 4px;min-height:64px;font:400 22px 'Lilita One',sans-serif}
+.lv small{font:800 13px Nunito,sans-serif;color:var(--p3);letter-spacing:1px}
+.lv:disabled{opacity:.35;cursor:not-allowed}
+.lv.cur{border-color:var(--p1)}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.hint{color:var(--dim);font-size:14px;margin:8px 2px 0}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--dim);margin-top:4px}
+.legend b{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+@media(max-width:600px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.ctl button{padding:0 10px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Sporeline</h1>
+  <span id="lvlName">Level 1</span>
+  <div class="ctl">
+    <button id="bSpeed" aria-label="Game speed">1×</button>
+    <button id="bPause" aria-label="Pause">Pause</button>
+    <button id="bRestart">Restart</button>
+    <button id="bMenu">Levels</button>
+  </div>
+</header>
+<div class="tug" id="tug" aria-label="Share of spores by colony"></div>
+<div class="board" id="board">
+  <canvas id="cv"></canvas>
+  <button id="up" hidden></button>
+  <div class="ovl on" id="ovl"></div>
+</div>
+<p class="hint">Drag from your colony to any other one to send half its spores. Swipe across several of yours first to send them together. Tap your colony to grow it bigger. Spires shoot enemy swarms that pass nearby.</p>
+<div class="legend"><span><b style="background:var(--p1)"></b>You</span><span><b style="background:var(--p2)"></b>Rosecap</span><span><b style="background:var(--p3)"></b>Ember</span><span><b style="background:var(--p4)"></b>Lichen</span><span><b style="background:var(--neu)"></b>Wild (neutral)</span></div>
+</div>
+<script>
+{
+const COL=['#8b9a8f','#3fe0ff','#ff4fa8','#ffb23f','#b6f24a'];
+const NAMES=['Wild','You','Rosecap','Ember','Lichen'];
+const RATE=[0,1.1,1.7,2.4],CAP=[0,40,70,110],UPC=[0,12,25];
+// node: [x,y,owner,count,level,type] x,y in 0..1 on a 16:10 field; type c=colony s=spire
+const LV=[
+{n:'First spores',ai:4.5,par:60,m:[[.1,.5,1,20,1],[.9,.5,2,20,1],[.32,.25,0,6,1],[.32,.75,0,6,1],[.5,.5,0,12,2],[.68,.25,0,6,1],[.68,.75,0,6,1]]},
+{n:'The fork',ai:3,par:75,m:[[.08,.5,1,20,1],[.92,.2,2,15,1],[.92,.8,2,15,1],[.3,.5,0,8,1],[.55,.3,0,10,1],[.55,.7,0,10,1],[.75,.5,0,14,1,'s'],[.3,.15,0,5,1],[.3,.85,0,5,1]]},
+{n:'Ring of caps',ai:2.8,par:90,m:[[.5,.5,0,30,3],[.12,.5,1,22,1],[.88,.5,2,22,1],[.3,.2,0,8,1],[.7,.2,0,8,1],[.3,.8,0,8,1],[.7,.8,0,8,1],[.5,.12,0,12,1,'s'],[.5,.88,0,12,1,'s']]},
+{n:'Two rivals',ai:2.8,par:110,m:[[.1,.85,1,25,1],[.9,.85,2,25,1],[.5,.12,3,25,1],[.5,.55,0,20,2],[.28,.6,0,8,1],[.72,.6,0,8,1],[.33,.28,0,8,1],[.67,.28,0,8,1],[.5,.88,0,10,1,'s']]},
+{n:'Narrow crossing',ai:2.4,par:100,m:[[.08,.25,1,20,1],[.08,.75,1,12,1],[.92,.25,2,15,1],[.92,.75,2,20,1],[.5,.5,0,25,1,'s'],[.3,.5,0,10,2],[.7,.5,0,10,2],[.28,.12,0,6,1],[.72,.88,0,6,1]]},
+{n:'Fortress',ai:2.4,par:130,m:[[.08,.5,1,30,2],[.25,.2,0,6,1],[.25,.8,0,6,1],[.4,.5,0,10,1],[.85,.5,2,40,3],[.7,.3,2,15,1,'s'],[.7,.7,2,15,1,'s'],[.6,.12,0,8,1],[.6,.88,0,8,1]]},
+{n:'Scattered isles',ai:2.2,par:130,m:[[.1,.15,1,20,1],[.9,.85,2,20,1],[.1,.85,0,10,1],[.9,.15,0,10,1],[.35,.35,0,8,1],[.65,.65,0,8,1],[.35,.7,0,12,2],[.65,.3,0,12,2],[.5,.5,0,18,1,'s'],[.22,.5,0,5,1],[.78,.5,0,5,1]]},
+{n:'Three-way bloom',ai:2.4,par:150,m:[[.5,.88,1,25,1],[.12,.15,2,25,1],[.88,.15,3,25,1],[.5,.45,0,30,3],[.3,.6,0,8,1],[.7,.6,0,8,1],[.5,.15,0,10,1],[.25,.4,0,6,1,'s'],[.75,.4,0,6,1,'s'],[.2,.85,0,8,1],[.8,.85,0,8,1]]},
+{n:'Outnumbered',ai:2,par:160,m:[[.08,.5,1,35,2],[.5,.12,2,20,1],[.5,.88,3,20,1],[.92,.5,4,20,1],[.3,.3,0,8,1],[.3,.7,0,8,1],[.7,.3,0,8,1],[.7,.7,0,8,1],[.5,.5,0,20,2,'s']]},
+{n:'Spire maze',ai:1.8,par:180,m:[[.07,.85,1,30,1],[.93,.15,2,30,2],[.93,.85,3,25,1],[.25,.6,0,8,1],[.25,.25,0,10,1],[.5,.4,0,14,1,'s'],[.5,.75,0,14,1,'s'],[.75,.5,0,20,2],[.42,.1,0,6,1],[.6,.92,0,6,1],[.75,.25,2,10,1,'s']]}
+];
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),board=$('board'),ovl=$('ovl'),upB=$('up');
+let W=1000,H=625,tall=false,dpr=1,nodes=[],packs=[],fx=[],cur=0,state='menu',speed=1,t=0,aiT=[],sel=[],drag=null,tapSel=null,bg=null;
+let prog;try{prog=JSON.parse(localStorage.getItem('sporeline')||'{}')}catch(e){prog={}}
+prog.stars=prog.stars||[];
+const save=()=>{try{localStorage.setItem('sporeline',JSON.stringify(prog))}catch(e){}};
+const unlocked=i=>i===0||prog.stars[i-1]>0;
+const pos=(x,y)=>tall?[60+y*(W-120),H-60-x*(H-120)]:[60+x*(W-120),60+y*(H-120)];
+
+function layout(){
+  tall=board.parentElement.clientWidth<600;
+  board.classList.toggle('tall',tall);
+  W=tall?640:1000;H=tall?960:625;
+  const r=board.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);
+  cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);
+  for(const n of nodes)[n.x,n.y]=pos(n.u,n.v);
+  bg=null;placeUp();
+}
+function makeBg(){
+  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+  const gr=g.createRadialGradient(W/2,H/2,50,W/2,H/2,Math.max(W,H)*.7);gr.addColorStop(0,'#1b2a20');gr.addColorStop(1,'#0b130e');
+  g.fillStyle=gr;g.fillRect(0,0,W,H);
+  let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+  for(let i=0;i<70;i++){g.fillStyle=`rgba(${60+rnd()*40|0},${90+rnd()*50|0},${60+rnd()*30|0},${.04+rnd()*.07})`;g.beginPath();g.ellipse(rnd()*W,rnd()*H,10+rnd()*60,6+rnd()*30,rnd()*3,0,7);g.fill()}
+  for(let i=0;i<220;i++){g.fillStyle=`rgba(200,255,210,${rnd()*.18})`;g.beginPath();g.arc(rnd()*W,rnd()*H,rnd()*1.6+.3,0,7);g.fill()}
+  for(let i=0;i<14;i++){const x=rnd()*W,y=rnd()*H;g.strokeStyle='rgba(90,120,90,.18)';g.lineWidth=2;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+rnd()*80-40,y+rnd()*80-40,x+rnd()*160-80,y+rnd()*160-80);g.stroke()}
+  return c;
+}
+function load(i){
+  cur=i;const L=LV[i];
+  nodes=L.m.map((a,k)=>({id:k,u:a[0],v:a[1],owner:a[2],n:a[3],lvl:a[4],type:a[5]||'c',cd:0,pulse:0,x:0,y:0}));
+  packs=[];fx=[];sel=[];drag=null;tapSel=null;t=0;aiT=[0,0,.5,1.2,1.9,2.6];
+  layout();$('lvlName').textContent=`Level ${i+1}: ${L.n}`;
+  state='play';ovl.classList.remove('on');$('bPause').textContent='Pause';
+}
+const rad=n=>(n.type==='s'?24:20+n.lvl*7)*(tall?1.45:1);
+function send(src,dst,frac){
+  const k=Math.floor(src.n*frac);if(k<1||src===dst)return;
+  src.n-=k;const d=Math.hypot(dst.x-src.x,dst.y-src.y),sr=rad(src);
+  packs.push({o:src.owner,n:k,to:dst,x:src.x+(dst.x-src.x)/d*sr,y:src.y+(dst.y-src.y)/d*sr,ph:Math.random()*6});
+}
+function upgrade(n){
+  if(n.type!=='c'||n.lvl>=3||n.n<UPC[n.lvl])return false;
+  n.n-=UPC[n.lvl];n.lvl++;n.pulse=1;return true;
+}
+function arrive(p){
+  const d=p.to;d.pulse=.6;
+  if(d.owner===p.o){d.n+=p.n;return}
+  d.n-=p.n;
+  if(d.n<0){d.n=-d.n;d.owner=p.o;fx.push({x:d.x,y:d.y,r:rad(d),c:COL[p.o],t:0});if(d.lvl>1&&d.type==='c')d.lvl--;if(sel.includes(d))sel=sel.filter(x=>x!==d);if(tapSel===d)tapSel=null}
+}
+function aiThink(o,diff){
+  const mine=nodes.filter(n=>n.owner===o);if(!mine.length)return;
+  // upgrade sometimes
+  for(const n of mine)if(n.type==='c'&&n.lvl<3&&n.n>UPC[n.lvl]+14&&Math.random()<.35){upgrade(n);return}
+  let best=null,bs=-1;
+  for(const tg of nodes){
+    if(tg.owner===o)continue;
+    const srcs=mine.filter(s=>s.n>=6).sort((a,b)=>Math.hypot(a.x-tg.x,a.y-tg.y)-Math.hypot(b.x-tg.x,b.y-tg.y)).slice(0,3);
+    let avail=0,dist=0,use=[];
+    for(const s of srcs){const dd=Math.hypot(s.x-tg.x,s.y-tg.y);avail+=Math.floor(s.n*.6);use.push(s);dist=Math.max(dist,dd);
+      const need=tg.n+(tg.owner?RATE[tg.lvl]*dist/80:0)+3+pressure(tg,o);
+      if(avail>need){const val=(tg.type==='s'?1.3:tg.lvl)*(tg.owner===1?1.25+diff*.1:1)*(tg.owner?1.1:1);const sc=val*100/(dist+120)/(1+need/40);if(sc>bs){bs=sc;best={tg,use:use.slice(),need}}break}}
+  }
+  if(best){let left=best.need;for(const s of best.use){const k=Math.min(Math.floor(s.n*.6),Math.ceil(left));if(k>0){send(s,best.tg,k/s.n);left-=k}if(left<=0)break}return}
+  // reinforce the most threatened node
+  const th=mine.map(n=>[n,pressure(n,o)-n.n]).sort((a,b)=>b[1]-a[1])[0];
+  if(th&&th[1]>0){const s=mine.filter(m=>m!==th[0]&&m.n>10).sort((a,b)=>b.n-a.n)[0];if(s)send(s,th[0],.5)}
+}
+function pressure(n,o){let p=0;for(const k of packs)if(k.to===n&&k.o!==o)p+=k.n;else if(k.to===n&&k.o===o)p-=k.n;return Math.max(0,p)}
+function step(dt){
+  t+=dt;
+  for(const n of nodes){
+    n.pulse=Math.max(0,n.pulse-dt*2);
+    if(!n.owner)continue;
+    if(n.type==='c'){const c=CAP[n.lvl];if(n.n<c)n.n=Math.min(c,n.n+RATE[n.lvl]*dt);else n.n=Math.max(c,n.n-dt*1.5)}
+    else{if(n.n<30)n.n+=.45*dt;n.cd-=dt;
+      if(n.cd<=0){let tg=null,bd=150;for(const p of packs){if(p.o===n.owner)continue;const d=Math.hypot(p.x-n.x,p.y-n.y);if(d<bd){bd=d;tg=p}}
+        if(tg){tg.n-=1;n.cd=.5;fx.push({b:1,x:n.x,y:n.y-14,x2:tg.x,y2:tg.y,c:COL[n.owner],t:0})}}}
+  }
+  for(const p of packs){const dx=p.to.x-p.x,dy=p.to.y-p.y,d=Math.hypot(dx,dy),sp=95*dt;
+    if(d<=rad(p.to)+sp){arrive(p);p.n=0}else{p.x+=dx/d*sp;p.y+=dy/d*sp}}
+  for(let i=0;i<packs.length;i++)for(let j=i+1;j<packs.length;j++){const a=packs[i],b=packs[j];
+    if(a.o!==b.o&&a.n>0&&b.n>0&&Math.abs(a.x-b.x)<(tall?22:16)&&Math.abs(a.y-b.y)<(tall?22:16)){const m=Math.min(a.n,b.n);a.n-=m;b.n-=m;fx.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,r:6,c:'#fff',t:0})}}
+  packs=packs.filter(p=>p.n>0);
+  for(const f of fx)f.t+=dt;fx=fx.filter(f=>f.t<(f.b?.15:.6));
+  const L=LV[cur];
+  for(let o=2;o<=4;o++){if(!alive(o))continue;aiT[o]-=dt;if(aiT[o]<=0){aiT[o]=L.ai*(.8+Math.random()*.4);aiThink(o,cur)}}
+  if(tapSel&&tapSel.owner!==1){tapSel=null}
+  const foes=[2,3,4].some(alive);
+  if(!foes)end(true);else if(!alive(1))end(false);
+}
+const alive=o=>nodes.some(n=>n.owner===o)||packs.some(p=>p.o===o);
+function end(win){
+  state='over';upB.hidden=true;
+  let st=0;if(win){const par=LV[cur].par;st=t<=par?3:t<=par*1.6?2:1;prog.stars[cur]=Math.max(prog.stars[cur]||0,st);save()}
+  const m=Math.floor(t/60),s=String(Math.floor(t%60)).padStart(2,'0');
+  ovl.innerHTML=win?`<div><h2>Colony secured</h2><p>${'★'.repeat(st)}${'☆'.repeat(3-st)} in ${m}:${s}. Finish under ${Math.floor(LV[cur].par/60)}:${String(LV[cur].par%60).padStart(2,'0')} for three stars.</p><div class="row">${cur<LV.length-1?'<button class="go" data-a="next">Next level</button>':''}<button data-a="again">Play again</button><button data-a="menu">All levels</button></div>${cur===LV.length-1?'<p style="margin-top:14px">You cleared every map. Try for three stars on each.</p>':''}</div>`
+  :`<div><h2 style="color:var(--p2)">Overgrown</h2><p>Your last colony fell after ${m}:${s}. Grab the nearby wild caps early, and grow before you strike.</p><div class="row"><button class="go" data-a="again">Try again</button><button data-a="menu">All levels</button></div></div>`;
+  ovl.classList.add('on');
+}
+function menu(){
+  state='menu';upB.hidden=true;
+  ovl.innerHTML=`<div><h2>Spore wars</h2><p>Every glowing cap breeds spores. Send swarms to take wild and rival colonies. Take every rival colony to win.</p><div class="grid">${LV.map((l,i)=>`<button class="lv${i===cur?' cur':''}" data-l="${i}" ${unlocked(i)?'':'disabled'} aria-label="Level ${i+1}">${i+1}<small>${prog.stars[i]?'★'.repeat(prog.stars[i]):unlocked(i)?'new':'locked'}</small></button>`).join('')}</div><div class="row"><button class="go" data-l="${Math.max(0,Math.min(LV.length-1,prog.stars.filter(Boolean).length))}">Play</button></div></div>`;
+  ovl.classList.add('on');
+}
+ovl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.l)load(+b.dataset.l);else if(b.dataset.a==='next')load(cur+1);else if(b.dataset.a==='again')load(cur);else if(b.dataset.a==='menu')menu();else if(b.dataset.a==='resume')pause()});
+function pause(){if(state==='play'){state='paused';upB.hidden=true;$('bPause').textContent='Resume';ovl.innerHTML='<div><h2>Paused</h2><div class="row"><button class="go" data-a="resume">Resume</button><button data-a="menu">All levels</button></div></div>';ovl.classList.add('on')}
+  else if(state==='paused'){state='play';$('bPause').textContent='Pause';ovl.classList.remove('on')}}
+$('bPause').onclick=pause;
+$('bRestart').onclick=()=>load(cur);
+$('bMenu').onclick=menu;
+$('bSpeed').onclick=()=>{speed=speed===1?2:1;$('bSpeed').textContent=speed+'×'};
+document.addEventListener('keydown',e=>{if(e.key==='p'||e.key===' '){e.preventDefault();pause()}if(e.key==='r')load(cur)});
+// input
+function pt(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]}
+function hit(x,y){let b=null,bd=1e9;for(const n of nodes){const d=Math.hypot(n.x-x,n.y-y);if(d<rad(n)+(tall?24:16)&&d<bd){bd=d;b=n}}return b}
+cv.addEventListener('pointerdown',e=>{if(state!=='play')return;const[x,y]=pt(e);const n=hit(x,y);
+  drag={x,y,sx:x,sy:y,moved:false,start:n};
+  if(n&&n.owner===1)sel=[n];else sel=[];
+  cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const[x,y]=pt(e);drag.x=x;drag.y=y;
+  if(Math.hypot(x-drag.sx,y-drag.sy)>12)drag.moved=true;
+  if(sel.length){const n=hit(x,y);if(n&&n.owner===1&&!sel.includes(n)&&drag.moved){const last=sel[sel.length-1];sel.push(n)}}});
+function release(e){if(!drag)return;const d=drag;drag=null;const n=hit(d.x,d.y);
+  if(d.moved&&sel.length){
+    // dropping back on a selected own node: last one in the chain is the target if no other target
+    let tg=n,srcs=sel.slice();
+    if(tg&&srcs.includes(tg)){if(srcs[srcs.length-1]===tg&&srcs.length>1){srcs.pop()}else tg=null}
+    if(tg)for(const s of srcs)send(s,tg,.5);
+    sel=[];tapSel=null;placeUp();return}
+  // tap
+  sel=[];
+  if(tapSel&&n&&n!==tapSel){send(tapSel,n,.5);tapSel=null}
+  else if(n&&n.owner===1&&n!==tapSel)tapSel=n;
+  else tapSel=null;
+  placeUp()}
+cv.addEventListener('pointerup',release);cv.addEventListener('pointercancel',()=>{drag=null;sel=[]});
+function placeUp(){
+  const n=tapSel;if(!n||state!=='play'){upB.hidden=true;return}
+  const r=cv.getBoundingClientRect(),br=board.getBoundingClientRect();
+  upB.style.left=(n.x/W*r.width+r.left-br.left)+'px';
+  let top=(n.y-rad(n))/H*r.height-54;if(top<4)top=(n.y+rad(n)*1.6+(tall?34:26))/H*r.height;upB.style.top=top+'px';
+  if(n.type==='s'){upB.textContent='Spire: tap a target';upB.disabled=true}
+  else if(n.lvl>=3){upB.textContent='Max size: tap a target';upB.disabled=true}
+  else{upB.textContent=`Grow to size ${n.lvl+1} (${UPC[n.lvl]} spores)`;upB.disabled=n.n<UPC[n.lvl]}
+  upB.hidden=false;
+}
+upB.onclick=()=>{if(tapSel&&upgrade(tapSel)){tapSel=null;placeUp()}};
+// draw
+function drawNode(n){
+  const r=rad(n),c=COL[n.owner],g=ctx;
+  if(n===tapSel||sel.includes(n)){g.strokeStyle='#fff';g.lineWidth=3;g.setLineDash([6,6]);g.lineDashOffset=-t*20;g.beginPath();g.arc(n.x,n.y,r+10,0,7);g.stroke();g.setLineDash([])}
+  // glow
+  const gl=g.createRadialGradient(n.x,n.y,r*.3,n.x,n.y,r*2.2);gl.addColorStop(0,c+(n.owner?'55':'22'));gl.addColorStop(1,c+'00');g.fillStyle=gl;g.beginPath();g.arc(n.x,n.y,r*2.2,0,7);g.fill();
+  // shadow
+  g.fillStyle='#0006';g.beginPath();g.ellipse(n.x,n.y+r*.8,r*.75,r*.22,0,0,7);g.fill();
+  const p=1+n.pulse*.12;
+  if(n.type==='s'){
+    g.fillStyle='#d8e4d4';g.beginPath();g.moveTo(n.x-9,n.y+r*.7);g.lineTo(n.x-4,n.y-r*.9);g.lineTo(n.x+4,n.y-r*.9);g.lineTo(n.x+9,n.y+r*.7);g.fill();
+    const cg=g.createRadialGradient(n.x-3,n.y-r*1.1,2,n.x,n.y-r*.9,r*.7*p);cg.addColorStop(0,'#fff');cg.addColorStop(.35,c);cg.addColorStop(1,shade(c));
+    g.fillStyle=cg;g.beginPath();g.moveTo(n.x,n.y-r*1.9*p);g.lineTo(n.x+r*.6*p,n.y-r*.9);g.lineTo(n.x,n.y-r*.4);g.lineTo(n.x-r*.6*p,n.y-r*.9);g.fill();
+    if(n.owner){g.strokeStyle=c+'22';g.lineWidth=1.5;g.beginPath();g.arc(n.x,n.y,150,0,7);g.stroke()}
+  }else{
+    // stem
+    g.fillStyle='#e7eedd';g.beginPath();g.ellipse(n.x,n.y+r*.35,r*.42,r*.5,0,0,7);g.fill();
+    // cap
+    const cg=g.createRadialGradient(n.x-r*.35,n.y-r*.55,r*.1,n.x,n.y-r*.1,r*1.1*p);cg.addColorStop(0,'#ffffffcc');cg.addColorStop(.25,c);cg.addColorStop(1,shade(c));
+    g.fillStyle=cg;g.beginPath();g.ellipse(n.x,n.y-r*.1,r*p,r*.72*p,0,Math.PI,0);g.quadraticCurveTo(n.x,n.y+r*.35,n.x-r*p,n.y-r*.1);g.fill();
+    // spots by level
+    g.fillStyle='#ffffffaa';const sp=[[-.45,-.35,.14],[.35,-.45,.11],[0,-.62,.09],[-.1,-.2,.08],[.55,-.15,.08],[-.7,-.12,.07]];
+    for(let i=0;i<n.lvl*2;i++){const s=sp[i];g.beginPath();g.arc(n.x+s[0]*r,n.y+s[1]*r,s[2]*r,0,7);g.fill()}
+  }
+  // count
+  const S=tall?1.45:1;g.font=`400 ${(n.type==='s'?17:15+n.lvl*2)*S}px 'Lilita One',sans-serif`;g.textAlign='center';g.textBaseline='middle';
+  const ty=n.type==='s'?n.y+r+14*S:n.y+r*.95+8*S;
+  const txt=String(Math.floor(n.n)),tw=g.measureText(txt).width+12;
+  g.fillStyle='#0b120ecc';rr(n.x-tw/2,ty-11*S,tw,22*S,11*S);g.fill();g.strokeStyle=c;g.lineWidth=1.5;g.stroke();
+  g.fillStyle='#fff';g.fillText(txt,n.x,ty+1);
+}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function shade(h){const v=parseInt(h.slice(1),16);const f=x=>Math.floor(x*.35).toString(16).padStart(2,'0');return'#'+f(v>>16)+f(v>>8&255)+f(v&255)}
+function draw(){
+  const g=ctx;g.setTransform(cv.width/W,0,0,cv.height/H,0,0);
+  if(!bg)bg=makeBg();g.drawImage(bg,0,0);
+  // faint mycelium links between nearby nodes
+  g.strokeStyle='#ffffff0d';g.lineWidth=2;
+  for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){const a=nodes[i],b=nodes[j];if(Math.hypot(a.x-b.x,a.y-b.y)<(tall?330:300)){g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke()}}
+  // drag lines
+  if(drag&&sel.length&&drag.moved){const tg=hit(drag.x,drag.y);const tx=tg&&!sel.includes(tg)?tg.x:drag.x,ty=tg&&!sel.includes(tg)?tg.y:drag.y;
+    g.strokeStyle=COL[1];g.lineWidth=4;g.setLineDash([10,8]);g.lineDashOffset=-t*40;
+    for(const s of sel){g.beginPath();g.moveTo(s.x,s.y);g.lineTo(tx,ty);g.stroke()}g.setLineDash([]);
+    if(tg&&!sel.includes(tg)){g.strokeStyle=tg.owner===1?COL[1]:'#ff6b6b';g.lineWidth=3;g.beginPath();g.arc(tg.x,tg.y,rad(tg)+12,0,7);g.stroke()}}
+  if(tapSel&&!drag){g.strokeStyle=COL[1]+'30';g.lineWidth=2;for(const n of nodes)if(n!==tapSel){g.beginPath();g.arc(n.x,n.y,rad(n)+8,0,7);g.stroke()}}
+  for(const n of [...nodes].sort((a,b)=>a.y-b.y))drawNode(n);
+  // swarms
+  for(const p of packs){const c=COL[p.o],k=Math.min(14,Math.ceil(p.n/2)+1);g.fillStyle=c;g.shadowColor=c;g.shadowBlur=8;
+    for(let i=0;i<k;i++){const S=tall?1.45:1,a=i*2.4+t*3+p.ph,rr=(2+Math.sqrt(i)*3.2)*S;g.beginPath();g.arc(p.x+Math.cos(a)*rr,p.y+Math.sin(a)*rr,2.6*S,0,7);g.fill()}
+    g.shadowBlur=0;g.font=`400 ${tall?19:13}px 'Lilita One',sans-serif`;g.fillStyle='#fff';g.textAlign='center';g.fillText(p.n,p.x,p.y-(tall?24:16))}
+  for(const f of fx){if(f.b){g.strokeStyle=f.c;g.globalAlpha=1-f.t/.15;g.lineWidth=2.5;g.beginPath();g.moveTo(f.x,f.y);g.lineTo(f.x2,f.y2);g.stroke()}
+    else{g.globalAlpha=1-f.t/.6;g.strokeStyle=f.c;g.lineWidth=4;g.beginPath();g.arc(f.x,f.y,f.r+f.t*60,0,7);g.stroke()}g.globalAlpha=1}
+}
+function tug(){
+  const s=[0,0,0,0,0];for(const n of nodes)if(n.owner)s[n.owner]+=n.n;for(const p of packs)s[p.o]+=p.n;
+  const tot=s.reduce((a,b)=>a+b,0)||1;
+  $('tug').innerHTML=s.map((v,i)=>v>0?`<i style="width:${v/tot*100}%;background:${COL[i]}" title="${NAMES[i]}"></i>`:'').join('');
+}
+let last=performance.now(),tugT=0;
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(state==='play'){step(dt*speed);tugT-=dt;if(tugT<=0){tugT=.3;tug();if(tapSel)placeUp()}}
+  if(nodes.length)draw();
+  requestAnimationFrame(loop);
+}
+const ro=new ResizeObserver(layout);ro.observe(board);
+load(0);state='menu';menu();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
