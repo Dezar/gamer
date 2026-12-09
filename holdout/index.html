@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Holdout: Zombie Defense</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tense, playful night-siege arcade game
+   IDEA: a survivor's field map at night, towers bolted along the road, a lab for what comes next
+   PICTURE: the live battlefield canvas itself, top of the page
+   COLOUR and TYPE: one night palette in both themes; hazard orange accent, blood red for lives, violet for XP; Bungee + Rubik
+   LAYOUT: stats bar, board, then shop and tower panel; menu and lab are full screens; stacks on phones */
+:root{color-scheme:dark;--bg:#11140f;--panel:#1c211a;--line:#2f3829;--ink:#ece7d6;--dim:#a9a690;--acc:#ff7a1a;--red:#e2463a;--xp:#c9a7ff}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:12px max(2vw,10px) 28px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:10px}
+h1{font:400 clamp(24px,4vw,36px)/1.05 Bungee,Impact,sans-serif;margin:0;color:var(--acc)}
+h2{font:400 clamp(22px,3.4vw,30px)/1.1 Bungee,sans-serif;margin:0}
+.stats{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font:400 17px Bungee,sans-serif;white-space:nowrap}
+.chip small{font:600 12px Rubik,sans-serif;color:var(--dim);margin-right:6px}
+#lives{color:var(--red)}.xpc{color:var(--xp)}
+.board{position:relative;border-radius:14px;overflow:hidden;border:2px solid var(--line);box-shadow:0 10px 30px #0008;aspect-ratio:16/10;background:#1d2618;touch-action:none}
+.board canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ovl{position:absolute;inset:0;display:none;place-items:center;background:#0b0d09cc;text-align:center;padding:16px}
+.ovl.on{display:grid}
+.ovl h2{font-size:clamp(24px,5vw,44px);color:var(--acc);margin-bottom:6px}
+.ovl p{margin:0 0 14px;color:var(--dim)}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:12px;margin-top:12px}
+.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;align-content:start}
+.tw{background:var(--panel);border:2px solid var(--line);border-radius:12px;color:var(--ink);padding:8px 4px;cursor:pointer;display:grid;justify-items:center;align-content:center;gap:2px;font:600 13px Rubik,sans-serif;min-height:44px}
+.tw canvas{width:44px;height:44px}
+.tw b{font:400 14px Bungee,sans-serif;color:var(--acc)}
+.tw.sel{border-color:var(--acc);background:#2a2416}
+.tw:disabled{opacity:.45;cursor:not-allowed}
+.side{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px;align-content:start}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>button{flex:1}
+button{font:600 15px Rubik,sans-serif;min-height:44px;border-radius:10px;border:2px solid var(--line);background:#262d22;color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.on{border-color:var(--acc);color:var(--acc)}
+.go{background:var(--acc);border-color:var(--acc);color:#1a0f04;font-weight:700}
+.go:disabled,.buy:disabled{background:#3a3226;border-color:#3a3226;color:#8d7f6c;cursor:default}
+#info{font-size:14px;color:var(--dim);min-height:64px}
+#info h3{margin:0 0 2px;color:var(--ink);font:400 16px Bungee,sans-serif}
+.help{font-size:13px;color:var(--dim);margin-top:12px}
+.hero{display:grid;gap:6px;margin:8px 0 18px}.hero p{margin:0;color:var(--dim);max-width:62ch}
+.maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid;align-content:start}
+.card>canvas{width:100%;aspect-ratio:16/10;display:block;border-bottom:1px solid var(--line)}
+.card .in{padding:12px 14px;display:grid;gap:8px}
+.card h3{margin:0;font:400 18px Bungee,sans-serif}
+.card p{margin:0;color:var(--dim);font-size:14px}
+.card.lock>canvas{filter:grayscale(1) brightness(.5)}
+.labbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:22px 0 12px}
+.lab{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.lab .card{padding:12px 14px;gap:10px}
+.lt{display:flex;gap:12px;align-items:center}.lt canvas{width:56px;height:56px;flex:none}
+.lt h3{margin:0}.lt .xpc{font:400 15px Bungee,sans-serif}
+.rs{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;border-top:1px solid var(--line);padding-top:8px}
+.rs b{font-weight:600}.rs small{color:var(--dim);font-size:13px;grid-column:1}
+.pips{color:var(--acc);letter-spacing:2px;font-size:12px;margin-left:6px}
+.buy{background:#2d2640;border-color:#4a3d6e;color:var(--xp);min-width:118px;grid-row:span 2;grid-column:2;grid-row-start:1}
+@media(max-width:760px){.bar{grid-template-columns:minmax(0,1fr)}.stats{margin-left:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section id="menu">
+  <div class="hero"><h1 style="font-size:clamp(36px,7vw,60px)">Holdout</h1><p>Hold the road for 50 waves to beat a map. Every tower earns experience as it fights. Spend it in the research lab to unlock new towers and stronger upgrades. Research is saved on this device.</p></div>
+  <div class="maps" id="maps"></div>
+  <div class="labbar"><h2>Research lab</h2><span class="chip"><small>XP to spend</small><span class="xpc" id="xpTot">0</span></span></div>
+  <div class="row" style="max-width:420px"><button class="go" id="toLab">Open research lab</button></div>
+</section>
+
+<section id="labS" hidden>
+  <div class="labbar" style="margin-top:4px"><h2>Research lab</h2><button id="labBack">Back to maps</button></div>
+  <p class="help" style="margin:-4px 0 14px">Each tower earns its own XP from the damage it deals. New towers are researched with XP from the tower they grow out of.</p>
+  <div class="lab" id="lab"></div>
+</section>
+
+<section id="game" hidden>
+<header>
+  <h1 id="mapName">Holdout</h1>
+  <div class="stats">
+    <span class="chip"><small>Cash</small><span id="cash">0</span></span>
+    <span class="chip"><small>Lives</small><span id="lives">0</span></span>
+    <span class="chip"><small>Wave</small><span id="wave">0</span></span>
+    <span class="chip"><small>XP</small><span class="xpc" id="runXp">0</span></span>
+  </div>
+</header>
+<div class="board" id="board">
+  <canvas id="cv"></canvas>
+  <div class="ovl" id="ovl"><div><h2 id="ovT"></h2><p id="ovP"></p><div class="row" style="justify-content:center"><button class="go" id="ovB"></button><button id="ovB2"></button></div></div></div>
+</div>
+<div class="bar">
+  <div class="shop" id="shop"></div>
+  <div class="side">
+    <div id="info"></div>
+    <div class="row" id="tact" hidden><button class="go" id="upB">Upgrade</button><button id="sellB" style="flex:0 1 auto">Sell</button></div>
+    <button class="go" id="startB">Start wave 1</button>
+    <div class="row"><button id="autoB">Auto: off</button><button id="spdB">Speed 1×</button><button id="menuB">Menu</button></div>
+  </div>
+</div>
+<p class="help">Prototype art is drawn in code and kept in one place, so a sprite pack can replace it later. Keys: 1 to 7 pick towers, space starts a wave, Esc cancels.</p>
+</section>
+</div>
+<script>
+{
+const XPK=.2,T=60,COLS=16,ROWS=10,W=T*COLS,H=T*ROWS,MAXW=50,UNLOCK_AT=25;
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+
+// MAPS: paths in tile coordinates. Several paths means several entrances.
+const MAPS=[
+  {id:'farm',name:'Farm Road',hard:1,grass:['#2e3b25','#1a2215'],rc:['#2a2117','#6b5638','#7a6443'],paths:[[[-1,2],[3,2],[3,7],[7,7],[7,1],[11,1],[11,8],[14,8],[14,4],[16,4]]]},
+  {id:'town',name:'Downtown',hard:1.15,grass:['#34372f','#1c1e19'],rc:['#141516','#3c3f44','#474b50'],paths:[[[-1,8],[2,8],[2,1],[6,1],[6,5],[9,5],[9,1],[13,1],[13,6],[10,6],[10,8],[16,8]]]},
+  {id:'cross',name:'Crossroads',hard:1.1,grass:['#3b3324','#1f1a12'],rc:['#2b1d12','#7a5a3a','#8c6a46'],paths:[[[-1,1],[7,1],[7,4],[12,4],[12,8],[16,8]],[[-1,8],[3,8],[3,6],[9,6],[9,8],[16,8]]]}
+];
+// TOWERS: stats per in-run level (5 levels; levels 4 and 5 need research).
+const TW={
+  rifle:{name:'Rifle Nest',cost:100,up:[90,180,400,800],dmg:[2,3,5,8,13],rate:[.45,.35,.25,.2,.15],range:[2.6,2.9,3.3,3.5,3.8],note:'Fast single shots'},
+  cannon:{name:'Mortar',cost:175,up:[150,275,550,1000],dmg:[5,8,14,24,40],rate:[1.5,1.3,1.1,1,.9],range:[2.4,2.7,3,3.2,3.4],splash:[.9,1.1,1.3,1.5,1.7],note:'Blast hits groups'},
+  frost:{name:'Cryo Vent',cost:125,up:[100,200,400,750],dmg:[.5,1,2,4,7],rate:[1,.9,.8,.7,.6],range:[1.8,2.1,2.4,2.6,2.9],slow:[.5,.4,.3,.25,.2],note:'Slows everything near it',from:'rifle',unl:150},
+  sniper:{name:'Sniper Post',cost:200,up:[180,350,700,1200],dmg:[12,20,35,60,100],rate:[2,1.7,1.4,1.2,1],range:[5,6,7,8,9],note:'Long range, aims at the toughest zombie',from:'rifle',unl:400},
+  flame:{name:'Flamethrower',cost:220,up:[180,350,700,1200],dmg:[1.2,2,3.2,5,8],rate:[.15,.15,.15,.15,.15],range:[1.6,1.8,2,2.2,2.4],note:'Burns everything in a cone, weak on armor',from:'cannon',unl:400},
+  tesla:{name:'Tesla Coil',cost:250,up:[200,350,700,1200],dmg:[3,5,8,13,20],rate:[1.2,1,.8,.7,.6],range:[2.4,2.6,3,3.2,3.4],chain:[3,4,6,8,10],note:'Arcs jump between zombies',from:'frost',unl:500},
+  rail:{name:'Railgun',cost:450,up:[400,800,1500,2500],dmg:[40,70,120,200,320],rate:[3,2.7,2.4,2.1,1.8],range:[4,4.5,5,5.5,6],note:'Pierces a whole line and ignores armor',from:'sniper',unl:1500}
+};
+const KEYS=Object.keys(TW);
+// RESEARCH: per tower, paid with that tower's XP.
+const RES=[
+  {k:'dmg',name:'Hollow points',desc:'+12% damage per level',cost:[60,150,300,600,1200]},
+  {k:'rate',name:'Quick loader',desc:'+10% fire rate per level',cost:[100,300,800]},
+  {k:'range',name:'Better optics',desc:'+8% range per level',cost:[80,240,700]},
+  {k:'cost',name:'Salvage parts',desc:'8% cheaper to build per level',cost:[100,300,800]},
+  {k:'t4',name:'Level 4 upgrade',desc:'Adds a 4th in-game upgrade',cost:[400]},
+  {k:'t5',name:'Level 5 upgrade',desc:'Adds a 5th in-game upgrade',cost:[1500],need:'t4'}
+];
+const ZT={
+  walker:{name:'Walker',hp:6,spd:.9,cash:5,hurt:1,r:13,shirt:'#5d6a7a'},
+  runner:{name:'Runner',hp:4,spd:1.8,cash:6,hurt:1,r:11,shirt:'#8a4b3a'},
+  brute:{name:'Brute',hp:30,spd:.6,cash:15,hurt:2,r:19,shirt:'#5a4a6e'},
+  armored:{name:'Riot zombie',hp:20,spd:.7,cash:14,hurt:2,r:16,shirt:'#4b5560',armor:1},
+  boss:{name:'Abomination',hp:300,spd:.45,cash:100,hurt:10,r:30,shirt:'#3b2a4a'}
+};
+
+// SAVE: research progress on this device
+const SKEY='holdout-v2';
+let P={xp:{},res:{},unl:['rifle','cannon'],best:{},beat:[]};
+try{const s=JSON.parse(localStorage.getItem(SKEY));if(s&&s.xp)P=Object.assign(P,s)}catch(e){}
+function save(){try{localStorage.setItem(SKEY,JSON.stringify(P))}catch(e){}}
+const R=(t,k)=>(P.res[t]&&P.res[t][k])||0;
+const xpOf=t=>Math.floor(P.xp[t]||0);
+const fmt=n=>Math.floor(n).toLocaleString('en-US');
+const costOf=t=>Math.round(TW[t].cost*(1-.08*R(t,'cost')));
+const maxLvl=t=>2+R(t,'t4')+R(t,'t5');
+
+// ART: every sprite is drawn here. To use a sprite pack, replace these with ctx.drawImage calls.
+const ART={
+  tower(g,type,lvl,ang,t){
+    g.save();
+    g.fillStyle='#0006';g.beginPath();g.ellipse(2,6,25,20,0,0,7);g.fill();
+    g.fillStyle='#4a4f45';rr(g,-24,-24,48,48,9);g.fill();
+    g.fillStyle='#5f665a';rr(g,-24,-24,48,44,9);g.fill();
+    g.strokeStyle='#7d8576';g.lineWidth=2;rr(g,-23,-23,46,42,8);g.stroke();
+    for(let i=0;i<=lvl;i++){g.fillStyle=i>2?'#c9a7ff':'#ffb347';g.beginPath();g.arc(-16+i*8,15,3,0,7);g.fill()}
+    if(type==='frost'){
+      const p=1+Math.sin(t*3)*.08;g.fillStyle='#7fd3ff33';g.beginPath();g.arc(0,-3,20*p,0,7);g.fill();
+      g.fillStyle='#bfe9ff';poly(g,0,-3,13,6,t*.5);g.fill();g.fillStyle='#e9f8ff';poly(g,0,-3,6,6,-t);g.fill();
+    }else if(type==='tesla'){
+      g.fillStyle='#3a3550';g.beginPath();g.arc(0,-3,15,0,7);g.fill();
+      g.strokeStyle='#c8a650';g.lineWidth=3;for(let i=0;i<3;i++){g.beginPath();g.arc(0,-3,13-i*4,0,7);g.stroke()}
+      g.fillStyle='#d9c2ff';g.shadowColor='#b48cff';g.shadowBlur=12+Math.sin(t*9)*5;g.beginPath();g.arc(0,-3,5,0,7);g.fill();
+    }else{
+      g.translate(0,-3);g.rotate(ang);
+      if(type==='rifle'){g.fillStyle='#2b2f26';g.fillRect(4,-3,22+lvl*3,6);ball(g,12,'#6b7a3a','#87994a')}
+      else if(type==='cannon'){g.fillStyle='#22241f';g.fillRect(2,-7,20+lvl*2,14);g.fillStyle='#3a3d36';g.fillRect(18+lvl*2,-8,5,16);ball(g,15,'#45483f','#5d6155')}
+      else if(type==='sniper'){g.fillStyle='#1c1d1a';g.fillRect(2,-2,34,4);g.fillStyle='#2f3a44';g.fillRect(-2,-7,14,4);ball(g,11,'#3e4a36','#55634a')}
+      else if(type==='flame'){g.fillStyle='#2a2522';g.fillRect(4,-4,16,8);g.fillStyle='#ff8a3a';g.fillRect(19,-5,4,10);g.fillStyle='#a3362a';rr(g,-14,-12,16,24,6);g.fill();ball(g,9,'#5a5048','#71665c')}
+      else if(type==='rail'){g.fillStyle='#24303a';g.fillRect(0,-8,32,5);g.fillRect(0,3,32,5);g.fillStyle='#5fd0ff';g.fillRect(4,-2,26,4);ball(g,13,'#2e3d4b','#47607a')}
+    }
+    g.restore();
+  },
+  zombie(g,z,t){
+    const d=ZT[z.type],r=d.r,wob=Math.sin(t*8*d.spd+z.seed)*.18;
+    g.save();g.translate(z.x,z.y);
+    g.fillStyle='#0005';g.beginPath();g.ellipse(3,r*.6,r*1.05,r*.55,0,0,7);g.fill();
+    g.rotate(z.a+wob*.4);
+    const skin=z.flash>0?'#ffffff':z.type==='boss'?'#8a7aa0':'#7fa35a';
+    g.fillStyle=skin;g.fillRect(r*.2,-r*.85,r*1.1,r*.32);g.fillRect(r*.2+wob*6,r*.53,r*1.1,r*.32);
+    g.fillStyle=z.flash>0?'#fff':d.shirt;g.beginPath();g.ellipse(0,0,r*.62,r,0,0,7);g.fill();
+    g.fillStyle='#0003';g.beginPath();g.ellipse(-r*.15,r*.2,r*.4,r*.6,0,0,7);g.fill();
+    if(d.armor){g.fillStyle='#9aa4ad';g.fillRect(-r*.4,-r*.9,r*.5,r*1.8)}
+    g.fillStyle=skin;g.beginPath();g.arc(r*.25,0,r*.52,0,7);g.fill();
+    if(d.armor){g.fillStyle='#808a93';g.beginPath();g.arc(r*.2,0,r*.54,Math.PI*.5,Math.PI*1.5);g.fill()}
+    g.fillStyle=z.type==='boss'?'#ff3b3b':'#e9f27a';g.beginPath();g.arc(r*.55,-r*.18,r*.1,0,7);g.arc(r*.55,r*.18,r*.1,0,7);g.fill();
+    g.restore();
+    if(z.slow>0){g.strokeStyle='#7fd3ffaa';g.lineWidth=2;g.beginPath();g.arc(z.x,z.y,r+4,0,7);g.stroke()}
+    if(z.hp<z.max){const w=Math.max(24,r*2);g.fillStyle='#000a';g.fillRect(z.x-w/2,z.y-r-12,w,5);g.fillStyle=z.hp/z.max>.4?'#7bd65a':'#e2463a';g.fillRect(z.x-w/2,z.y-r-12,w*z.hp/z.max,5)}
+  }
+};
+function ball(g,r,a,b){g.fillStyle=a;g.beginPath();g.arc(0,0,r,0,7);g.fill();g.fillStyle=b;g.beginPath();g.arc(-2,-2,r*.58,0,7);g.fill()}
+function rr(g,x,y,w,h,r){g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h)}
+function poly(g,x,y,r,n,a){g.beginPath();for(let i=0;i<n;i++){const q=a+i*Math.PI*2/n;g[i?'lineTo':'moveTo'](x+Math.cos(q)*r,y+Math.sin(q)*r)}g.closePath()}
+function icon(c,type){const g=c.getContext('2d');const k=c.width/60;g.setTransform(k,0,0,k,c.width/2,c.width/2+2*k);ART.tower(g,type,0,-Math.PI/4,0)}
+
+// Map geometry and backdrop, built once per map
+function posAt(p,d){for(const s of p.seg){if(d<=s.s+s.l){const t=(d-s.s)/s.l;return[s.a[0]+(s.b[0]-s.a[0])*t,s.a[1]+(s.b[1]-s.a[1])*t,Math.atan2(s.b[1]-s.a[1],s.b[0]-s.a[0])]}}const s=p.seg[p.seg.length-1];return[s.b[0],s.b[1],0]}
+function segDist(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy;let t=l?((px-ax)*dx+(py-ay)*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-ax-dx*t,py-ay-dy*t)}
+function prep(m){
+  if(m.bg)return m;
+  m.P=m.paths.map(wp=>{const pts=wp.map(([c,r])=>[c*T+T/2,r*T+T/2]),seg=[];let len=0;
+    for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]);seg.push({a,b,l,s:len});len+=l}return{pts,seg,len}});
+  m.road=new Set();
+  for(const wp of m.paths)for(let i=0;i<wp.length-1;i++){let[c,r]=wp[i];const[c2,r2]=wp[i+1];const dc=Math.sign(c2-c),dr=Math.sign(r2-r);
+    while(true){m.road.add(c+','+r);if(c===c2&&r===r2)break;c+=dc;r+=dr}}
+  const bg=m.bg=document.createElement('canvas');bg.width=W;bg.height=H;const g=bg.getContext('2d');
+  let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+  const grd=g.createRadialGradient(W/2,H/2,100,W/2,H/2,W*.7);grd.addColorStop(0,m.grass[0]);grd.addColorStop(1,m.grass[1]);g.fillStyle=grd;g.fillRect(0,0,W,H);
+  for(let i=0;i<900;i++){g.fillStyle=rnd()<.5?'#ffffff0d':'#0000001f';g.beginPath();g.arc(rnd()*W,rnd()*H,2+rnd()*9,0,7);g.fill()}
+  g.lineCap='round';g.lineJoin='round';
+  [.98,.84,.5].forEach((w,i)=>{g.strokeStyle=m.rc[i];g.lineWidth=T*w;for(const p of m.P){g.beginPath();p.pts.forEach((q,j)=>g[j?'lineTo':'moveTo'](q[0],q[1]));g.stroke()}});
+  for(const p of m.P)for(let i=0;i<300;i++){const q=posAt(p,rnd()*p.len);g.fillStyle=rnd()<.5?'#0000002a':'#ffffff1c';g.fillRect(q[0]+(rnd()-.5)*T*.75,q[1]+(rnd()-.5)*T*.75,2+rnd()*3,2+rnd()*3)}
+  for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++){if(m.road.has(c+','+r))continue;const k=rnd(),x=c*T+T/2,y=r*T+T/2;
+    if(k<.06){g.fillStyle='#55594f';rr(g,x-8,y-12,16,22,6);g.fill();g.fillStyle='#6d7266';g.fillRect(x-6,y-8,12,3)}
+    else if(k<.12){g.fillStyle='#00000033';g.beginPath();g.arc(x,y,12,0,7);g.arc(x+9,y+5,9,0,7);g.fill()}}
+  g.strokeStyle='#ffffff08';g.lineWidth=1;
+  for(let c=1;c<COLS;c++){g.beginPath();g.moveTo(c*T,0);g.lineTo(c*T,H);g.stroke()}
+  for(let r=1;r<ROWS;r++){g.beginPath();g.moveTo(0,r*T);g.lineTo(W,r*T);g.stroke()}
+  const ex=m.P[0].pts[m.P[0].pts.length-1];g.fillStyle='#6e4b2a';g.fillRect(W-22,ex[1]-50,14,100);g.fillStyle='#8a6038';for(let i=0;i<4;i++)g.fillRect(W-28,ex[1]-44+i*26,26,8);
+  g.font='bold 13px Rubik,sans-serif';g.fillStyle='#ffd27a';g.textAlign='right';g.fillText('SAFEHOUSE',W-32,ex[1]-40);
+  g.textAlign='left';g.fillStyle='#e0c99a';for(const p of m.P)g.fillText('THE HORDE',8,p.pts[0][1]-36);
+  return m;
+}
+
+// Game state
+let S=null,auto=false,M=null;
+function newRun(mi){
+  M=prep(MAPS[mi]);
+  S={mi,cash:250,lives:20,wave:0,live:false,queue:[],spawnT:0,zs:[],tws:[],shots:[],fx:[],sel:null,pick:null,hover:null,speed:S?S.speed:1,paused:false,over:false,t:0,autoT:3,runXp:0,pathN:0};
+  $('mapName').textContent=M.name;buildShop();show('game');$('ovl').classList.remove('on');ui(true);
+}
+function waveList(n){
+  const q=[],add=(type,k)=>{for(let i=0;i<k;i++)q.push(type)};
+  add('walker',Math.min(6+n*2,50));
+  if(n>=3)add('runner',Math.min(Math.floor(n*1.5),40));
+  if(n>=5)add('brute',Math.min(Math.floor((n-3)/2),25));
+  if(n>=12)add('armored',Math.min(Math.floor((n-10)*.7),25));
+  for(let i=q.length-1;i>0;i--){const j=(i*7+n*3)%(i+1);[q[i],q[j]]=[q[j],q[i]]}
+  if(n%10===0)add('boss',n/10);else if(n>40&&n%5===0)add('boss',1);
+  const m=(1+.2*(n-1)+.012*(n-1)**2)*M.hard;
+  return{q,m,val:1+.03*(n-1),gap:Math.max(.22,.75-n*.012),armor:2+Math.floor(n/8)};
+}
+function startWave(){if(!S||S.live||S.over||S.wave>=MAXW)return;S.wave++;Object.assign(S,waveList(S.wave),{spawnT:0,live:true});S.queue=S.q;ui()}
+function spawn(type){const d=ZT[type],hp=d.hp*S.m,p=M.P[S.pathN++%M.P.length];
+  S.zs.push({type,p,hp,max:hp,d:0,x:-40,y:p.pts[0][1],a:0,slow:0,slowK:1,flash:0,seed:Math.random()*9,armor:d.armor?S.armor:0,val:d.cash*S.val})}
+function stat(tw,k){let v=TW[tw.type][k][tw.lvl];
+  if(k==='dmg')v*=1+.12*R(tw.type,'dmg');if(k==='rate')v/=1+.1*R(tw.type,'rate');if(k==='range')v*=1+.08*R(tw.type,'range');return v}
+function gain(tw,v){if(!tw||v<=0)return;tw.xp+=v;S.runXp+=v;P.xp[tw.type]=(P.xp[tw.type]||0)+v}
+function hit(z,d,tw,pierce){if(z.dead)return;const dd=pierce?d:Math.max(d*.2,d-z.armor);const dealt=Math.min(dd,z.hp);z.hp-=dd;z.flash=.06;
+  gain(tw,dealt/z.max*z.val*XPK);
+  if(z.hp<=0){z.dead=true;tw&&tw.kills++;S.cash+=Math.round(z.val);S.fx.push({k:'splat',x:z.x,y:z.y,r:ZT[z.type].r,ttl:.6,max:.6})}}
+
+function update(dt){
+  S.t+=dt;
+  if(auto&&!S.live&&!S.over&&S.wave<MAXW){S.autoT-=dt;if(S.autoT<=0)startWave()}
+  if(S.live&&S.queue.length){S.spawnT-=dt;if(S.spawnT<=0){spawn(S.queue.shift());S.spawnT=S.gap}}
+  for(const z of S.zs){
+    const k=z.slow>0?z.slowK:1;z.slow-=dt;z.flash-=dt;
+    z.d+=ZT[z.type].spd*T*k*dt;const p=posAt(z.p,z.d);z.x=p[0];z.y=p[1];z.a=p[2];
+    if(z.d>=z.p.len){z.dead=true;S.lives-=ZT[z.type].hurt;S.fx.push({k:'hurt',ttl:.4,max:.4})}
+  }
+  for(const tw of S.tws){
+    tw.cd-=dt;const Rg=stat(tw,'range')*T;
+    const inR=S.zs.filter(z=>!z.dead&&Math.hypot(z.x-tw.x,z.y-tw.y)<=Rg);
+    if(tw.type==='frost'){if(tw.cd<=0&&inR.length){tw.cd=stat(tw,'rate');S.fx.push({k:'ring',x:tw.x,y:tw.y,r:Rg,ttl:.5,max:.5});
+      for(const z of inR){if(z.slow<=0)gain(tw,.05*z.val*XPK);z.slow=1.3;z.slowK=Math.max(z.type==='boss'?.6:0,TW.frost.slow[tw.lvl]);hit(z,stat(tw,"dmg"),tw)}}continue}
+    if(!inR.length)continue;
+    const tg=tw.type==='sniper'?inR.reduce((a,b)=>b.hp>a.hp?b:a):inR.reduce((a,b)=>b.d>a.d?b:a);
+    const want=Math.atan2(tg.y-tw.y,tg.x-tw.x);const da=((want-tw.ang+Math.PI*3)%(Math.PI*2))-Math.PI;tw.ang+=da*Math.min(1,dt*14);
+    if(tw.cd>0)continue;tw.cd=stat(tw,'rate');const dmg=stat(tw,'dmg');
+    const mx=tw.x+Math.cos(tw.ang)*26,my=tw.y-3+Math.sin(tw.ang)*26;
+    if(tw.type==='rifle'||tw.type==='sniper'){hit(tg,dmg,tw);S.fx.push({k:'tracer',x:mx,y:my,x2:tg.x,y2:tg.y,w:tw.type==='sniper'?3:2,ttl:.08,max:.08})}
+    else if(tw.type==='cannon'){S.shots.push({tw,sx:tw.x,sy:tw.y-3,x:tw.x,y:tw.y,tx:tg.x,ty:tg.y,p:0,dur:Math.hypot(tg.x-tw.x,tg.y-tw.y)/420+.15,dmg,sp:stat(tw,'splash')*T})}
+    else if(tw.type==='flame'){for(const z of inR){const a=Math.atan2(z.y-tw.y,z.x-tw.x);const d=Math.abs(((a-want+Math.PI*3)%(Math.PI*2))-Math.PI);if(d<.5||z===tg)hit(z,dmg,tw)}
+      S.fx.push({k:'flame',x:tw.x,y:tw.y-3,a:want,r:Rg,ttl:.15,max:.15})}
+    else if(tw.type==='rail'){const ex=tw.x+Math.cos(want)*Rg*1.6,ey=tw.y+Math.sin(want)*Rg*1.6;
+      for(const z of S.zs)if(!z.dead&&segDist(z.x,z.y,tw.x,tw.y,ex,ey)<ZT[z.type].r+8)hit(z,dmg,tw,true);
+      S.fx.push({k:'beam',x:mx,y:my,x2:ex,y2:ey,ttl:.25,max:.25})}
+    else if(tw.type==='tesla'){let cur=tg,d=dmg;const pts=[[tw.x,tw.y-3]],done=new Set();
+      for(let i=0;i<TW.tesla.chain[tw.lvl]&&cur;i++){done.add(cur);pts.push([cur.x,cur.y]);hit(cur,d,tw);d*=.85;
+        let best=null,bd=T*1.8;for(const z of S.zs){if(z.dead||done.has(z))continue;const dd=Math.hypot(z.x-cur.x,z.y-cur.y);if(dd<bd){bd=dd;best=z}}cur=best}
+      S.fx.push({k:'arc',pts,ttl:.15,max:.15})}
+  }
+  for(const s of S.shots){s.p+=dt/s.dur;const t=Math.min(1,s.p);s.x=s.sx+(s.tx-s.sx)*t;s.y=s.sy+(s.ty-s.sy)*t-Math.sin(t*Math.PI)*40;
+    if(s.p>=1){s.dead=true;S.fx.push({k:'boom',x:s.tx,y:s.ty,r:s.sp,ttl:.3,max:.3});for(const z of S.zs)if(!z.dead&&Math.hypot(z.x-s.tx,z.y-s.ty)<=s.sp)hit(z,s.dmg,s.tw)}}
+  for(const f of S.fx)f.ttl-=dt;
+  S.zs=S.zs.filter(z=>!z.dead);S.shots=S.shots.filter(s=>!s.dead);S.fx=S.fx.filter(f=>f.ttl>0);
+  if(S.lives<=0&&!S.over){S.lives=0;end(false)}
+  else if(S.live&&!S.queue.length&&!S.zs.length){S.live=false;S.autoT=3;S.cash+=25+S.wave*5;recordBest();save();if(S.wave>=MAXW)end(true)}
+  ui();
+}
+function recordBest(){const id=M.id;if(S.wave>(P.best[id]||0))P.best[id]=S.wave}
+function end(win){S.over=true;S.live=false;recordBest();if(win&&!P.beat.includes(M.id))P.beat.push(M.id);save();
+  overlay(win?'Map beaten':'Overrun',(win?'All 50 waves held on '+M.name+'. ':'The horde broke through on wave '+S.wave+'. ')+'Your towers earned '+fmt(S.runXp)+' XP for the research lab.','Research lab','Try again')}
+
+function draw(){
+  if(!S)return;
+  const dpr=Math.min(2,window.devicePixelRatio||1),w=Math.round(cv.clientWidth*dpr);if(!w)return;
+  if(cv.width!==w){cv.width=w;cv.height=Math.round(w*H/W)}
+  const k=cv.width/W;ctx.setTransform(k,0,0,k,0,0);ctx.drawImage(M.bg,0,0);
+  const h=S.hover;
+  if(S.pick&&h){const ok=canBuild(h.c,h.r);ctx.fillStyle=ok?'#ffffff22':'#e2463a44';ctx.fillRect(h.c*T,h.r*T,T,T);
+    if(ok){ctx.strokeStyle='#ffffff55';ctx.setLineDash([6,6]);ctx.beginPath();ctx.arc(h.c*T+T/2,h.r*T+T/2,TW[S.pick].range[0]*(1+.08*R(S.pick,'range'))*T,0,7);ctx.stroke();ctx.setLineDash([])}}
+  if(S.sel){ctx.fillStyle='#ffb34718';ctx.strokeStyle='#ffb34799';ctx.beginPath();ctx.arc(S.sel.x,S.sel.y,stat(S.sel,'range')*T,0,7);ctx.fill();ctx.stroke()}
+  for(const f of S.fx)if(f.k==='splat'){ctx.fillStyle='rgba(70,110,40,'+f.ttl/f.max*.7+')';ctx.beginPath();ctx.arc(f.x,f.y,f.r*(1.6-f.ttl/f.max*.6),0,7);ctx.fill()}
+  for(const z of S.zs)ART.zombie(ctx,z,S.t);
+  for(const tw of S.tws){ctx.save();ctx.translate(tw.x,tw.y);ART.tower(ctx,tw.type,tw.lvl,tw.ang,S.t);ctx.restore()}
+  for(const s of S.shots){ctx.fillStyle='#111';ctx.beginPath();ctx.arc(s.x,s.y,6,0,7);ctx.fill()}
+  for(const f of S.fx){const a=f.ttl/f.max;
+    if(f.k==='tracer'){ctx.strokeStyle='rgba(255,220,120,'+a+')';ctx.lineWidth=f.w;ctx.beginPath();ctx.moveTo(f.x,f.y);ctx.lineTo(f.x2,f.y2);ctx.stroke()}
+    else if(f.k==='beam'){ctx.strokeStyle='rgba(95,208,255,'+a+')';ctx.lineWidth=8*a+2;ctx.beginPath();ctx.moveTo(f.x,f.y);ctx.lineTo(f.x2,f.y2);ctx.stroke()}
+    else if(f.k==='boom'){ctx.fillStyle='rgba(255,140,40,'+a*.6+')';ctx.beginPath();ctx.arc(f.x,f.y,f.r*(1.2-a*.4),0,7);ctx.fill()}
+    else if(f.k==='flame'){const gr=ctx.createRadialGradient(f.x,f.y,10,f.x,f.y,f.r);gr.addColorStop(0,'rgba(255,220,90,'+a*.8+')');gr.addColorStop(1,'rgba(255,70,20,0)');ctx.fillStyle=gr;ctx.beginPath();ctx.moveTo(f.x,f.y);ctx.arc(f.x,f.y,f.r,f.a-.5,f.a+.5);ctx.closePath();ctx.fill()}
+    else if(f.k==='ring'){ctx.strokeStyle='rgba(127,211,255,'+a+')';ctx.lineWidth=3;ctx.beginPath();ctx.arc(f.x,f.y,f.r*(1-a*.7),0,7);ctx.stroke()}
+    else if(f.k==='arc'){ctx.strokeStyle='rgba(210,180,255,'+a+')';ctx.lineWidth=3;ctx.beginPath();f.pts.forEach((p,i)=>{if(!i)ctx.moveTo(p[0],p[1]);else{const q=f.pts[i-1];ctx.lineTo((p[0]+q[0])/2+(Math.random()-.5)*16,(p[1]+q[1])/2+(Math.random()-.5)*16);ctx.lineTo(p[0],p[1])}});ctx.stroke()}
+    else if(f.k==='hurt'){ctx.fillStyle='rgba(226,70,58,'+a*.35+')';ctx.fillRect(0,0,W,H)}}
+}
+let last=performance.now();
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(S&&!S.paused&&!S.over&&!$('game').hidden){for(let i=0;i<S.speed&&!S.over;i++)update(dt)}
+  if(!$('game').hidden)draw();requestAnimationFrame(loop)}
+
+// Input
+function tileAt(e){const r=cv.getBoundingClientRect();return{c:Math.floor((e.clientX-r.left)/r.width*COLS),r:Math.floor((e.clientY-r.top)/r.height*ROWS)}}
+const towerAt=(c,r)=>S.tws.find(t=>t.c===c&&t.r===r);
+const canBuild=(c,r)=>c>=0&&r>=0&&c<COLS&&r<ROWS&&!M.road.has(c+','+r)&&!towerAt(c,r);
+cv.addEventListener('pointermove',e=>{if(S)S.hover=tileAt(e)});
+cv.addEventListener('pointerleave',()=>{if(S)S.hover=null});
+cv.addEventListener('pointerdown',e=>{if(!S||S.over||S.paused)return;const{c,r}=tileAt(e);S.hover={c,r};const tw=towerAt(c,r);
+  if(tw){S.sel=tw;S.pick=null}
+  else if(S.pick&&canBuild(c,r)&&S.cash>=costOf(S.pick))build(S.pick,c,r);
+  else S.sel=null;
+  ui(true)});
+function build(type,c,r){const cost=costOf(type);S.cash-=cost;S.tws.push({type,c,r,x:c*T+T/2,y:r*T+T/2,lvl:0,cd:0,ang:-Math.PI/2,spent:cost,xp:0,kills:0});if(S.cash<cost)S.pick=null;S.sel=null}
+function upgrade(t){if(!t||t.lvl>=maxLvl(t.type))return false;const c=TW[t.type].up[t.lvl];if(S.cash<c)return false;S.cash-=c;t.spent+=c;t.lvl++;return true}
+
+// Screens
+function show(id){for(const s of['menu','labS','game'])$(s).hidden=s!==id;window.scrollTo(0,0);if(id==='menu')renderMenu();if(id==='labS')renderLab()}
+const unlockedMap=i=>i===0||(P.best[MAPS[i-1].id]||0)>=UNLOCK_AT;
+function renderMenu(){
+  $('xpTot').textContent=fmt(KEYS.reduce((a,k)=>a+(P.xp[k]||0),0));
+  $('maps').innerHTML=MAPS.map((m,i)=>{const ok=unlockedMap(i),b=P.best[m.id]||0;
+    return`<div class="card${ok?'':' lock'}"><canvas width="480" height="300"></canvas><div class="in"><h3>${m.name}</h3><p>${m.paths.length>1?'Two entrances. ':''}${ok?(P.beat.includes(m.id)?'Beaten. Best wave 50/50.':'Best wave '+b+'/50.'):'Reach wave '+UNLOCK_AT+' on '+MAPS[i-1].name+' to unlock.'}</p>
+    <button class="go" data-m="${i}" ${ok?'':'disabled'}>${ok?'Play '+m.name:'Locked'}</button></div></div>`}).join('');
+  $('maps').querySelectorAll('canvas').forEach((c,i)=>c.getContext('2d').drawImage(prep(MAPS[i]).bg,0,0,480,300));
+  $('maps').querySelectorAll('button[data-m]').forEach(b=>b.onclick=()=>newRun(+b.dataset.m));
+}
+function renderLab(){
+  $('lab').innerHTML=KEYS.map(k=>{const d=TW[k],has=P.unl.includes(k),x=xpOf(k);
+    let body='';
+    if(!has){const par=TW[d.from],pOk=P.unl.includes(d.from),can=pOk&&xpOf(d.from)>=d.unl;
+      body=`<div class="rs"><b>Research this tower</b><small>${d.note}. Costs ${fmt(d.unl)} ${par.name} XP (you have ${fmt(xpOf(d.from))}).</small><button class="buy" data-u="${k}" ${can?'':'disabled'}>${pOk?fmt(d.unl)+' XP':'Needs '+par.name}</button></div>`}
+    else body=RES.map(r=>{const L=R(k,r.k),max=r.cost.length,done=L>=max,need=r.need&&!R(k,r.need),c=r.cost[L];
+      return`<div class="rs"><b>${r.name}${max>1?`<span class="pips">${'●'.repeat(L)}${'○'.repeat(max-L)}</span>`:''}</b><small>${r.desc}</small><button class="buy" data-t="${k}" data-r="${r.k}" ${done||need||x<c?'disabled':''}>${done?'Done':need?'Needs level 4':fmt(c)+' XP'}</button></div>`}).join('');
+    return`<div class="card"><div class="lt"><canvas width="112" height="112"></canvas><div><h3>${d.name}</h3>${has?`<span class="xpc">${fmt(x)} XP</span>`:'<span class="help" style="margin:0">Not researched yet</span>'}</div></div>${body}</div>`}).join('');
+  $('lab').querySelectorAll('.lt canvas').forEach((c,i)=>icon(c,KEYS[i]));
+  $('lab').querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{const k=b.dataset.u,d=TW[k];if(xpOf(d.from)<d.unl)return;P.xp[d.from]-=d.unl;P.unl.push(k);save();renderLab()});
+  $('lab').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const k=b.dataset.t,r=RES.find(x=>x.k===b.dataset.r),L=R(k,r.k),c=r.cost[L];if(c==null||xpOf(k)<c)return;
+    P.xp[k]-=c;(P.res[k]=P.res[k]||{})[r.k]=L+1;save();renderLab()});
+}
+function buildShop(){
+  const ks=KEYS.filter(k=>P.unl.includes(k));
+  $('shop').innerHTML=ks.map(k=>`<button class="tw" data-k="${k}"><canvas width="88" height="88"></canvas>${TW[k].name}<b>$${costOf(k)}</b></button>`).join('');
+  $('shop').querySelectorAll('.tw').forEach(b=>{icon(b.querySelector('canvas'),b.dataset.k);b.onclick=()=>{S.pick=S.pick===b.dataset.k?null:b.dataset.k;S.sel=null;ui(true)}});
+}
+$('toLab').onclick=()=>show('labS');$('labBack').onclick=()=>show('menu');
+$('startB').onclick=()=>{if(auto&&!S.live)S.autoT=0;startWave()};
+$('autoB').onclick=()=>{auto=!auto;S.autoT=Math.min(S.autoT,3);ui(true)};
+const SPEEDS=[1,2,5,10];
+$('spdB').onclick=()=>{S.speed=SPEEDS[(SPEEDS.indexOf(S.speed)+1)%SPEEDS.length];ui(true)};
+$('menuB').onclick=()=>{S.paused=true;save();overlay('Paused','Leaving keeps all the XP your towers have earned, but this run ends.','Resume','Leave run');ui(true)};
+$('upB').onclick=()=>{upgrade(S.sel);ui(true)};
+$('sellB').onclick=()=>{const t=S.sel;if(!t)return;S.cash+=Math.floor(t.spent*.7);S.tws=S.tws.filter(x=>x!==t);S.sel=null;ui(true)};
+let ovA=null,ovC=null;
+function overlay(t,p,a,b){$('ovT').textContent=t;$('ovP').textContent=p;$('ovB').textContent=a;$('ovB2').textContent=b;$('ovl').classList.add('on');
+  if(S.over){ovA=()=>show('labS');ovC=()=>newRun(S.mi)}else{ovA=()=>{S.paused=false;$('ovl').classList.remove('on');ui(true)};ovC=()=>{save();S=Object.assign(S,{over:true});show('menu')}}}
+$('ovB').onclick=()=>ovA&&ovA();$('ovB2').onclick=()=>ovC&&ovC();
+
+let lastKey='';
+function ui(force){
+  if(!S)return;
+  const key=[S.cash,S.lives,S.wave,S.live,S.pick,S.sel&&S.sel.lvl,S.sel&&S.tws.indexOf(S.sel),S.speed,S.paused,S.over,auto,auto&&!S.live?Math.ceil(S.autoT):0,Math.floor(S.runXp)].join('|');
+  if(!force&&key===lastKey)return;lastKey=key;
+  $('cash').textContent='$'+fmt(S.cash);$('lives').textContent=S.lives;$('wave').textContent=S.wave+'/'+MAXW;$('runXp').textContent=fmt(S.runXp);
+  $('shop').querySelectorAll('.tw').forEach(b=>{b.classList.toggle('sel',S.pick===b.dataset.k);b.disabled=S.cash<costOf(b.dataset.k)&&S.pick!==b.dataset.k});
+  const sb=$('startB');sb.disabled=S.live||S.over;
+  sb.textContent=S.live?'Wave '+S.wave+' incoming':S.over?'Run over':auto?'Wave '+(S.wave+1)+' in '+Math.max(1,Math.ceil(S.autoT))+'s, tap to go now':'Start wave '+(S.wave+1);
+  $('autoB').textContent='Auto: '+(auto?'on':'off');$('autoB').classList.toggle('on',auto);$('autoB').setAttribute('aria-pressed',auto);
+  $('spdB').textContent='Speed '+S.speed+'×';$('spdB').classList.toggle('on',S.speed>1);
+  const info=$('info'),t=S.sel;$('tact').hidden=!t;
+  if(t){const d=TW[t.type],L=t.lvl,mx=maxLvl(t.type),nx=L<mx?L+1:null;
+    const sv=(k,l)=>{const o=t.lvl;t.lvl=l;const v=k==='dmg'||k==='range'?stat(t,k):d[k][l];t.lvl=o;return v};
+    const line=(lab,k,f)=>`${lab} ${f(sv(k,L))}${nx!=null?' → '+f(sv(k,nx)):''}`;
+    const r1=v=>Math.round(v*10)/10;
+    const extra=d.splash?line('Blast','splash',v=>v+' tiles'):d.slow?line('Slows to','slow',v=>Math.round(v*100)+'% speed'):d.chain?line('Chains','chain',v=>v):'';
+    info.innerHTML=`<h3>${d.name} · level ${L+1}</h3>${line('Damage','dmg',r1)}<br>${line('Range','range',v=>r1(v)+' tiles')}${extra?'<br>'+extra:''}<br><span class="xpc">${fmt(t.xp)} XP earned, ${t.kills} kills</span>`;
+    const up=$('upB');up.textContent=nx!=null?'Upgrade $'+fmt(d.up[L]):L<4?'Research level '+(L+2)+' in the lab':'Max level';up.disabled=nx==null||S.cash<d.up[L];$('sellB').textContent='Sell $'+fmt(t.spent*.7)}
+  else if(S.pick){const d=TW[S.pick];info.innerHTML=`<h3>${d.name}</h3>${d.note}. Tap an empty tile to build it.`}
+  else info.innerHTML='<h3>Pick a tower</h3>Choose a tower, then tap an empty tile next to the road to build it. Tap a built tower to upgrade or sell it.';
+}
+document.addEventListener('keydown',e=>{if(!S||$('game').hidden)return;if(e.target.tagName==='BUTTON'&&(e.key===' '||e.key==='Enter'))return;
+  if(e.key===' '){e.preventDefault();startWave()}
+  if(e.key==='Escape'){S.pick=null;S.sel=null;ui(true)}
+  const n=+e.key;if(n>=1&&n<=9){const b=$('shop').querySelectorAll('.tw')[n-1];if(b)b.click()}});
+document.addEventListener('visibilitychange',save);
+show('menu');requestAnimationFrame(loop);
+// Test hook for automated balance checks
+window.__H={get S(){return S},P,update,startWave,build,upgrade,canBuild,costOf,maxLvl,newRun,TW,save,setAuto:v=>auto=v};
+}
+</script>
+<a href="../" aria-label="Arcade home" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:2147483647;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font:16px/30px system-ui;text-align:center;text-decoration:none">⌂</a></body>
+</html>

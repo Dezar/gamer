@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gamer Arcade</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1b1f3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Arcade">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#1b1f3a;color:#fff;padding:env(safe-area-inset-top) 16px 24px}
+h1{text-align:center;margin:24px 0 4px}#st{text-align:center;opacity:.75;font-size:14px;margin-bottom:20px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;max-width:700px;margin:0 auto}
+a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:90px;border-radius:16px;background:#2c3363;color:#fff;text-decoration:none;font-weight:700;font-size:18px;padding:10px}
+a:active{background:#ff4d6d}
+</style></head><body>
+<h1>🎮 Arcade</h1><div id="st">Getting ready…</div>
+<div class="g">
+<a href="holdout/">Holdout<br>Zombie Defense</a>
+<a href="podhop/">Pod Hop</a>
+<a href="ringfort/">Ringfort</a>
+<a href="shardlands/">Shardlands</a>
+<a href="sporeline/">Sporeline<br>Colony Wars</a>
+<a href="squadrun/">Horde Lane</a>
+<a href="sudoku/">Sudoku</a>
+</div>
+<script>
+const st=document.getElementById('st');
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{st.textContent='✅ All 7 games saved for offline play';}).catch(e=>{st.textContent='Offline save failed: '+e;});
+}else st.textContent='Offline mode not supported in this browser';
+</script>
+</body></html>

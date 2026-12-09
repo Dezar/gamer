@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shardlands</title>
+<meta name="claude:search" content="Shardlands is a turn-based territory conquest strategy game played against computer generals. Reinforce your lands, attack neighbours with dice battles, trade cards for bonus armies and hold whole regions for extra troops. Maps are generated from a seed in four shapes: one continent, twin continents, an archipelago and a ring around an inner sea. A war-table style board game in the vein of classic world-domination games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Rubik:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a general's night war table; tense, clear, playful
+   IDEA: a painted campaign map of generated isles, banners in player colours, dice rolled on the table edge
+   PICTURE: the live map itself, generated per seed, with army counts on every territory
+   COLOUR: deep sea teal ground in both themes, ivory ink, coral for actions, six banner colours for the players
+   TYPE: Cinzel for names and numbers of the realm, Rubik for everything you read
+   LAYOUT: map + action bar on the left, campaign panel on the right; on phones the map turns portrait, then actions, then panel */
+:root{color-scheme:dark;--bg:#0a1c24;--panel:#11303b;--panel2:#0d2630;--line:#245362;--ink:#eef4ef;--dim:#a4c2c3;--acc:#ff7a59;--gold:#ffe08a}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1280px;margin:0 auto;padding:10px max(2vw,12px) 28px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:10px}
+h1{font:900 clamp(26px,4vw,38px)/1.05 Cinzel,Georgia,serif;margin:0;letter-spacing:.01em}
+h1 span{color:var(--acc)}
+h3{font:700 17px/1.2 Cinzel,Georgia,serif;margin:16px 0 8px}
+h3:first-child{margin-top:0}
+.hctl{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:600;font-size:15px;display:flex;gap:8px;align-items:center;white-space:nowrap}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:0 0 0 2px #0006}
+select,input[type=text]{font:16px Rubik,sans-serif;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:14px;align-items:start}
+.stage{display:grid;gap:10px}
+.board{--ar:1.5625;position:relative;aspect-ratio:var(--ar);width:min(100%,calc((100svh - 200px) * var(--ar)));min-width:min(100%,300px);margin:0 auto;border-radius:14px;overflow:hidden;border:2px solid var(--line);background:#0b2c3c;box-shadow:0 12px 30px #0009;touch-action:manipulation}
+.board canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ovC{cursor:pointer}
+.tip{position:absolute;pointer-events:none;background:#071419ee;border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:13px;line-height:1.35;white-space:nowrap;display:none;z-index:2}
+.ovl{position:absolute;inset:0;display:none;place-items:center;background:#06141acc;text-align:center;padding:16px;z-index:3}
+.ovl.on{display:grid}
+.ovl h2{font:900 clamp(28px,6vw,52px)/1.05 Cinzel,serif;margin:0 0 8px;color:var(--gold)}
+.ovl p{margin:0 0 16px;color:var(--dim)}
+.act{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:66px}
+.act .msg{flex:1 1 220px;font-size:15px}
+.act .msg b{font-weight:700}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:600 15px Rubik,sans-serif;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--dim)}
+.btn:focus-visible,.seg button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#230b03}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#2a1d00}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-wrap:wrap}
+.seg button{min-height:44px;min-width:44px;padding:0 12px;background:var(--panel2);color:var(--dim);border:0;border-right:1px solid var(--line);font:600 14px Rubik,sans-serif;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:#0a1c24}
+.side{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.field{margin-bottom:12px}
+.side .seg{display:grid;width:100%}
+.side .seg button{border-bottom:1px solid var(--line)}
+.field>label{display:block;font-size:14px;color:var(--dim);margin-bottom:4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:7px 8px;border-radius:9px}
+.pl.cur{background:#ffffff14;outline:1px solid var(--line)}
+.pl.dead{opacity:.4;text-decoration:line-through}
+.pl small{grid-column:2/4;color:var(--dim);font-size:13px}
+.pl .n{font:700 16px Cinzel,serif;white-space:nowrap}
+.cards{display:flex;gap:6px;flex-wrap:wrap}
+.card{width:42px;height:58px;border-radius:7px;background:linear-gradient(#f4ecd8,#dcccaa);color:#5b3a1a;display:grid;place-items:center;box-shadow:0 2px 0 #0006}
+.card svg{width:24px;height:24px}
+.note{font-size:13px;color:var(--dim);margin:6px 0 0}
+.rg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;padding:3px 0}
+.rg .b{font-weight:700;color:var(--gold);white-space:nowrap}
+.log{list-style:none;margin:0;padding:0;font-size:14px;max-height:240px;overflow:auto}
+.log li{display:flex;gap:8px;align-items:baseline;padding:3px 0;border-bottom:1px solid #ffffff0d}
+.log .dot{width:9px;height:9px;transform:translateY(1px)}
+.dice{display:flex;gap:6px;align-items:center}
+.die{width:34px;height:34px;border-radius:8px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:5px;background:#f6f1e4;box-shadow:inset 0 -3px 0 #0003}
+.die i{width:6px;height:6px;border-radius:50%;background:#1d1d1d;place-self:center;visibility:hidden}
+.die i.on{visibility:visible}
+.die.a{background:#e8533f}.die.a i{background:#fff}
+.die.lost{opacity:.35}
+.die.roll{animation:tumble .28s ease-out}
+@keyframes tumble{from{transform:rotate(-140deg) scale(.6)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.die.roll{animation:none}}
+.vs{font:700 13px Rubik;color:var(--dim)}
+input[type=range]{accent-color:var(--acc);width:min(220px,100%);height:44px}
+.cnt{font:900 24px Cinzel,serif;min-width:2ch;text-align:center}
+details{margin-top:14px;font-size:14px;color:var(--dim)}
+summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:32px}
+details ul{padding-left:18px;margin:6px 0}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.board{width:min(100%,calc((100svh - 170px) * var(--ar)))}}
+@media(max-width:520px){.chip{font-size:13px;padding:5px 10px}.btn{padding:0 12px;font-size:14px}.wrap{padding-inline:10px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Shard<span>lands</span></h1>
+  <div class="chip" id="turnChip">Choose your battlefield</div>
+  <div class="hctl">
+    <select id="speed" aria-label="Rival speed"><option value="normal">Rivals: normal speed</option><option value="fast">Rivals: fast</option><option value="instant">Rivals: instant</option></select>
+    <button class="btn" id="newBtn">New campaign</button>
+  </div>
+</header>
+<main class="grid">
+  <section class="stage">
+    <div class="board" id="board">
+      <canvas id="mapC"></canvas><canvas id="ovC"></canvas>
+      <div class="tip" id="tip"></div>
+      <div class="ovl" id="endOvl"><div><h2 id="endT">Victory</h2><p id="endP"></p><button class="btn pri" id="endNew">New campaign</button></div></div>
+    </div>
+    <div class="act" id="act"></div>
+  </section>
+  <aside class="side" id="side"></aside>
+</main>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hashStr=s=>{let h=1779033703^s.length;for(let i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}return h>>>0};
+const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+function mkNoise(rng){
+  const p=new Uint16Array(512),v=new Float32Array(256);
+  for(let i=0;i<256;i++){p[i]=i;v[i]=rng()}
+  for(let i=255;i>0;i--){const j=rng()*(i+1)|0;const t=p[i];p[i]=p[j];p[j]=t}
+  for(let i=0;i<256;i++)p[i+256]=p[i];
+  const n=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,X=xi&255,Y=yi&255;const u=xf*xf*(3-2*xf),w=yf*yf*(3-2*yf);
+    const a=v[p[p[X]+Y]],b=v[p[p[X+1]+Y]],c=v[p[p[X]+Y+1]],d=v[p[p[X+1]+Y+1]];return a+(b-a)*u+(c-a)*w+(a-b-c+d)*u*w};
+  return (x,y,o)=>{let s=0,amp=.5,f=1,t=0;for(let i=0;i<o;i++){s+=n(x*f+i*17.3,y*f)*amp;t+=amp;amp*=.5;f*=2.03}return s/t};
+}
+const SIZES={s:24,m:36,l:50};
+const TYPES=[['realm','One realm'],['twin','Twin crowns'],['archi','Archipelago'],['ring','Ringsea']];
+const SYL1=['Ash','Bryn','Cor','Dun','Eld','Fen','Gal','Hal','Iv','Kel','Lor','Mor','Nor','Os','Pel','Quen','Rav','Sil','Tor','Ul','Vey','Wyn','Yar','Zel','Brae','Cael','Dorn','Gwyl','Hesk','Mire'];
+const SYL2=['mere','hold','wick','fall','reach','moor','gate','vale','haven','crag','ford','stead','mark','watch','barrow','shire','dell','spire','fen','holm'];
+const RA=['Ashen','Gilded','Sunken','Frost','Ember','Verdant','Iron','Pale','Thorn','Storm','Amber','Hollow'];
+const RN=['Reach','Marches','Expanse','Wilds','Coast','Dominion','Heights','Downs','Steppe','Fells'];
+const REGC=[[176,154,104],[128,152,96],[170,120,92],[112,136,150],[160,150,128],[140,112,140],[120,160,140],[180,140,100]];
+
+function genMap(cfg){
+  const rng=mulberry(hashStr(cfg.seed+'|'+cfg.type+'|'+cfg.size+'|'+(cfg.portrait?1:0)));
+  const W=cfg.portrait?640:1000,H=cfg.portrait?1000:640,L=1000,P=W*H;
+  const fb=mkNoise(rng),wn=mkNoise(rng);
+  const T0=SIZES[cfg.size];
+  const cs=[];
+  if(cfg.type==='archi'){let tries=0;while(cs.length<7&&tries++<800){const c=[.12+rng()*.76,.18+rng()*.64,.085+rng()*.04];if(cs.every(o=>Math.hypot(o[0]-c[0],(o[1]-c[1])*.64)>(o[2]+c[2])*1.08))cs.push(c)}}
+  const h=new Float32Array(P),land=new Uint8Array(P);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const i=y*W+x,a=(cfg.portrait?y:x)/L,b=(cfg.portrait?x:y)/640;
+    const n=fb(x/L*4.5,y/L*4.5,5);let d;
+    if(cfg.type==='realm')d=Math.hypot((a-.5)/.42,(b-.5)*.64/.27);
+    else if(cfg.type==='twin')d=Math.min(Math.hypot((a-.27)/.2,(b-.5)*.64/.26),Math.hypot((a-.73)/.2,(b-.5)*.64/.26));
+    else if(cfg.type==='archi'){d=9;for(const c of cs)d=Math.min(d,Math.hypot(a-c[0],(b-c[1])*.64)/c[2])}
+    else d=Math.abs(Math.hypot(a-.5,(b-.5)*.64)-.225)/.085;
+    let v=1-d+(n-.5)*(cfg.type==='archi'?1.1:.9);
+    const m=Math.min(x,y,W-1-x,H-1-y)/45;if(m<1)v-=(1-m)*1.3;
+    h[i]=v;land[i]=(v>0&&x>0&&y>0&&x<W-1&&y<H-1)?1:0;
+  }
+  const st=new Int32Array(P);
+  const comp=new Int32Array(P).fill(-1),comps=[];
+  for(let i=0;i<P;i++)if(land[i]&&comp[i]<0){
+    const cid=comps.length,pix=[];let sp=0;st[sp++]=i;comp[i]=cid;
+    while(sp){const j=st[--sp];pix.push(j);for(const k of [j-W,j+W,j-1,j+1])if(land[k]&&comp[k]<0){comp[k]=cid;st[sp++]=k}}
+    comps.push(pix);
+  }
+  comps.sort((p,q)=>q.length-p.length);
+  let keep=comps.filter(c=>c.length>=P*.006).slice(0,Math.floor(T0/2));
+  const kept=new Set(keep);
+  for(const c of comps)if(!kept.has(c))for(const j of c)land[j]=0;
+  const landArea=keep.reduce((s,c)=>s+c.length,0);
+  const counts=keep.map(c=>Math.max(1,Math.round(T0*c.length/landArea)));
+  let sum=counts.reduce((s,c)=>s+c,0);
+  while(sum>T0){let bi=-1,bv=-1;counts.forEach((c,i)=>{if(c>1&&c/keep[i].length>bv){bv=c/keep[i].length;bi=i}});if(bi<0)break;counts[bi]--;sum--}
+  while(sum<T0){let bi=0,bv=-1;counts.forEach((c,i)=>{if(keep[i].length/c>bv){bv=keep[i].length/c;bi=i}});counts[bi]++;sum++}
+  const seeds=[];
+  keep.forEach((pix,ci)=>{const k=counts[ci];let md=Math.sqrt(pix.length/k)*.9;const mine=[];let g=0;
+    while(mine.length<k&&g++<80){for(let t=0;t<300&&mine.length<k;t++){const j=pix[rng()*pix.length|0],x=j%W,y=(j/W)|0;if(mine.every(s=>(s.x-x)**2+(s.y-y)**2>md*md))mine.push({x,y,c:ci})}md*=.92}
+    seeds.push(...mine)});
+  const byComp=keep.map((_,ci)=>seeds.map((s,k)=>s.c===ci?k:-1).filter(k=>k>=0));
+  let id=new Int16Array(P).fill(-1);
+  const avgA=landArea/seeds.length,A=Math.sqrt(avgA)*.55,f=2.4/Math.sqrt(avgA);
+  keep.forEach((pix,ci)=>{const ks=byComp[ci];for(const j of pix){const x=j%W,y=(j/W)|0;
+    const wx=x+(wn(x*f,y*f,3)-.5)*2*A,wy=y+(wn(x*f+31.7,y*f+11.3,3)-.5)*2*A;let best=-1,bd=1e18;
+    for(const k of ks){const s=seeds[k],dd=(s.x-wx)**2+(s.y-wy)**2;if(dd<bd){bd=dd;best=k}}id[j]=best}});
+  // keep the largest piece of every territory, then fill the leftovers from neighbours
+  const fill=pend=>{let rem=pend;while(rem.length){const nxt=[],upd=[];for(const j of rem){let v=-1;for(const k of [j-W,j+W,j-1,j+1])if(id[k]>=0){v=id[k];break}if(v>=0)upd.push(j,v);else nxt.push(j)}for(let q=0;q<upd.length;q+=2)id[upd[q]]=upd[q+1];if(nxt.length===rem.length){for(const j of nxt)id[j]=-1;break}rem=nxt}};
+  {
+    const lab=new Int32Array(P).fill(-1),best=new Int32Array(seeds.length).fill(-1),bsz=new Int32Array(seeds.length);let nl=0;
+    for(let i=0;i<P;i++)if(id[i]>=0&&lab[i]<0){const t=id[i];let sp=0,sz=0;st[sp++]=i;lab[i]=nl;
+      while(sp){const j=st[--sp];sz++;for(const k of [j-W,j+W,j-1,j+1])if(id[k]===t&&lab[k]<0){lab[k]=nl;st[sp++]=k}}
+      if(sz>bsz[t]){bsz[t]=sz;best[t]=nl}nl++}
+    const pend=[];for(let i=0;i<P;i++)if(id[i]>=0&&lab[i]!==best[id[i]]){id[i]=-2;pend.push(i)}
+    fill(pend);
+  }
+  // drop slivers
+  {
+    const ar=new Int32Array(seeds.length);for(let i=0;i<P;i++)if(id[i]>=0)ar[id[i]]++;
+    const small=new Set();ar.forEach((a,t)=>{if(a<avgA*.28)small.add(t)});
+    if(small.size){const pend=[];for(let i=0;i<P;i++)if(small.has(id[i])){id[i]=-2;pend.push(i)}fill(pend)}
+    const remap=new Int16Array(seeds.length).fill(-1);let n=0;for(let t=0;t<seeds.length;t++)if(!small.has(t)&&ar[t]>0)remap[t]=n++;
+    for(let i=0;i<P;i++)if(id[i]>=0)id[i]=remap[id[i]];else id[i]=-1;
+  }
+  let T=0;for(let i=0;i<P;i++)if(id[i]+1>T)T=id[i]+1;
+  // distance inside territories (for label points) and out to sea
+  const din=new Uint16Array(P),dsea=new Uint16Array(P);
+  for(let i=0;i<P;i++){const t=id[i];
+    if(t<0){dsea[i]=9999;din[i]=0;continue}
+    dsea[i]=0;din[i]=(id[i-W]!==t||id[i+W]!==t||id[i-1]!==t||id[i+1]!==t)?0:9999}
+  const chamfer=d=>{for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;let v=d[i];if(!v)continue;v=Math.min(v,d[i-1]+3,d[i-W]+3,d[i-W-1]+4,d[i-W+1]+4);d[i]=v}
+    for(let y=H-2;y>0;y--)for(let x=W-2;x>0;x--){const i=y*W+x;let v=d[i];if(!v)continue;v=Math.min(v,d[i+1]+3,d[i+W]+3,d[i+W+1]+4,d[i+W-1]+4);d[i]=v}};
+  chamfer(din);chamfer(dsea);
+  const lp=Array.from({length:T},()=>[0,0]),lbest=new Int32Array(T).fill(-1),area=new Int32Array(T),cx=new Float64Array(T),cy=new Float64Array(T);
+  for(let i=0;i<P;i++){const t=id[i];if(t<0)continue;area[t]++;const x=i%W,y=(i/W)|0;cx[t]+=x;cy[t]+=y}
+  for(let i=0;i<P;i++){const t=id[i];if(t<0)continue;const x=i%W,y=(i/W)|0;
+    const sc=din[i]*3-Math.hypot(x-cx[t]/area[t],y-cy[t]/area[t]);if(sc>lbest[t]){lbest[t]=sc;lp[t]=[x,y]}}
+  // adjacency
+  const cnt=new Map();
+  for(let i=0;i<P;i++){const t=id[i];if(t<0)continue;for(const k of [i+1,i+W]){const u=id[k];if(u>=0&&u!==t){const key=Math.min(t,u)*512+Math.max(t,u);cnt.set(key,(cnt.get(key)||0)+1)}}}
+  const adj=Array.from({length:T},()=>new Set()),ladj=Array.from({length:T},()=>new Set());
+  for(const [key,c] of cnt)if(c>=4){const a=key>>9,b=key&511;adj[a].add(b);adj[b].add(a);ladj[a].add(b);ladj[b].add(a)}
+  const coast=Array.from({length:T},()=>[]);let cc=0;
+  for(let i=0;i<P;i++){const t=id[i];if(t>=0&&(id[i-1]<0||id[i+1]<0||id[i-W]<0||id[i+W]<0)){if((cc++)%3===0)coast[t].push(i)}}
+  const pairD=(a,b)=>{let bd=1e18,pp=null;for(const i of coast[a]){const x=i%W,y=(i/W)|0;for(const j of coast[b]){const d=(x-j%W)**2+(y-((j/W)|0))**2;if(d<bd){bd=d;pp=[i,j]}}}return [Math.sqrt(bd),pp]};
+  const xy=i=>[i%W,(i/W)|0];
+  const seaLine=pp=>{const [x1,y1]=xy(pp[0]),[x2,y2]=xy(pp[1]);let landN=0;for(let s=1;s<20;s++){const x=Math.round(x1+(x2-x1)*s/20),y=Math.round(y1+(y2-y1)*s/20);if(id[y*W+x]>=0)landN++}return landN<=3};
+  const groups=()=>{const g=new Int32Array(T).fill(-1);let n=0;for(let s=0;s<T;s++)if(g[s]<0){const q=[s];g[s]=n;while(q.length){const u=q.pop();for(const v of adj[u])if(g[v]<0){g[v]=n;q.push(v)}}n++}return [g,n]};
+  const lanes=[];
+  const addLane=(a,b,pp)=>{adj[a].add(b);adj[b].add(a);lanes.push({a,b,p:[xy(pp[0]),xy(pp[1])]})};
+  for(let guard=0;guard<20;guard++){const [g,n]=groups();if(n<=1)break;
+    let best=null;for(let a=0;a<T;a++)if(g[a]===g[0]&&coast[a].length)for(let b=0;b<T;b++)if(g[b]!==g[0]&&coast[b].length){const [d,pp]=pairD(a,b);if(!best||d<best.d)best={a,b,d,pp}}
+    if(!best)break;addLane(best.a,best.b,best.pp)}
+  const extra={realm:1,twin:2,archi:3,ring:2}[cfg.type],maxD={realm:90,twin:110,archi:110,ring:260}[cfg.type];
+  const gdist=(s,t)=>{const d=new Int32Array(T).fill(-1);d[s]=0;const q=[s];while(q.length){const u=q.shift();if(u===t)return d[u];for(const v of adj[u])if(d[v]<0){d[v]=d[u]+1;q.push(v)}}return 99};
+  for(let e=0;e<extra;e++){let best=null;
+    for(let a=0;a<T;a++)if(coast[a].length)for(let b=a+1;b<T;b++)if(coast[b].length&&!adj[a].has(b)){
+      const dx=lp[a][0]-lp[b][0],dy=lp[a][1]-lp[b][1];if(dx*dx+dy*dy>(maxD*2.2)**2)continue;
+      const [d,pp]=pairD(a,b);if(d>maxD||d<6)continue;const gd=gdist(a,b);if(gd<4)continue;if(!seaLine(pp))continue;
+      const sc=gd-d/40;if(!best||sc>best.sc)best={a,b,pp,sc}}
+    if(!best)break;addLane(best.a,best.b,best.pp)}
+  // regions
+  const R=Math.max(3,Math.round(T/6)),reg=new Array(T).fill(-1),rs=[rng()*T|0];
+  const dist=(a,b)=>Math.hypot(lp[a][0]-lp[b][0],lp[a][1]-lp[b][1]);
+  while(rs.length<R){let bi=-1,bd=-1;for(let t=0;t<T;t++){const d=Math.min(...rs.map(r=>dist(t,r)));if(d>bd){bd=d;bi=t}}rs.push(bi)}
+  const rsz=new Array(R).fill(1);rs.forEach((t,r)=>reg[t]=r);
+  const cap=Math.ceil(T/R)+1;
+  const grow=(useLanes,useCap)=>{let ch=true;while(ch){ch=false;for(let r=0;r<R;r++){if(useCap&&rsz[r]>=cap)continue;let bi=-1,bd=1e9;
+    for(let t=0;t<T;t++)if(reg[t]===r)for(const u of (useLanes?adj:ladj)[t])if(reg[u]<0){const d=dist(u,rs[r]);if(d<bd){bd=d;bi=u}}
+    if(bi>=0){reg[bi]=r;rsz[r]++;ch=true}}}};
+  grow(false,true);grow(true,true);grow(true,false);
+  for(let t=0;t<T;t++)if(reg[t]<0)reg[t]=0;
+  const names=[];{const used=new Set();while(names.length<T){const nm=SYL1[rng()*SYL1.length|0]+SYL2[rng()*SYL2.length|0];if(!used.has(nm)){used.add(nm);names.push(nm)}}}
+  const usedR=new Set();
+  const regions=Array.from({length:R},(_,r)=>{const mem=[];for(let t=0;t<T;t++)if(reg[t]===r)mem.push(t);
+    const border=mem.filter(t=>[...adj[t]].some(u=>reg[u]!==r)).length;
+    let nm;do{nm='The '+RA[rng()*RA.length|0]+' '+RN[rng()*RN.length|0]}while(usedR.has(nm));usedR.add(nm);
+    const c=[mem.reduce((s,t)=>s+lp[t][0],0)/mem.length,mem.reduce((s,t)=>s+lp[t][1],0)/mem.length];
+    return {name:nm,mem,bonus:Math.max(1,Math.round(border*.8+mem.length*.25-.4)),c}});
+  // per-pixel shade and edges
+  const shade=new Uint8Array(P),edge=new Uint8Array(P),landIdx=[];
+  for(let i=0;i<P;i++){const t=id[i];if(t<0)continue;landIdx.push(i);
+    let s=1+(h[i-W-1]-h[i+W+1])*7;s=Math.max(.8,Math.min(1.18,s));shade[i]=Math.round(s*200);
+    const nb=[id[i-1],id[i+1],id[i-W],id[i+W]];
+    edge[i]=nb.some(u=>u<0)?3:nb.some(u=>reg[u]!==reg[t])?2:nb.some(u=>u!==t)?1:0}
+  return {W,H,T,id,adj:adj.map(s=>[...s]),lanes,lp,area,reg,regions,names,shade,edge,dsea,landIdx:Int32Array.from(landIdx)};
+}
+
+/* ---------- rendering ---------- */
+const board=$('#board'),mapC=$('#mapC'),ovC=$('#ovC'),mx=mapC.getContext('2d'),ox=ovC.getContext('2d'),tip=$('#tip');
+let M=null,G=null,img=null,hover=-1;
+const hex=c=>[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)];
+function setupCanvas(){
+  mapC.width=M.W;mapC.height=M.H;board.style.setProperty('--ar',(M.W/M.H).toFixed(4));
+  img=mx.createImageData(M.W,M.H);const d=img.data,deep=[9,38,52],sh=[38,112,126];
+  for(let i=0;i<M.W*M.H;i++){if(M.id[i]>=0)continue;const ds=M.dsea[i]/3,k=Math.min(1,ds/46);
+    let r=sh[0]+(deep[0]-sh[0])*k,g=sh[1]+(deep[1]-sh[1])*k,b=sh[2]+(deep[2]-sh[2])*k;
+    if((ds>9&&ds<10.4)||(ds>22&&ds<23.2)){r+=16;g+=22;b+=22}
+    d[i*4]=r;d[i*4+1]=g;d[i*4+2]=b;d[i*4+3]=255}
+  resizeOv();
+}
+function hlOf(){
+  const T=M.T,f=new Float32Array(T).fill(1);
+  if(!G)return f;
+  const me=G.cur===0&&!G.players[0].ai;
+  if(G.arrow){f[G.arrow[0]]=1.22;f[G.arrow[1]]=1.22}
+  else if(me&&G.phase==='attack'&&G.sel>=0){f.fill(.68);f[G.sel]=1.25;for(const u of M.adj[G.sel])if(G.owner[u]!==0)f[u]=u===G.tgt?1.25:1.02}
+  else if(me&&G.phase==='fortify'&&G.sel>=0){f.fill(.68);const r=reach(G.sel);for(const u of r)f[u]=1;f[G.sel]=1.25;if(G.tgt>=0)f[G.tgt]=1.25}
+  else if(me&&G.phase==='reinforce'){for(let t=0;t<T;t++)if(G.owner[t]!==0)f[t]=.8}
+  if(hover>=0)f[hover]+=.12;
+  return f;
+}
+function paint(){
+  if(!M)return;
+  const d=img.data,T=M.T,col=new Float32Array(T*3),f=hlOf();
+  for(let t=0;t<T;t++){const c=G?G.players[G.owner[t]].rgb:REGC[M.reg[t]%REGC.length];for(let k=0;k<3;k++)col[t*3+k]=c[k]*f[t]}
+  const E=[1,.7,.36,.42],li=M.landIdx;
+  for(let q=0;q<li.length;q++){const i=li[q],t=M.id[i],s=M.shade[i]/200*E[M.edge[i]],o=i*4;
+    d[o]=col[t*3]*s;d[o+1]=col[t*3+1]*s;d[o+2]=col[t*3+2]*s;d[o+3]=255}
+  mx.putImageData(img,0,0);drawOv();
+}
+function resizeOv(){const r=board.getBoundingClientRect(),dpr=window.devicePixelRatio||1;ovC.width=Math.max(1,Math.round(r.width*dpr));ovC.height=Math.max(1,Math.round(r.height*dpr));drawOv()}
+const ro=new ResizeObserver(()=>{if(M)resizeOv()});ro.observe(board);
+function drawOv(){
+  if(!M)return;const dpr=window.devicePixelRatio||1,cw=ovC.width/dpr,k=cw/M.W;
+  ox.setTransform(dpr,0,0,dpr,0,0);ox.clearRect(0,0,cw,ovC.height/dpr);
+  ox.lineCap='round';
+  for(const l of M.lanes){const [a,b]=l.p;ox.setLineDash([6,6]);ox.strokeStyle='#f6efd8cc';ox.lineWidth=2.2;ox.beginPath();ox.moveTo(a[0]*k,a[1]*k);ox.lineTo(b[0]*k,b[1]*k);ox.stroke();ox.setLineDash([]);
+    for(const p of l.p){ox.fillStyle='#f6efd8';ox.beginPath();ox.arc(p[0]*k,p[1]*k,3,0,7);ox.fill()}}
+  if(!G){ox.textAlign='center';ox.textBaseline='middle';const fs=Math.max(12,Math.min(17,cw/48));
+    for(const r of M.regions){ox.font=`700 ${fs}px Cinzel,Georgia,serif`;ox.lineWidth=4;ox.strokeStyle='#0a1c24cc';ox.fillStyle='#fff8e6';
+      ox.strokeText(r.name,r.c[0]*k,r.c[1]*k-fs*.6);ox.fillText(r.name,r.c[0]*k,r.c[1]*k-fs*.6);
+      ox.font=`600 ${fs*.85}px Rubik,sans-serif`;ox.fillStyle='#ffe08a';const s='+'+r.bonus+' armies';ox.strokeText(s,r.c[0]*k,r.c[1]*k+fs*.6);ox.fillText(s,r.c[0]*k,r.c[1]*k+fs*.6)}
+    return}
+  const avg=Math.sqrt(M.W*M.H*.4/M.T)*k,rad=Math.max(10,Math.min(16,avg*.2));
+  if(G.arrow){const [a,b]=G.arrow.map(t=>M.lp[t].map(v=>v*k));const ang=Math.atan2(b[1]-a[1],b[0]-a[0]),len=Math.hypot(b[0]-a[0],b[1]-a[1])-rad-4;
+    const ex=a[0]+Math.cos(ang)*len,ey=a[1]+Math.sin(ang)*len;
+    ox.strokeStyle='#ffe08a';ox.lineWidth=4;ox.beginPath();ox.moveTo(a[0],a[1]);ox.lineTo(ex,ey);ox.stroke();
+    ox.fillStyle='#ffe08a';ox.beginPath();ox.moveTo(ex+Math.cos(ang)*6,ey+Math.sin(ang)*6);ox.lineTo(ex+Math.cos(ang+2.5)*12,ey+Math.sin(ang+2.5)*12);ox.lineTo(ex+Math.cos(ang-2.5)*12,ey+Math.sin(ang-2.5)*12);ox.fill()}
+  ox.textAlign='center';ox.textBaseline='middle';
+  for(let t=0;t<M.T;t++){const x=M.lp[t][0]*k,y=M.lp[t][1]*k,p=G.players[G.owner[t]],n=G.armies[t],r=rad*(n>=100?1.2:1);
+    const sel=t===G.sel||t===G.tgt||(G.arrow&&G.arrow.includes(t));
+    ox.fillStyle='#0009';ox.beginPath();ox.arc(x+1,y+2,r,0,7);ox.fill();
+    ox.fillStyle=p.dark;ox.beginPath();ox.arc(x,y,r,0,7);ox.fill();
+    ox.lineWidth=sel?3:1.6;ox.strokeStyle=sel?'#ffe08a':'#f6efd8';ox.stroke();
+    ox.fillStyle='#fff';ox.font=`700 ${Math.round(r*(n>=10?.95:1.1))}px Rubik,sans-serif`;ox.fillText(n,x,y+1)}
+}
+function pick(ev){
+  if(!M)return -1;const r=ovC.getBoundingClientRect(),k=r.width/M.W;
+  const x=(ev.clientX-r.left)/k,y=(ev.clientY-r.top)/k,xi=x|0,yi=y|0;
+  let t=(xi>=0&&yi>=0&&xi<M.W&&yi<M.H)?M.id[yi*M.W+xi]:-1;
+  if(t<0){let bd=(26/k)**2;for(let i=0;i<M.T;i++){const d=(M.lp[i][0]-x)**2+(M.lp[i][1]-y)**2;if(d<bd){bd=d;t=i}}}
+  return t;
+}
+
+/* ---------- game ---------- */
+const PCOL=['#3a86ff','#e63946','#f4b400','#2a9d5c','#9b5de5','#ff6fae'];
+const AIN=['Warden Kael','Lady Vesk','Margrave Oduin','Captain Sorrel','High Reeve Ondra'];
+const CARDN=['Blade','Shield','Crown'];
+const CARDS=['<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1l2 3v11h-4V4z"/><rect x="6.5" y="15" width="11" height="2.4" rx="1"/><rect x="10.8" y="17" width="2.4" height="5" rx="1"/></svg>',
+ '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/></svg>',
+ '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 7l4.5 4.5L12 4l4.5 7.5L21 7l-2 12H5z"/></svg>'];
+const SKEY='shardlands.v1';
+const S={type:'realm',size:'m',opp:3,diff:'normal',seed:''};
+try{Object.assign(S,JSON.parse(localStorage.getItem(SKEY+'.setup')||'{}'))}catch(e){}
+let speed='normal';try{speed=localStorage.getItem(SKEY+'.speed')||'normal'}catch(e){}
+$('#speed').value=speed;
+const randSeed=()=>{const w=['ember','tide','raven','oak','storm','salt','iron','moss','dawn','frost','wolf','reed'];return w[Math.random()*w.length|0]+'-'+(100+Math.random()*900|0)};
+if(!S.seed)S.seed=randSeed();
+const portrait=()=>window.innerWidth<640&&window.innerHeight>window.innerWidth;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const wait=ms=>speed==='instant'?sleep(0):sleep(speed==='fast'?ms*.3:ms);
+const owned=pi=>{const o=[];for(let t=0;t<M.T;t++)if(G.owner[t]===pi)o.push(t);return o};
+const enemyN=(t)=>M.adj[t].filter(u=>G.owner[u]!==G.owner[t]);
+const threat=t=>enemyN(t).reduce((m,u)=>Math.max(m,G.armies[u]),0);
+function income(pi){const n=owned(pi).length;let v=Math.max(3,Math.floor(n/3));for(const r of M.regions)if(r.mem.every(t=>G.owner[t]===pi))v+=r.bonus;return v}
+function reach(s){const pi=G.owner[s],seen=new Set([s]),q=[s];while(q.length){const u=q.pop();for(const v of M.adj[u])if(G.owner[v]===pi&&!seen.has(v)){seen.add(v);q.push(v)}}seen.delete(s);return seen}
+const setOf=c=>{for(let s=0;s<3;s++){const ix=c.map((v,i)=>v===s?i:-1).filter(i=>i>=0);if(ix.length>=3)return ix.slice(0,3)}const ix=[0,1,2].map(s=>c.indexOf(s));return ix.every(i=>i>=0)?ix:null};
+const tradeVal=n=>n<6?[4,6,8,10,12,15][n]:15+5*(n-5);
+function log(text,pi){G.log.unshift({text,pi});G.log.length=Math.min(G.log.length,40)}
+function trade(pi){const p=G.players[pi],ix=setOf(p.cards);if(!ix)return 0;p.cards=p.cards.filter((_,i)=>!ix.includes(i));const v=tradeVal(G.trades++);G.pool+=v;log(`${p.name} traded cards for ${v} armies`,pi);return v}
+function mkPlayers(n){return Array.from({length:n},(_,i)=>{const c=PCOL[i],rgb=hex(c);return {name:i?AIN[i-1]:'You',col:c,rgb,dark:`rgb(${rgb.map(v=>v*.55|0).join(',')})`,ai:i>0,alive:true,cards:[]}})}
+function newGame(){
+  aiTok++;const cfg={type:S.type,size:S.size,seed:S.seed,diff:S.diff,opp:S.opp,portrait:M?.cfg?.portrait??portrait()};
+  if(!M||M.key!==mapKey(cfg)){M=genMap(cfg);M.key=mapKey(cfg);M.cfg=cfg;setupCanvas()}
+  const n=S.opp+1,T=M.T,order=[...Array(T).keys()].sort(()=>Math.random()-.5);
+  G={cfg,players:mkPlayers(n),owner:new Array(T),armies:new Array(T).fill(1),cur:0,phase:'reinforce',pool:0,sel:-1,tgt:-1,cap:false,trades:0,turn:1,log:[],undo:[],step:1,move:null,arrow:null,roll:null,busy:false,stats:{taken:0,lost:0}};
+  order.forEach((t,i)=>G.owner[t]=i%n);
+  const extra=Math.max(6,Math.round(T*1.3/n));
+  for(let pi=0;pi<n;pi++){const o=owned(pi),b=o.filter(t=>enemyN(t).length);for(let e=0;e<extra;e++){const pool=Math.random()<.7&&b.length?b:o;G.armies[pool[Math.random()*pool.length|0]]++}}
+  log(`Campaign begins on ${TYPES.find(x=>x[0]===cfg.type)[1]}, map “${cfg.seed}”`,0);
+  $('#endOvl').classList.remove('on');beginTurn();
+}
+const mapKey=c=>[c.type,c.size,c.seed,c.portrait?1:0].join('|');
+function serialize(){if(!G||G.phase==='over')return null;return {v:1,cfg:G.cfg,owner:G.owner,armies:G.armies,players:G.players.map(p=>({alive:p.alive,cards:p.cards})),trades:G.trades,turn:G.turn,log:G.log.slice(0,15),stats:G.stats}}
+let lastSave=null;
+function save(){lastSave=serialize();try{if(lastSave)localStorage.setItem(SKEY,JSON.stringify(lastSave));else localStorage.removeItem(SKEY)}catch(e){}}
+function loadSave(){try{return JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){return null}}
+function resume(s){
+  aiTok++;const cfg=s.cfg;M=genMap(cfg);M.key=mapKey(cfg);M.cfg=cfg;
+  if(M.T!==s.owner.length){M=null;showSetup();return}
+  setupCanvas();
+  const players=mkPlayers(s.players.length);s.players.forEach((p,i)=>{players[i].alive=p.alive;players[i].cards=p.cards});
+  G={cfg,players,owner:s.owner,armies:s.armies,cur:0,phase:'reinforce',pool:0,sel:-1,tgt:-1,cap:false,trades:s.trades,turn:s.turn,log:s.log||[],undo:[],step:1,move:null,arrow:null,roll:null,busy:false,stats:s.stats||{taken:0,lost:0}};
+  $('#endOvl').classList.remove('on');beginTurn();
+}
+function beginTurn(){
+  const p=G.players[G.cur];
+  if(!p.alive)return endTurn(true);
+  Object.assign(G,{phase:'reinforce',cap:false,sel:-1,tgt:-1,undo:[],move:null,arrow:null,back:null});
+  if(!p.ai){save();G.pool=income(0);while(p.cards.length>=5)trade(0);ui();paint();}
+  else{G.pool=income(G.cur);ui();paint();runAI(G.cur)}
+}
+function endTurn(skipDraw){
+  const p=G.players[G.cur];
+  if(!skipDraw&&G.cap&&p.alive){const c=Math.random()*3|0;p.cards.push(c);if(!p.ai)log(`You earned a ${CARDN[c]} card`,0)}
+  G.sel=G.tgt=-1;G.arrow=null;
+  do{G.cur=(G.cur+1)%G.players.length;if(G.cur===0)G.turn++}while(!G.players[G.cur].alive);
+  beginTurn();
+}
+function rollDice(a,d){
+  const aN=Math.min(3,G.armies[a]-1),dN=Math.min(2,G.armies[d]);
+  const ar=Array.from({length:aN},()=>1+Math.random()*6|0).sort((x,y)=>y-x),dr=Array.from({length:dN},()=>1+Math.random()*6|0).sort((x,y)=>y-x);
+  let al=0,dl=0;const aw=[],dw=[];
+  for(let i=0;i<Math.min(aN,dN);i++){if(ar[i]>dr[i]){dl++;dw[i]=1}else{al++;aw[i]=1}}
+  G.armies[a]-=al;G.armies[d]-=dl;
+  G.roll={ar,dr,aw,dw,n:(G.roll?.n||0)+1,ap:G.owner[a],dp:G.owner[d]};
+  if(G.armies[d]===0){conquer(a,d,aN);return true}
+  return false;
+}
+function conquer(a,d,aN){
+  const pi=G.owner[a],prev=G.owner[d],pp=G.players[prev],me=G.players[pi];
+  G.owner[d]=pi;G.cap=true;
+  if(pi===0)G.stats.taken++;if(prev===0)G.stats.lost++;
+  log(`${me.name} ${pi===0?'take':'took'} ${M.names[d]}${prev===0?' from you':pi===0?' from '+pp.name:''}`,pi);
+  if(!owned(prev).length){pp.alive=false;me.cards.push(...pp.cards);pp.cards=[];log(`${pp.name} ${prev===0?'are':'is'} eliminated`,pi)}
+  const min=Math.min(aN,G.armies[a]-1),max=G.armies[a]-1;
+  G.move={from:a,to:d,min:Math.max(1,min),max,kind:'conquer'};
+  if(checkOver())return;
+}
+function applyMove(n){
+  const m=G.move;G.armies[m.from]-=n;G.armies[m.to]+=n;G.move=null;
+  if(m.kind==='conquer'){const p=G.players[G.cur];if(p.cards.length>=6){while(p.cards.length>=5)trade(G.cur);G.back='attack';G.phase='reinforce';G.sel=-1;G.tgt=-1}}
+}
+function checkOver(){
+  const o0=G.owner[0],all=G.owner.every(o=>o===o0);
+  if(!all&&G.players[0].alive)return false;
+  if(G.move){const m=G.move;G.armies[m.from]-=m.max;G.armies[m.to]+=m.max;G.move=null}
+  G.phase='over';finish(all&&o0===0);return true
+  return false;
+}
+function finish(win){aiTok++;save();const o=$('#endOvl');o.classList.add('on');
+  $('#endT').textContent=win?'The Shardlands are yours':'Your banners fall';
+  $('#endP').textContent=win?`Victory in ${G.turn} turns. You took ${G.stats.taken} territories.`:`Defeated on turn ${G.turn}. You took ${G.stats.taken} territories before the end.`;
+  ui();paint()}
+
+/* ---------- AI ---------- */
+let aiTok=0;
+function regionGain(pi,e){const r=M.regions[M.reg[e]],own=r.mem.filter(t=>G.owner[t]===pi).length;const g=(own+1)/r.mem.length;return g*(own+1===r.mem.length?1.7:1)*(1+r.bonus/6)}
+function placeAI(pi){
+  const diff=G.cfg.diff,o=owned(pi),bord=o.filter(t=>enemyN(t).length);
+  if(!bord.length){G.armies[o[0]]+=G.pool;G.pool=0;return}
+  if(diff==='hard'){for(const r of M.regions){if(!r.mem.every(t=>G.owner[t]===pi))continue;for(const t of r.mem){const need=threat(t)-G.armies[t]+1;if(need>0&&G.pool>2){const g=Math.min(need,Math.ceil(G.pool*.35));G.armies[t]+=g;G.pool-=g}}}}
+  const sc=bord.map(b=>{let best=-9;for(const e of enemyN(b)){const s=regionGain(pi,e)*(diff==='easy'?.5:3)+(G.armies[b]-G.armies[e])*.12+(G.players[G.owner[e]].alive&&owned(G.owner[e]).length<=3?1.2:0);if(s>best)best=s}return [b,best+Math.random()*(diff==='easy'?3:.4)]}).sort((x,y)=>y[1]-x[1]);
+  if(diff==='easy'){while(G.pool>0){G.armies[sc[Math.random()*Math.min(3,sc.length)|0][0]]++;G.pool--}return}
+  const a=Math.ceil(G.pool*.7);G.armies[sc[0][0]]+=a;G.pool-=a;
+  G.armies[(sc[1]||sc[0])[0]]+=G.pool;G.pool=0;
+}
+function bestAttack(pi,conq){
+  const diff=G.cfg.diff,thr={easy:1.7,normal:1.2,hard:1.0}[diff];
+  if(diff==='easy'&&conq>=2+(Math.random()*3|0))return null;
+  let best=null,bs=-1e9;
+  for(const a of owned(pi)){const A=G.armies[a];if(A<2)continue;
+    for(const e of enemyN(a)){const D=G.armies[e],ratio=(A-1)/D;if(ratio<thr||(A<3&&D>1))continue;
+      const s=ratio+regionGain(pi,e)*(diff==='easy'?0:2)+(owned(G.owner[e]).length===1?2:0)+(diff==='hard'&&ratio>2?.5:0);
+      if(s>bs){bs=s;best={a,e}}}}
+  return best;
+}
+async function runAI(pi){
+  const tok=++aiTok,p=G.players[pi],ok=()=>tok===aiTok&&G.phase!=='over';
+  await wait(350);if(!ok())return;
+  while(setOf(p.cards)&&(p.cards.length>=5||G.cfg.diff!=='easy'))trade(pi);
+  placeAI(pi);ui();paint();await wait(500);if(!ok())return;
+  G.phase='attack';ui();let conq=0;
+  for(let guard=0;guard<80;guard++){
+    const mv=bestAttack(pi,conq);if(!mv)break;const {a,e}=mv;
+    G.arrow=[a,e];paint();await wait(300);if(!ok())return;
+    const thr={easy:1.2,normal:.8,hard:.65}[G.cfg.diff];let won=false;
+    while(G.armies[a]>=2){won=rollDice(a,e);if(!ok()){if(G.phase==='over')return;return}
+      if(speed!=='instant'){ui();paint()}await (speed==='instant'?Promise.resolve():wait(240));if(!ok())return;
+      if(won)break;if((G.armies[a]-1)/G.armies[e]<thr&&!(G.armies[e]===1&&G.armies[a]>=2))break}
+    if(won){conq++;const m=G.move,avail=m.max;const bT=threat(m.from),dT=threat(m.to);
+      let n=!enemyN(m.from).length?avail:!enemyN(m.to).length?m.min:Math.round(avail*(dT+1)/(dT+bT+2));
+      applyMove(Math.max(m.min,Math.min(avail,n)));
+      if(G.pool>0){placeAI(pi);G.phase='attack'}}
+    G.arrow=null;ui();paint();if(speed==='instant')await sleep(0);if(!ok())return;
+  }
+  if(!(G.cfg.diff==='easy'&&Math.random()<.5)){
+    G.phase='fortify';const o=owned(pi);let src=-1;for(const t of o)if(!enemyN(t).length&&G.armies[t]>1&&(src<0||G.armies[t]>G.armies[src]))src=t;
+    if(src>=0){let dst=-1,bv=-1e9;for(const t of reach(src))if(enemyN(t).length){const v=threat(t)-G.armies[t];if(v>bv){bv=v;dst=t}}
+      if(dst>=0){const n=G.armies[src]-1;G.armies[src]=1;G.armies[dst]+=n;G.arrow=[src,dst];ui();paint();await wait(450);if(!ok())return;G.arrow=null}}
+  }
+  ui();paint();await wait(150);if(!ok())return;endTurn();
+}
+
+/* ---------- human input ---------- */
+const isMe=()=>G&&G.phase!=='over'&&G.cur===0&&!G.busy&&!G.move;
+ovC.addEventListener('click',ev=>{
+  const t=pick(ev);if(t<0||!isMe())return;
+  if(G.phase==='reinforce'){if(G.owner[t]!==0||G.pool<=0)return;const n=G.step==='all'?G.pool:Math.min(G.step,G.pool);G.armies[t]+=n;G.pool-=n;G.undo.push([t,n]);
+    if(G.pool===0){G.phase='attack';G.undo=[];G.back=null}}
+  else if(G.phase==='attack'){
+    if(G.owner[t]===0){G.sel=G.armies[t]>=2?t:-1;G.tgt=-1;G.hint=G.armies[t]<2?`${M.names[t]} needs at least 2 armies to attack.`:'';
+      if(G.sel>=0){const en=enemyN(t);if(en.length===1)G.tgt=en[0];if(!en.length){G.hint=`${M.names[t]} has no enemy neighbours.`;G.sel=-1}}}
+    else if(G.sel>=0&&M.adj[G.sel].includes(t))G.tgt=t;
+    else{G.hint=G.sel>=0?`${M.names[t]} is not next to ${M.names[G.sel]}.`:'Pick one of your own territories first.'}}
+  else if(G.phase==='fortify'){
+    if(G.owner[t]!==0)return;
+    if(G.sel>=0&&t!==G.sel&&reach(G.sel).has(t)){G.tgt=t;G.move={from:G.sel,to:t,min:1,max:G.armies[G.sel]-1,kind:'fortify'};G.mv=G.move.max}
+    else{G.sel=G.armies[t]>=2?t:-1;G.tgt=-1;G.hint=G.armies[t]<2?`${M.names[t]} has no spare armies.`:''}}
+  ui();paint();
+});
+ovC.addEventListener('pointermove',ev=>{
+  if(!M||ev.pointerType==='touch')return;const t=pick(ev);
+  if(t!==hover){hover=t;paint()}
+  if(t<0){tip.style.display='none';return}
+  const r=board.getBoundingClientRect(),rg=M.regions[M.reg[t]];
+  tip.innerHTML=`<b>${esc(M.names[t])}</b><br>${esc(rg.name)} · +${rg.bonus}${G?`<br>${esc(G.players[G.owner[t]].name)} · ${G.armies[t]} armies`:''}`;
+  tip.style.display='block';const x=ev.clientX-r.left,y=ev.clientY-r.top;
+  tip.style.left=Math.min(x+14,r.width-tip.offsetWidth-6)+'px';tip.style.top=Math.max(6,y-tip.offsetHeight-10)+'px';
+});
+ovC.addEventListener('pointerleave',()=>{tip.style.display='none';if(hover>=0){hover=-1;paint()}});
+
+async function blitz(){
+  const a=G.sel,e=G.tgt;G.busy=true;
+  while(G.armies[a]>=2&&G.owner[e]!==0){const won=rollDice(a,e);ui();paint();if(won)break;await sleep(110)}
+  G.busy=false;afterRoll();
+}
+function afterRoll(){
+  if(G.phase==='over')return;
+  if(G.move&&G.move.kind==='conquer'){G.mv=enemyN(G.move.from).length?Math.max(G.move.min,Math.ceil(G.move.max/2)):G.move.max}
+  else if(G.sel>=0&&G.armies[G.sel]<2){G.sel=-1;G.tgt=-1}
+  ui();paint();
+}
+const dieH=(v,cls)=>{const on={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]}[v];return `<div class="die ${cls}">${[...Array(9).keys()].map(i=>`<i class="${on.includes(i)?'on':''}"></i>`).join('')}</div>`};
+function diceH(){const r=G.roll;if(!r)return '';
+  return `<div class="dice" aria-label="Last roll">${r.ar.map((v,i)=>dieH(v,'a roll'+(r.aw[i]?' lost':''))).join('')}<span class="vs">vs</span>${r.dr.map((v,i)=>dieH(v,'roll'+(r.dw[i]?' lost':''))).join('')}</div>`}
+const nm=t=>`<b>${esc(M.names[t])}</b> (${G.armies[t]})`;
+function renderAct(){
+  const el=$('#act');
+  if(!G){el.innerHTML=`<div class="msg"><b>${M?M.T:''} territories in ${M?M.regions.length:''} regions.</b> Hold a whole region to earn its bonus armies every turn.</div><div class="btns"><button class="btn" data-a="reroll">New map</button><button class="btn pri" data-a="start">Start campaign</button></div>`;return}
+  const p=G.players[G.cur];
+  if(G.phase==='over'){el.innerHTML=`<div class="msg">${esc($('#endP').textContent)}</div><div class="btns"><button class="btn pri" data-a="setup">New campaign</button></div>`;return}
+  if(p.ai){const v={reinforce:'is mustering troops',attack:'is attacking',fortify:'is moving troops'}[G.phase];
+    el.innerHTML=`<div class="msg"><span class="dot" style="display:inline-block;background:${p.col}"></span> <b>${esc(p.name)}</b> ${v}…</div>${diceH()}`;return}
+  if(G.move){const m=G.move,v=G.mv??m.max;
+    el.innerHTML=`<div class="msg">${m.kind==='conquer'?'Victory! Move armies into':'Move armies to'} ${nm(m.to)} from ${nm(m.from)}</div>
+    <div class="btns"><button class="btn" data-a="mvmin">${m.min}</button><input type="range" id="mvr" min="${m.min}" max="${m.max}" value="${v}" aria-label="Armies to move"><span class="cnt" id="mvc">${v}</span><button class="btn" data-a="mvmax">${m.max}</button><button class="btn pri" data-a="mvok">Move</button>${m.kind==='fortify'?'<button class="btn" data-a="mvx">Cancel</button>':''}</div>`;
+    $('#mvr').oninput=e=>{G.mv=+e.target.value;$('#mvc').textContent=G.mv};return}
+  const hint=G.hint?`<br><span class="note">${esc(G.hint)}</span>`:'';G.hint='';
+  if(G.phase==='reinforce'){const set=setOf(p.cards);
+    el.innerHTML=`<div class="msg">Tap your territories to place <b>${G.pool}</b> ${G.pool===1?'army':'armies'}.${G.back?' Spoils from your conquest.':''}</div>
+    <div class="btns"><div class="seg" role="group" aria-label="Armies per tap">${[1,5,'all'].map(s=>`<button data-step="${s}" class="${G.step===s?'on':''}">${s==='all'?'All':'+'+s}</button>`).join('')}</div>
+    <button class="btn" data-a="undo" ${G.undo.length?'':'disabled'}>Undo</button>${set?`<button class="btn gold" data-a="trade">Trade cards +${tradeVal(G.trades)}</button>`:''}</div>`;return}
+  if(G.phase==='attack'){const ok=G.sel>=0&&G.tgt>=0&&G.owner[G.tgt]!==0&&G.armies[G.sel]>=2;
+    const m=G.sel<0?'Attack: tap one of your territories with 2+ armies.':G.tgt<0?`Attack from ${nm(G.sel)}: tap a glowing enemy neighbour.`:`${nm(G.sel)} attacks ${nm(G.tgt)}`;
+    el.innerHTML=`<div class="msg">${m}${hint}</div>${diceH()}<div class="btns"><button class="btn pri" data-a="roll" ${ok?'':'disabled'}>Roll</button><button class="btn" data-a="blitz" ${ok?'':'disabled'}>Blitz</button><button class="btn" data-a="tofort">Done attacking</button></div>`;return}
+  if(G.phase==='fortify'){const m=G.sel<0?'Fortify once: tap a territory with spare armies, then a connected one of yours.':`Move from ${nm(G.sel)}: tap a lit territory you hold.`;
+    el.innerHTML=`<div class="msg">${m}${hint}</div><div class="btns"><button class="btn pri" data-a="end">End turn</button></div>`}
+}
+$('#act').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.step){G.step=b.dataset.step==='all'?'all':+b.dataset.step;ui();return}
+  const a=b.dataset.a;
+  if(a==='start')return newGame();
+  if(a==='reroll'){S.seed=randSeed();return showSetup()}
+  if(a==='setup')return showSetup();
+  if(!isMe()&&!(G.move&&a.startsWith('mv')))return;
+  if(a==='undo'){const u=G.undo.pop();if(u){G.armies[u[0]]-=u[1];G.pool+=u[1]}}
+  else if(a==='trade'){trade(0)}
+  else if(a==='roll'){rollDice(G.sel,G.tgt);return afterRoll()}
+  else if(a==='blitz')return blitz();
+  else if(a==='tofort'){G.phase='fortify';G.sel=G.tgt=-1}
+  else if(a==='end')return endTurn();
+  else if(a==='mvmin'||a==='mvmax'){G.mv=a==='mvmin'?G.move.min:G.move.max}
+  else if(a==='mvx'){G.move=null;G.tgt=-1}
+  else if(a==='mvok'){const k=G.move.kind;applyMove(Math.max(G.move.min,Math.min(G.move.max,G.mv??G.move.max)));
+    if(k==='fortify')return endTurn();G.sel=G.armies[G.sel]>=2&&enemyN(G.sel).length?G.sel:-1;G.tgt=-1}
+  ui();paint();
+});
+$('#endNew').onclick=()=>showSetup();
+$('#newBtn').onclick=()=>showSetup();
+$('#speed').onchange=e=>{speed=e.target.value;try{localStorage.setItem(SKEY+'.speed',speed)}catch(_){}};
+
+/* ---------- side panel ---------- */
+const seg=(key,opts,c)=>`<div class="seg" role="group" style="grid-template-columns:repeat(${c||opts.length},minmax(0,1fr))">${opts.map(([v,l])=>`<button data-k="${key}" data-v="${v}" class="${String(S[key])===String(v)?'on':''}">${l}</button>`).join('')}</div>`;
+function renderSide(){
+  const el=$('#side');
+  if(!G){const sv=loadSave();
+    el.innerHTML=`<h3>New campaign</h3>
+    <div class="field"><label>Map shape</label>${seg('type',TYPES,2)}</div>
+    <div class="field"><label>Size</label>${seg('size',[['s','Small'],['m','Medium'],['l','Large']])}</div>
+    <div class="field"><label>Rival generals</label>${seg('opp',[1,2,3,4,5].map(n=>[n,n]))}</div>
+    <div class="field"><label>Rival skill</label>${seg('diff',[['easy','Easy'],['normal','Normal'],['hard','Hard']])}</div>
+    <div class="field"><label for="seed">Map seed</label><div class="row"><input type="text" id="seed" value="${esc(S.seed)}" maxlength="24" style="flex:1"><button class="btn" data-a="reroll">Random</button></div></div>
+    <div class="row"><button class="btn pri" data-a="start">Start campaign</button>${sv?`<button class="btn gold" data-a="cont">Continue turn ${sv.turn}</button>`:''}</div>
+    <details><summary>How to play</summary><ul>
+    <li><b>Reinforce:</b> get armies equal to a third of your territories (at least 3), plus the bonus of every region you fully hold.</li>
+    <li><b>Attack:</b> pick your territory, then an enemy neighbour. You roll up to 3 dice, the defender up to 2. Highest dice are compared; ties go to the defender.</li>
+    <li><b>Sea lanes</b> (dashed lines) connect territories across water.</li>
+    <li><b>Cards:</b> conquer at least one territory in a turn to earn a card. Trade three alike or one of each for growing bonuses: 4, 6, 8, 10, 12, 15, then +5.</li>
+    <li><b>Fortify:</b> once per turn, move armies between territories connected through your land.</li>
+    <li>Wipe out a rival to take their cards. Hold every territory to win.</li></ul></details>`;
+    $('#seed').onchange=e=>{S.seed=e.target.value.trim()||randSeed();showSetup()};return}
+  const me=G.players[0],set=setOf(me.cards);
+  el.innerHTML=`<h3>Turn ${G.turn}</h3>${G.players.map((p,i)=>{const o=owned(i);return `<div class="pl ${i===G.cur?'cur':''} ${p.alive?'':'dead'}"><span class="dot" style="background:${p.col}"></span><span>${esc(p.name)}</span><span class="n">${o.reduce((s,t)=>s+G.armies[t],0)}</span><small>${o.length} territories · ${p.cards.length} card${p.cards.length===1?'':'s'} · +${p.alive?income(i):0} a turn</small></div>`}).join('')}
+  <h3>Your cards</h3><div class="cards">${me.cards.length?me.cards.map(c=>`<div class="card" title="${CARDN[c]}">${CARDS[c]}</div>`).join(''):'<p class="note">Conquer a territory this turn to earn a card.</p>'}</div>
+  <p class="note">${set?'You have a set. ':''}Next set is worth ${tradeVal(G.trades)} armies.${me.cards.length>=4?' At 5 cards you must trade.':''}</p>
+  <h3>Regions</h3>${M.regions.map(r=>{const own=r.mem.filter(t=>G.owner[t]===0).length,full=G.players.findIndex((p,i)=>r.mem.every(t=>G.owner[t]===i));
+    return `<div class="rg"><span class="dot" style="background:${full>=0?G.players[full].col:'transparent'};box-shadow:0 0 0 2px ${full>=0?'#0006':'#ffffff40'}"></span><span>${esc(r.name)} <span class="note">· you ${own}/${r.mem.length}</span></span><span class="b">+${r.bonus}</span></div>`}).join('')}
+  <h3>Chronicle</h3><ul class="log">${G.log.map(l=>`<li><span class="dot" style="background:${G.players[l.pi]?.col||'#888'}"></span><span>${esc(l.text)}</span></li>`).join('')}</ul>`;
+}
+$('#side').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.k){const k=b.dataset.k;S[k]=k==='opp'?+b.dataset.v:b.dataset.v;return showSetup()}
+  if(b.dataset.a==='reroll'){S.seed=randSeed();return showSetup()}
+  if(b.dataset.a==='start')return newGame();
+  if(b.dataset.a==='cont'){const s=loadSave();if(s)resume(s)}
+});
+function renderTop(){
+  const c=$('#turnChip');
+  if(!G){c.textContent='Choose your battlefield';return}
+  const p=G.players[G.cur];
+  if(G.phase==='over'){c.textContent='Campaign over';return}
+  const ph={reinforce:'Reinforce',attack:'Attack',fortify:'Fortify'}[G.phase];
+  c.innerHTML=`<span class="dot" style="background:${p.col}"></span>${p.ai?esc(p.name):'Your turn'} · ${ph}${!p.ai&&G.phase==='reinforce'?' · '+G.pool+' left':''}`;
+}
+function ui(){renderTop();renderAct();renderSide()}
+function showSetup(){
+  aiTok++;G=null;$('#endOvl').classList.remove('on');
+  try{localStorage.setItem(SKEY+'.setup',JSON.stringify(S))}catch(e){}
+  const cfg={type:S.type,size:S.size,seed:S.seed,portrait:portrait()};
+  if(!M||M.key!==mapKey(cfg)){M=genMap(cfg);M.key=mapKey(cfg);M.cfg=cfg;setupCanvas()}
+  ui();paint();
+}
+window.claude?.hot?.snapshot?.(()=>({save:lastSave||serialize()}));
+const start=d=>{const s=d&&d.save;if(s&&s.cfg)resume(s);else showSetup()};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+<a href="../" aria-label="Arcade home" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:2147483647;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font:16px/30px system-ui;text-align:center;text-decoration:none">⌂</a></body>
+</html>
