@@ -79,7 +79,7 @@ button:hover{border-color:#41594a}button:focus-visible{outline:3px solid var(--p
   <button id="up" hidden></button>
   <div class="ovl on" id="ovl"></div>
 </div>
-<p class="hint">Drag from your colony to any other one to send half its spores. Swipe across several of yours first to send them together. Tap your colony to grow it bigger, up to size 5. Spires shoot enemy swarms that pass nearby. Spend coins on Freeze (rivals stop for 6 seconds) or Bomb (tap a colony to blast most of its spores). Win levels to earn coins.</p>
+<p class="hint">Drag from your colony to any other one to send half its spores. Swipe across several of yours first to send them together. Tap your colony to grow it bigger, up to size 5. Spires shoot enemy swarms that pass nearby, and reach farther and fire faster at 30 and 60 spores. Spend coins on Freeze (rivals stop for 6 seconds) or Bomb (tap a colony to blast most of its spores). Win levels to earn coins.</p>
 <div class="legend"><span><b style="background:var(--p1)"></b>You</span><span><b style="background:var(--p2)"></b>Rosecap</span><span><b style="background:var(--p3)"></b>Ember</span><span><b style="background:var(--p4)"></b>Lichen</span><span><b style="background:var(--neu)"></b>Wild (neutral)</span></div>
 </div>
 <script>
@@ -220,6 +220,8 @@ const LV=[
 {n:'Misty grove',ai:1.61,par:218,m:[[.07,.5,1,43,2],[.93,.5,2,27,2],[.93,.15,2,13,1],[.07,.85,1,12,1],[.29,.4,0,8,1],[.71,.6,0,8,1],[.27,.66,0,13,1,'s'],[.73,.34,0,13,1,'s'],[.5,.83,0,13,1],[.5,.17,0,13,1],[.49,.43,0,12,1]]},
 {n:'Thorny burrow',ai:2.0,par:239,m:[[.07,.88,1,49,2],[.93,.12,2,28,2],[.07,.12,3,28,2],[.93,.88,4,28,2],[.5,.5,0,25,3],[.43,.26,0,9,1,'s'],[.43,.74,0,9,1,'s'],[.22,.17,0,16,2],[.78,.17,0,16,2],[.22,.83,0,16,2],[.78,.83,0,16,2]]}
 ];
+// spire tiers by garrison: 0-29 basic, 30-59 tier 2, 60+ max
+const SP_R=[150,195,240],SP_CD=[.5,.4,.3],spT=n=>n.n>=60?2:n.n>=30?1:0;
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d'),board=$('board'),ovl=$('ovl'),upB=$('up');
 let W=1000,H=625,tall=false,dpr=1,nodes=[],packs=[],fx=[],cur=0,state='menu',speed=1,t=0,aiT=[],sel=[],drag=null,tapSel=null,bg=null;
@@ -299,8 +301,8 @@ function step(dt){
     if(frozen>0&&n.owner>1)continue;
     if(n.type==='c'){const c=CAP[n.lvl];if(n.n<c)n.n=Math.min(c,n.n+RATE[n.lvl]*dt);else n.n=Math.max(c,n.n-dt*1.5)}
     else{if(n.n<30)n.n+=.45*dt;n.cd-=dt;
-      if(n.cd<=0){let tg=null,bd=150;for(const p of packs){if(p.o===n.owner)continue;const d=Math.hypot(p.x-n.x,p.y-n.y);if(d<bd){bd=d;tg=p}}
-        if(tg){tg.n-=1;n.cd=.5;fx.push({b:1,x:n.x,y:n.y-14,x2:tg.x,y2:tg.y,c:COL[n.owner],t:0})}}}
+      if(n.cd<=0){const st=spT(n);let tg=null,bd=SP_R[st];for(const p of packs){if(p.o===n.owner)continue;const d=Math.hypot(p.x-n.x,p.y-n.y);if(d<bd){bd=d;tg=p}}
+        if(tg){tg.n-=1;n.cd=SP_CD[st];fx.push({b:1,x:n.x,y:n.y-14,x2:tg.x,y2:tg.y,c:COL[n.owner],t:0})}}}
   }
   if(frozen>0){frozen=Math.max(0,frozen-dt);if(!frozen)pwUI()}
   for(const p of packs){if(frozen>0&&p.o>1)continue;const dx=p.to.x-p.x,dy=p.to.y-p.y,d=Math.hypot(dx,dy),sp=95*dt;
@@ -395,7 +397,7 @@ function placeUp(){
   const r=cv.getBoundingClientRect(),br=board.getBoundingClientRect();
   upB.style.left=(n.x/W*r.width+r.left-br.left)+'px';
   let top=(n.y-rad(n))/H*r.height-54;if(top<4)top=(n.y+rad(n)*1.6+(tall?34:26))/H*r.height;upB.style.top=top+'px';
-  if(n.type==='s'){upB.textContent='Spire: tap a target';upB.disabled=true}
+  if(n.type==='s'){const st=spT(n);upB.textContent=st===2?'Max spire: tap a target':`Spire tier ${st+1}: ${st?60:30} spores for next`;upB.disabled=true}
   else if(n.lvl>=MAXL){upB.textContent='Max size: tap a target';upB.disabled=true}
   else{upB.textContent=`Grow to size ${n.lvl+1} (${UPC[n.lvl]} spores)`;upB.disabled=n.n<UPC[n.lvl]}
   upB.hidden=false;
@@ -414,7 +416,9 @@ function drawNode(n){
     g.fillStyle='#d8e4d4';g.beginPath();g.moveTo(n.x-9,n.y+r*.7);g.lineTo(n.x-4,n.y-r*.9);g.lineTo(n.x+4,n.y-r*.9);g.lineTo(n.x+9,n.y+r*.7);g.fill();
     const cg=g.createRadialGradient(n.x-3,n.y-r*1.1,2,n.x,n.y-r*.9,r*.7*p);cg.addColorStop(0,'#fff');cg.addColorStop(.35,c);cg.addColorStop(1,shade(c));
     g.fillStyle=cg;g.beginPath();g.moveTo(n.x,n.y-r*1.9*p);g.lineTo(n.x+r*.6*p,n.y-r*.9);g.lineTo(n.x,n.y-r*.4);g.lineTo(n.x-r*.6*p,n.y-r*.9);g.fill();
-    if(n.owner){g.strokeStyle=c+'22';g.lineWidth=1.5;g.beginPath();g.arc(n.x,n.y,150,0,7);g.stroke()}
+    const st=spT(n);
+    if(n.owner){g.strokeStyle=c+['22','38','55'][st];g.lineWidth=1.5+st;g.beginPath();g.arc(n.x,n.y,SP_R[st],0,7);g.stroke()}
+    for(let i=0;i<st;i++){const yy=n.y+r*.35-i*r*.42;g.fillStyle=i?'#fff3c4':'#ffd36b';g.beginPath();g.moveTo(n.x-9+i*2,yy);g.lineTo(n.x,yy-7);g.lineTo(n.x+9-i*2,yy);g.lineTo(n.x+9-i*2,yy+3);g.lineTo(n.x,yy-4);g.lineTo(n.x-9+i*2,yy+3);g.fill()}
   }else{
     // stem
     g.fillStyle='#e7eedd';g.beginPath();g.ellipse(n.x,n.y+r*.35,r*.42,r*.5,0,0,7);g.fill();
