@@ -79,14 +79,14 @@ button:hover{border-color:#41594a}button:focus-visible{outline:3px solid var(--p
   <button id="up" hidden></button>
   <div class="ovl on" id="ovl"></div>
 </div>
-<p class="hint">Drag from your colony to any other one to send half its spores. Swipe across several of yours first to send them together. Tap your colony to grow it bigger. Spires shoot enemy swarms that pass nearby. Spend coins on Freeze (rivals stop for 6 seconds) or Bomb (tap a colony to blast most of its spores). Win levels to earn coins.</p>
+<p class="hint">Drag from your colony to any other one to send half its spores. Swipe across several of yours first to send them together. Tap your colony to grow it bigger, up to size 5. Spires shoot enemy swarms that pass nearby. Spend coins on Freeze (rivals stop for 6 seconds) or Bomb (tap a colony to blast most of its spores). Win levels to earn coins.</p>
 <div class="legend"><span><b style="background:var(--p1)"></b>You</span><span><b style="background:var(--p2)"></b>Rosecap</span><span><b style="background:var(--p3)"></b>Ember</span><span><b style="background:var(--p4)"></b>Lichen</span><span><b style="background:var(--neu)"></b>Wild (neutral)</span></div>
 </div>
 <script>
 {
 const COL=['#8b9a8f','#3fe0ff','#ff4fa8','#ffb23f','#b6f24a'];
 const NAMES=['Wild','You','Rosecap','Ember','Lichen'];
-const RATE=[0,1.1,1.7,2.4],CAP=[0,40,70,110],UPC=[0,12,25];
+const RATE=[0,1.1,1.7,2.4,3,3.6],CAP=[0,40,70,110,150,200],UPC=[0,12,25,40,60],MAXL=5,AI_MAXL=3;
 // node: [x,y,owner,count,level,type] x,y in 0..1 on a 16:10 field; type c=colony s=spire
 const LV=[
 {n:'First spores',ai:6.5,par:60,m:[[.1,.5,1,22,1],[.9,.5,2,14,1],[.32,.25,0,6,1],[.32,.75,0,6,1],[.5,.5,0,12,2],[.68,.25,0,6,1],[.68,.75,0,6,1]]},
@@ -156,14 +156,14 @@ function load(i){
   layout();$('lvlName').textContent=`Level ${i+1}: ${L.n}`;
   state='play';ovl.classList.remove('on');$('bPause').textContent='Pause';pwUI();
 }
-const rad=n=>(n.type==='s'?24:20+n.lvl*7)*(tall?1.45:1);
+const rad=n=>(n.type==='s'?24:20+Math.min(n.lvl,3)*7+Math.max(0,n.lvl-3)*4)*(tall?1.45:1);
 function send(src,dst,frac){
   const k=Math.floor(src.n*frac);if(k<1||src===dst)return;
   src.n-=k;const d=Math.hypot(dst.x-src.x,dst.y-src.y),sr=rad(src);
   packs.push({o:src.owner,n:k,to:dst,x:src.x+(dst.x-src.x)/d*sr,y:src.y+(dst.y-src.y)/d*sr,ph:Math.random()*6});
 }
 function upgrade(n){
-  if(n.type!=='c'||n.lvl>=3||n.n<UPC[n.lvl])return false;
+  if(n.type!=='c'||n.lvl>=MAXL||n.n<UPC[n.lvl])return false;
   n.n-=UPC[n.lvl];n.lvl++;n.pulse=1;return true;
 }
 function arrive(p){
@@ -175,7 +175,7 @@ function arrive(p){
 function aiThink(o,diff){
   const mine=nodes.filter(n=>n.owner===o);if(!mine.length)return;
   // upgrade sometimes
-  for(const n of mine)if(n.type==='c'&&n.lvl<3&&n.n>UPC[n.lvl]+14&&Math.random()<.35){upgrade(n);return}
+  for(const n of mine)if(n.type==='c'&&n.lvl<AI_MAXL&&n.n>UPC[n.lvl]+14&&Math.random()<.35){upgrade(n);return}
   let best=null,bs=-1;
   for(const tg of nodes){
     if(tg.owner===o)continue;
@@ -296,7 +296,7 @@ function placeUp(){
   upB.style.left=(n.x/W*r.width+r.left-br.left)+'px';
   let top=(n.y-rad(n))/H*r.height-54;if(top<4)top=(n.y+rad(n)*1.6+(tall?34:26))/H*r.height;upB.style.top=top+'px';
   if(n.type==='s'){upB.textContent='Spire: tap a target';upB.disabled=true}
-  else if(n.lvl>=3){upB.textContent='Max size: tap a target';upB.disabled=true}
+  else if(n.lvl>=MAXL){upB.textContent='Max size: tap a target';upB.disabled=true}
   else{upB.textContent=`Grow to size ${n.lvl+1} (${UPC[n.lvl]} spores)`;upB.disabled=n.n<UPC[n.lvl]}
   upB.hidden=false;
 }
@@ -323,10 +323,11 @@ function drawNode(n){
     g.fillStyle=cg;g.beginPath();g.ellipse(n.x,n.y-r*.1,r*p,r*.72*p,0,Math.PI,0);g.quadraticCurveTo(n.x,n.y+r*.35,n.x-r*p,n.y-r*.1);g.fill();
     // spots by level
     g.fillStyle='#ffffffaa';const sp=[[-.45,-.35,.14],[.35,-.45,.11],[0,-.62,.09],[-.1,-.2,.08],[.55,-.15,.08],[-.7,-.12,.07]];
-    for(let i=0;i<n.lvl*2;i++){const s=sp[i];g.beginPath();g.arc(n.x+s[0]*r,n.y+s[1]*r,s[2]*r,0,7);g.fill()}
+    for(let i=0;i<Math.min(6,n.lvl*2);i++){const s=sp[i];g.beginPath();g.arc(n.x+s[0]*r,n.y+s[1]*r,s[2]*r,0,7);g.fill()}
+    for(let i=3;i<n.lvl;i++){g.strokeStyle=i===3?'#ffd36b':'#fff3c4';g.lineWidth=2.5;g.beginPath();g.ellipse(n.x,n.y-r*.1,r*(1.12+(i-3)*.14),r*(.86+(i-3)*.14),0,Math.PI*1.05,Math.PI*1.95);g.stroke()}
   }
   // count
-  const S=tall?1.45:1;g.font=`400 ${(n.type==='s'?17:15+n.lvl*2)*S}px 'Lilita One',sans-serif`;g.textAlign='center';g.textBaseline='middle';
+  const S=tall?1.45:1;g.font=`400 ${(n.type==='s'?17:15+Math.min(n.lvl,4)*2)*S}px 'Lilita One',sans-serif`;g.textAlign='center';g.textBaseline='middle';
   const ty=n.type==='s'?n.y+r+14*S:n.y+r*.95+8*S;
   const txt=String(Math.floor(n.n)),tw=g.measureText(txt).width+12;
   g.fillStyle='#0b120ecc';rr(n.x-tw/2,ty-11*S,tw,22*S,11*S);g.fill();g.strokeStyle=c;g.lineWidth=1.5;g.stroke();
