@@ -86,7 +86,7 @@ button:hover{border-color:#41594a}button:focus-visible{outline:3px solid var(--p
 {
 const COL=['#8b9a8f','#3fe0ff','#ff4fa8','#ffb23f','#b6f24a'];
 const NAMES=['Wild','You','Rosecap','Ember','Lichen'];
-const RATE=[0,1.1,1.7,2.4,3,3.6],CAP=[0,40,70,110,150,200],UPC=[0,12,25,40,60],MAXL=5,AI_MAXL=3;
+const RATE=[0,1.1,1.7,2.4,3,3.6],CAP=[0,40,70,110,150,200],UPC=[0,12,25,40,60],MAXL=5,aiMaxL=()=>cur<5?3:cur<10?4:5;
 // node: [x,y,owner,count,level,type] x,y in 0..1 on a 16:10 field; type c=colony s=spire
 const LV=[
 {n:'First spores',ai:6.5,par:60,m:[[.1,.5,1,22,1],[.9,.5,2,14,1],[.32,.25,0,6,1],[.32,.75,0,6,1],[.5,.5,0,12,2],[.68,.25,0,6,1],[.68,.75,0,6,1]]},
@@ -175,7 +175,7 @@ function arrive(p){
 function aiThink(o,diff){
   const mine=nodes.filter(n=>n.owner===o);if(!mine.length)return;
   // upgrade sometimes
-  for(const n of mine)if(n.type==='c'&&n.lvl<AI_MAXL&&n.n>UPC[n.lvl]+14&&Math.random()<.35){upgrade(n);return}
+  for(const n of mine)if(n.type==='c'&&n.lvl<aiMaxL()&&n.n>UPC[n.lvl]+14&&Math.random()<.35){upgrade(n);return}
   let best=null,bs=-1;
   for(const tg of nodes){
     if(tg.owner===o)continue;
