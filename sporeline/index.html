@@ -125,7 +125,7 @@ const cv=$('cv'),ctx=cv.getContext('2d'),board=$('board'),ovl=$('ovl'),upB=$('up
 let W=1000,H=625,tall=false,dpr=1,nodes=[],packs=[],fx=[],cur=0,state='menu',speed=1,t=0,aiT=[],sel=[],drag=null,tapSel=null,bg=null;
 let prog;try{prog=JSON.parse(localStorage.getItem('sporeline')||'{}')}catch(e){prog={}}
 prog.stars=prog.stars||[];if(typeof prog.coins!=='number')prog.coins=50;
-const PRICE={freeze:30,bomb:40},FREEZE_T=6,AD_COINS=15;let frozen=0,bombArm=false;
+const PRICE={freeze:30,bomb:40},FREEZE_T=6,AD_COINS=100;let frozen=0,bombArm=false;
 const save=()=>{try{localStorage.setItem('sporeline',JSON.stringify(prog))}catch(e){}};
 const unlocked=i=>i===0||prog.stars[i-1]>0;
 const pos=(x,y)=>tall?[60+y*(W-120),H-60-x*(H-120)]:[60+x*(W-120),60+y*(H-120)];
@@ -260,11 +260,10 @@ function bomb(n){
 }
 let adT=0;
 function watchAd(){
-  // stand-in until a real ad network is hooked up
-  const back=ovl.innerHTML,was=state;state='ad';let left=3;
-  const show=()=>{ovl.innerHTML=`<div><h2>Ad break</h2><p>A short ad would play here.</p><div class="adbox">${left}</div></div>`};show();ovl.classList.add('on');
-  clearInterval(adT);adT=setInterval(()=>{left--;if(left>0){show();return}clearInterval(adT);prog.coins+=AD_COINS;save();state=was;
-    ovl.innerHTML=back.replace(/<p class="adok"[^>]*>.*?<\/p>/,'')+'';const d=ovl.firstElementChild;if(d)d.insertAdjacentHTML('beforeend',`<p class="adok" style="color:var(--p3);font-weight:800;margin-top:12px">+${AD_COINS} coins</p>`);pwUI()},1000);
+  // for now this just grants coins; a real ad will play here later
+  prog.coins+=AD_COINS;save();pwUI();
+  const d=ovl.firstElementChild;if(!d)return;const old=d.querySelector('.adok');if(old)old.remove();
+  d.insertAdjacentHTML('beforeend',`<p class="adok" style="color:var(--p3);font-weight:800;margin-top:12px">+${AD_COINS} coins</p>`);
 }
 // input
 function pt(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]}
