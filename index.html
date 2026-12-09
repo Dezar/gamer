@@ -30,7 +30,8 @@ a:active{background:#ff4d6d}
 <script>
 const st=document.getElementById('st');
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{st.textContent='✅ All 7 games saved for offline play';}).catch(e=>{st.textContent='Offline save failed: '+e;});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!window.__r){window.__r=1;location.reload();}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();return r;}).then(()=>navigator.serviceWorker.ready).then(()=>{st.textContent='✅ All 7 games saved for offline play';}).catch(e=>{st.textContent='Offline save failed: '+e;});
 }else st.textContent='Offline mode not supported in this browser';
 </script>
 </body></html>
