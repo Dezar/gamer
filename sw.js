@@ -1,4 +1,4 @@
-const CACHE='arcade-v9';
+const CACHE='arcade-v10';
 const GAMES=['holdout','podhop','ringfort','shardlands','sporeline','squadrun','sudoku'];
 const ASSETS=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-180.png',...GAMES.map(g=>g+'/index.html'),...GAMES.map(g=>g+'/')];
 // cache:'reload' skips the browser HTTP cache so a new version always gets fresh files
