@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Split Lane</title>
-<meta name="claude:search" content="Split Lane is a browser arcade shooter in the squad runner style with two lanes. The left lane brings supplies: recruit gates that add soldiers and grow when you shoot them, and crates that upgrade your weapon. The right lane brings the zombie horde. Slide between lanes, keep the horde from breaking through, and beat a boss each wave.">
+<meta name="claude:search" content="Split Lane is a browser arcade shooter with a squad holding a split highway. In the left lane you shoot a supply wall until it breaks and drops a stream of +1 soldiers, gun upgrades and power-ups that you must touch to collect. The right lane brings the zombie horde. Slide between lanes, keep the horde from breaking through, and beat a boss each wave.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -69,9 +69,9 @@ footer{font-size:13px;color:var(--dim);padding:6px}
     <p>The highway is split in two. Supplies come down one side. The horde comes down the other.</p>
     <div class="how">
       <div><b>Drag</b> anywhere, or use <b>arrow keys / A D</b>, to slide between lanes.</div>
-      <div><b class="gate-g">Left lane, supplies.</b> Shoot a <b class="gate-g">recruit gate</b> to make its number bigger, then run through it. Shoot <b>crates</b> open for better guns and power-ups.</div>
+      <div><b class="gate-g">Left lane, supplies.</b> Shoot the <b class="gate-g">supply wall</b> until it breaks. It drops a stream of <b class="gate-g">+1 soldiers</b>, and sometimes a better gun. Touch them to collect them. Anything you miss is gone.</div>
       <div><b class="gate-b">Right lane, the horde.</b> Every zombie that gets past the bottom takes a soldier.</div>
-      <div>Your squad fires on its own, straight ahead. A big squad covers both lanes at once.</div>
+      <div>You hold your ground and fire on your own, straight ahead. Each wall is tougher than the last and drops more.</div>
       <div>Zombies drop <b>coins</b>, even if you lose. Spend them in the armory.</div>
     </div>
     <p id="startBest"></p>
@@ -114,7 +114,7 @@ if(typeof prog.level!=='number'||prog.level<1)prog.level=1;
 const save=()=>{try{localStorage.setItem('splitlane',JSON.stringify(prog))}catch(e){}};
 const AD_COINS=100;
 
-// weapons: every soldier carries the same gun; crates in the supply lane step it up
+// weapons: every soldier carries the same gun; gold supply walls step it up
 const GUNS=[
   {n:'Pistol',r:1,d:1,s:0,p:0},
   {n:'Rifle',r:1.25,d:1.15,s:0,p:0},
@@ -141,57 +141,78 @@ const level=()=>prog.level;
 
 function genLevel(L){
   // horde lane: zombie packs that get a little bigger and tougher through the wave and from wave to wave
-  // supply lane: recruit gates and crates, a bit more generous than the horde
   const ev=[],len=(55+Math.min(L,10)*5)*SPEED;
   let d=280;
   while(d<len){const f=d/len;
     ev.push({d,t:'pack',c:Math.round(2+L*.7+f*(2+L*1.4)),hp:(1.6+L*.8)*(1+f*.6)});
     d+=rnd(170,220)-Math.min(40,L*4);}
-  d=60;let k=0;
-  while(d<len+60){ev.push({d,t:k%3===1?'crate':'gate'});k++;d+=rnd(170,220);}
   ev.push({d:len+120,t:'boss',hp:Math.round(70*L+28*L*L)});
   ev.sort((a,b)=>a.d-b.d);return ev;
 }
 function startLevel(){
   const L=level();
-  S={earned:0,saveT:0,n:pStart(),px:MID-70,tx:MID-70,dist:0,ev:genLevel(L),ei:0,zs:[],bs:[],gates:[],crates:[],fx:[],txt:[],boss:null,
+  S={earned:0,saveT:0,n:pStart(),px:MID-70,tx:MID-70,dist:0,ev:genLevel(L),ei:0,zs:[],bs:[],drops:[],wall:null,wk:0,fx:[],txt:[],boss:null,
      gun:prog.p.gun,rate:1,fire:0,shot:0,shake:0,kills:0,flash:0,breach:0};
   S.len=S.ev[S.ev.length-1].d;
+  newWall();S.wall.y=-10;
   state='run';hud();
 }
 function hud(){$('hLv').textContent=level();$('hSq').textContent=S?S.n:pStart();}
 
 function spawn(e){
   const L=level();
-  if(e.t==='gate'){
-    // recruit gate spans the supply lane; shooting it raises the number
-    const r=Math.random();
-    const g=r<.15?{op:'+',v:ri(6,8+L)}:{op:'+',v:ri(2,3+Math.ceil(L/2))};
-    S.gates.push({y:-30,used:false,fade:1,acc:0,...g});
-  }else if(e.t==='crate'){
-    const r=Math.random();let kind=r<.55?'gun':r<.8?'rapid':'strike';
-    if(kind==='gun'&&S.gun>=GUNS.length-1)kind='rapid';
-    const hp=Math.round(kind==='gun'?16+S.gun*14+L*7:12+L*7);
-    S.crates.push({x:rnd(RL+30,MID-30),y:-26,hp,mhp:hp,kind,gl:S.gun+1});
-  }else if(e.t==='pack'){
+  if(e.t==='pack'){
     const cnt=Math.round(e.c+Math.min(40,S.n*.12));
     for(let i=0;i<cnt;i++){
       const brute=L>=3&&Math.random()<.1,hp=e.hp*(brute?4:1);
-      S.zs.push({x:rnd(LL+10,RR-10),y:-20-rnd(0,30+cnt*10),hp,mhp:hp,sp:rnd(12,24)*(brute?.7:1),r:brute?13:8,bite:brute?3:1,ph:rnd(0,6),brute});
+      S.zs.push({x:rnd(LL+10,RR-10),y:-20-rnd(0,30+cnt*10),hp,mhp:hp,sp:rnd(58,74)*(brute?.75:1),r:brute?13:8,bite:brute?3:1,ph:rnd(0,6),brute});
     }
   }else if(e.t==='boss'){
     const bh=Math.round(e.hp+S.n*1.2*L);S.boss={x:(LL+RR)/2,y:-60,hp:bh,mhp:bh,r:30,sp:14,ph:0,eat:0};
   }
 }
-const CRATE={gun:{l:'Gun up',c:'#ffd23f'},rapid:{l:'Rapid fire',c:'#6fe0ff'},strike:{l:'Airstrike',c:'#ff9a3c'}};
+const DROP={men:{l:'+1',c:'#8fc8ff'},gun:{l:'Gun up',c:'#ffd23f'},rapid:{l:'Rapid fire',c:'#6fe0ff'},strike:{l:'Airstrike',c:'#ff9a3c'}};
+const WALLY=118,DROPV=115,DROPGAP=24;
+// supply wall: sits at the top of the supply lane; break it and it drops a stream of pickups
+function newWall(){
+  const L=level(),k=S.wk++;
+  let kind='men';
+  if(k%4===3)kind=S.gun<GUNS.length-1?'gun':'rapid';
+  if(k%7===6)kind='strike';
+  const hp=Math.round((kind==='men'?8:16)+k*6+k*k*2.5+L*3);
+  S.wall={kind,hp,mhp:hp,y:-40,k,hit:0};
+}
+const wallMen=w=>3+w.k+level();
+function breakWall(){
+  const w=S.wall,L=level();burst((RL+MID)/2,w.y,'#9aa6b8',18);earn(1);
+  const col=rnd(RL+35,MID-MW-35);
+  if(w.kind==='men'){
+    // the stream gets longer with every wall and every wave
+    const n=wallMen(w);
+    for(let i=0;i<n;i++)S.drops.push({x:col+Math.sin(i*.55)*22,y:w.y+10-i*DROPGAP,kind:'men'});
+  }else{
+    for(let i=0;i<3;i++)S.drops.push({x:col+Math.sin(i*.55)*22,y:w.y+10-i*DROPGAP,kind:'men'});
+    S.drops.push({x:col,y:w.y+10-3*DROPGAP-6,kind:w.kind,big:1});
+  }
+  S.wall=null;S.wallT=2.2;
+}
+function collect(d){
+  if(d.kind==='men'){addN(S.n+1);d.fl=1;return;}
+  if(d.kind==='gun'){S.gun=Math.min(GUNS.length-1,S.gun+1);float(d.x,PY-60,GUNS[S.gun].n+'!','#ffd23f',22);return;}
+  if(d.kind==='rapid'){S.rate*=1.25;}
+  else{ // airstrike: wipes the regular zombies on screen and dents the boss
+    for(const z of S.zs){if(!z.dead&&z.y>0&&!z.brute){z.dead=true;S.kills++;earn(.25);burst(z.x,z.y,'#ff9a3c',5);}else if(z.brute)z.hp*=.5;}
+    if(S.boss){S.boss.hp-=S.boss.mhp*.15;if(S.boss.hp<=0)bossDown();}
+    S.shake=.3;
+  }
+  float(d.x,PY-60,DROP[d.kind].l,DROP[d.kind].c,20);
+}
 
 function member(i){if(i===0)return{x:0,y:0};const r=6.2*Math.sqrt(i),a=i*2.39996;return{x:Math.cos(a)*r,y:Math.sin(a)*r*.8};}
 const radius=()=>6.2*Math.sqrt(Math.min(S.n,MAXDRAW))+7;
 function addN(d){S.n=Math.max(0,Math.min(999,Math.round(d)));hud();}
 function float(x,y,t,c,s=18){S.txt.push({x,y,t,c,s,life:1});}
 function burst(x,y,c,k=6){for(let i=0;i<k;i++)S.fx.push({x,y,vx:rnd(-70,70),vy:rnd(-70,40),life:rnd(.3,.6),c,r:rnd(1.5,3.5)});}
-const gateLabel=g=>g.op==='x'?'×'+g.v:'+'+g.v;
-const gateNeed=g=>2+g.v*g.v*.2; // damage needed to raise a recruit gate by one
 
 function lose(){
   state='over';
@@ -255,8 +276,8 @@ function update(dt){
   const R=radius();
   S.tx=clamp(S.tx,RL+R*.5,RR-R*.5);
   S.px+=(S.tx-S.px)*Math.min(1,dt*14);
-  const scroll=S.boss?SPEED*.35:SPEED;
-  S.dist+=scroll*dt;
+  const scroll=0;
+  S.dist+=(S.boss?0:SPEED)*dt;
   while(S.ei<S.ev.length&&S.ev[S.ei].d<=S.dist)spawn(S.ev[S.ei++]);
   $('prog').style.width=Math.min(100,S.dist/S.len*100)+'%';
   S.saveT+=dt;if(S.saveT>5){S.saveT=0;save();}
@@ -277,11 +298,8 @@ function update(dt){
   for(const b of S.bs){
     b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.y<-20||b.x<0||b.x>W){b.dead=true;continue;}
     if(b.x<MID){
-      for(const g of S.gates){if(g.used||Math.abs(b.y-g.y)>14)continue;
-        if(g.op==='+'){g.acc+=b.d;while(g.acc>=gateNeed(g)){g.acc-=gateNeed(g);g.v++;g.pop=.15;}}
-        b.dead=true;break;}
-      if(b.dead)continue;
-      for(const c of S.crates){if(!c.dead&&Math.abs(b.y-c.y)<17&&Math.abs(b.x-c.x)<17){c.hp-=b.d;c.hit=.08;b.dead=true;if(c.hp<=0)openCrate(c);break;}}
+      const w=S.wall;
+      if(w&&b.y<w.y+12&&b.y>w.y-30){w.hp-=b.d;w.hit=.08;b.dead=true;if(w.hp<=0)breakWall();}
       continue;
     }
     const bo=S.boss;if(bo&&Math.hypot(b.x-bo.x,b.y-bo.y)<bo.r){bo.hp-=b.d;b.dead=true;if(Math.random()<.2)burst(b.x,b.y,'#5fae38',2);if(bo.hp<=0)bossDown();continue;}
@@ -292,19 +310,17 @@ function update(dt){
   }
   S.bs=S.bs.filter(b=>!b.dead);
   if(state!=='run')return;
-  // recruit gates: run through them while you are in the supply lane
-  for(const g of S.gates){g.y+=scroll*dt;g.pop=Math.max(0,(g.pop||0)-dt);
-    if(!g.used&&g.y>=PY-4){g.used=true;
-      if(S.px<MID){const m=g.op==='x'?S.n*g.v:S.n+g.v;addN(m);float(S.px,PY-R-24,gateLabel(g),'#8fc8ff',28);}
-      else float((RL+MID)/2,PY-30,'Missed','#8a93a0',16);}
-    if(g.used)g.fade-=dt*3;}
-  S.gates=S.gates.filter(g=>g.fade>0&&g.y<H+40);
-  for(const c of S.crates){c.y+=scroll*dt;c.hit=Math.max(0,(c.hit||0)-dt);}
-  S.crates=S.crates.filter(c=>!c.dead&&c.y<H+30);
+  // supply wall slides in; dropped pickups fall toward you and only count if you touch them
+  if(S.wall){const w=S.wall;w.hit=Math.max(0,w.hit-dt);if(w.y<WALLY)w.y=Math.min(WALLY,w.y+160*dt);}
+  else if((S.wallT-=dt)<=0)newWall();
+  for(const d of S.drops){if(d.dead)continue;d.y+=DROPV*dt;
+    if(d.y>PY-R-4&&d.y<PY+R&&Math.abs(d.x-S.px)<R*.9+9){d.dead=true;collect(d);if(state!=='run')return;continue;}
+    if(d.y>H+20)d.dead=true;}
+  S.drops=S.drops.filter(d=>!d.dead);
   // zombies keep to their lane and lean toward your side of it
   const lean=clamp(S.px,LL+10,RR-10);
   for(const z of S.zs){if(z.dead)continue;
-    z.ph+=dt*6;z.y+=(scroll+z.sp)*dt;
+    z.ph+=dt*6;z.y+=z.sp*dt;
     const dx=lean-z.x;z.x+=Math.sign(dx)*Math.min(Math.abs(dx),z.y>PY-200?22*dt:7*dt);
     z.x=clamp(z.x,LL+8,RR-8);
     if(Math.hypot(S.px-z.x,PY-z.y)<R+z.r*.5){z.dead=true;if(bite(z.bite,z.x,z.y))return;continue;}
@@ -323,17 +339,6 @@ function update(dt){
   S.txt=S.txt.filter(t=>t.life>0);
   S.shake=Math.max(0,S.shake-dt);S.flash=Math.max(0,S.flash-dt);
 }
-function openCrate(c){
-  c.dead=true;burst(c.x,c.y,'#b5651d',14);earn(2);const P=CRATE[c.kind];
-  if(c.kind==='gun'){S.gun=Math.min(GUNS.length-1,S.gun+1);float(c.x,c.y-10,GUNS[S.gun].n+'!',P.c,22);return;}
-  if(c.kind==='rapid'){S.rate*=1.25;}
-  else{ // airstrike: wipes the regular zombies on screen and dents the boss
-    for(const z of S.zs){if(!z.dead&&z.y>0&&!z.brute){z.dead=true;S.kills++;earn(.25);burst(z.x,z.y,'#ff9a3c',5);}else if(z.brute)z.hp*=.5;}
-    if(S.boss){S.boss.hp-=S.boss.mhp*.15;if(S.boss.hp<=0)bossDown();}
-    S.shake=.3;
-  }
-  float(c.x,c.y-10,P.l,P.c,20);
-}
 function bossDown(){if(!S.boss)return;const b=S.boss;earn(10*level());float(b.x,b.y-30,'+'+10*level()+' coins','#ffd23f',22);for(let i=0;i<4;i++)burst(b.x+rnd(-20,20),b.y+rnd(-20,20),'#6cc23f',14);
   for(const z of S.zs){z.dead=true;burst(z.x,z.y,'#6cc23f',4);}S.kills++;S.boss=null;state='won';setTimeout(()=>{if(state==='won')win();},1000);}
 
@@ -341,7 +346,7 @@ function bossDown(){if(!S.boss)return;const b=S.boss;earn(10*level());float(b.x,
 const rr=(x,y,w,h,r)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);};
 function hash(n){const s=Math.sin(n*127.1)*43758.5;return s-Math.floor(s);}
 function drawRoad(){
-  const d=S?S.dist:performance.now()/30;
+  const d=0;
   ctx.fillStyle='#1d2419';ctx.fillRect(0,0,W,H);
   const seg=70,off=d%seg,base=Math.floor(d/seg);
   for(let i=-1;i<H/seg+2;i++){
@@ -372,34 +377,35 @@ function drawRoad(){
   // breach line at the bottom of the horde lane
   ctx.fillStyle='#ff464655';ctx.fillRect(LL,PY+30,RR-LL-3,3);
 }
-function drawGate(g){
-  ctx.globalAlpha=Math.max(0,g.fade);
-  const x0=RL+5,w=MID-MW-RL-9,s=1+(g.pop||0)*1.2;
-  ctx.fillStyle='rgba(47,140,255,.3)';rr(x0,g.y-18,w,36,7);ctx.fill();
-  ctx.strokeStyle='rgba(47,140,255,.95)';ctx.lineWidth=2.5;ctx.stroke();
-  ctx.fillStyle='rgba(47,140,255,.16)';ctx.fillRect(x0,g.y+18,w,40);
-  // little soldier icon + number
-  const cx=(RL+MID)/2;
-  ctx.save();ctx.translate(cx,g.y+1);ctx.scale(s,s);
-  ctx.fillStyle='#fff';ctx.font='26px Bungee,Impact,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText(gateLabel(g),8,0);
-  ctx.fillStyle='#cfe4ff';ctx.beginPath();ctx.arc(-34,-5,4,0,7);ctx.fill();rr(-39,0,10,9,3);ctx.fill();
-  ctx.restore();
-  if(g.op==='+'&&g.acc>0){ctx.fillStyle='#fff9';ctx.fillRect(x0+8,g.y+13,(w-16)*g.acc/gateNeed(g),2);}
-  ctx.globalAlpha=1;
-}
-function drawCrate(c){
-  const P=CRATE[c.kind],x=c.x,y=c.y,j=c.hit?rnd(-1.5,1.5):0;
-  ctx.fillStyle='#0006';ctx.beginPath();ctx.ellipse(x,y+17,16,4,0,0,7);ctx.fill();
-  ctx.fillStyle=c.hit?'#d08a4a':'#8a5a24';rr(x-16+j,y-16,32,32,4);ctx.fill();
-  ctx.strokeStyle='#4a2e10';ctx.lineWidth=2;ctx.strokeRect(x-13+j,y-13,26,26);
-  ctx.beginPath();ctx.moveTo(x-13+j,y-13);ctx.lineTo(x+13+j,y+13);ctx.stroke();
-  const lab=c.kind==='gun'?GUNS[Math.min(GUNS.length-1,c.gl)].n:P.l;
+function drawWall(w){
+  const x0=RL+4,x1=MID-MW-2,y=w.y,j=w.hit?rnd(-1.5,1.5):0,P=DROP[w.kind],gold=w.kind!=='men';
+  ctx.fillStyle='#0006';ctx.fillRect(x0,y+12,x1-x0,6);
+  // brick wall
+  ctx.fillStyle=w.hit?'#c99a6a':gold?'#7a6430':'#7a4b34';ctx.fillRect(x0+j,y-22,x1-x0,34);
+  ctx.strokeStyle=gold?'#4b3c16':'#4a2c1e';ctx.lineWidth=1.5;
+  for(let r=0;r<3;r++){const yy=y-22+r*11.3;ctx.beginPath();ctx.moveTo(x0+j,yy);ctx.lineTo(x1+j,yy);ctx.stroke();
+    for(let x=x0+(r%2?10:0);x<x1;x+=20){ctx.beginPath();ctx.moveTo(x+j,yy);ctx.lineTo(x+j,yy+11.3);ctx.stroke();}}
+  ctx.strokeStyle=gold?'#ffd23f':'#2f8cff';ctx.lineWidth=2.5;ctx.strokeRect(x0+j,y-22,x1-x0,34);
+  const cx=(x0+x1)/2,lab=w.kind==='men'?'+'+wallMen(w)+' SOLDIERS':w.kind==='gun'?GUNS[Math.min(GUNS.length-1,S.gun+1)].n.toUpperCase():P.l.toUpperCase();
   ctx.font='10px Bungee,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
   const tw=ctx.measureText(lab).width+12;
-  ctx.fillStyle='#000c';rr(x-tw/2,y-36,tw,15,5);ctx.fill();ctx.fillStyle=P.c;ctx.fillText(lab,x,y-28);
-  ctx.fillStyle='#000a';rr(x-14,y-6,28,13,4);ctx.fill();
-  ctx.fillStyle='#fff';ctx.font='12px Bungee,sans-serif';ctx.fillText(Math.ceil(c.hp),x,y+1);
+  ctx.fillStyle='#000c';rr(cx-tw/2,y-40,tw,15,5);ctx.fill();ctx.fillStyle=gold?P.c:'#8fc8ff';ctx.fillText(lab,cx,y-32);
+  ctx.fillStyle='#000b';rr(cx-22,y-13,44,17,5);ctx.fill();
+  ctx.fillStyle='#fff';ctx.font='14px Bungee,sans-serif';ctx.fillText(Math.ceil(w.hp),cx,y-4);
+}
+function drawDrop(d){
+  if(d.y<WALLY+8)return;
+  if(d.kind==='men'){
+    ctx.fillStyle='rgba(47,140,255,.35)';ctx.beginPath();ctx.arc(d.x,d.y,11,0,7);ctx.fill();
+    ctx.strokeStyle='#7fb9ff';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font='11px Bungee,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('+1',d.x,d.y+1);
+  }else{
+    const P=DROP[d.kind];
+    ctx.fillStyle='#000a';ctx.beginPath();ctx.arc(d.x,d.y,17,0,7);ctx.fill();
+    ctx.strokeStyle=P.c;ctx.lineWidth=3;ctx.stroke();
+    ctx.fillStyle=P.c;ctx.font='9px Bungee,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(d.kind==='gun'?GUNS[Math.min(GUNS.length-1,S.gun+1)].n.toUpperCase():d.kind==='rapid'?'RAPID':'BOOM',d.x,d.y+1);
+  }
 }
 function drawZombie(z){
   const s=z.r/8,wob=Math.sin(z.ph)*1.5;
@@ -453,8 +459,8 @@ function draw(){
   if(S&&S.shake>0){ctx.translate(rnd(-3,3)*S.shake*4,rnd(-3,3)*S.shake*4);}
   drawRoad();
   if(!S)return;
-  for(const g of S.gates)drawGate(g);
-  for(const c of S.crates)drawCrate(c);
+  if(S.wall)drawWall(S.wall);
+  for(const d of S.drops)drawDrop(d);
   for(const z of S.zs)drawZombie(z);
   if(state!=='over')drawSquad();
   ctx.strokeStyle='#ffe58a';ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();
