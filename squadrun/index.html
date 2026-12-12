@@ -78,8 +78,8 @@ footer{font-size:13px;color:var(--dim);padding:6px}
     <div class="how">
       <div><b>Drag</b> anywhere, or use <b>arrow keys / A D</b>, to steer.</div>
       <div>Your squad fires on its own. Every soldier is another gun.</div>
-      <div>Run through <b class="gate-g">blue gates</b> (+, ×) to grow. Dodge <b class="gate-b">red ones</b> (−, ÷).</div>
-      <div>Shoot a gate to raise its number. Shoot barrels for power-ups.</div>
+      <div>Every gate has a <b class="gate-g">blue side</b> (+, ×) that grows you and a <b class="gate-b">red side</b> (−, ÷) that shrinks you.</div>
+      <div>Shooting a side makes it bigger: blue gets better, red gets worse. Shoot barrels for power-ups.</div>
       <div>Zombies drop <b>coins</b>, even if you lose. Spend them in the armory on permanent upgrades.</div>
       <div>Each zombie that reaches you takes a soldier with it.</div>
     </div>
@@ -153,7 +153,7 @@ function genLevel(L){
   for(let i=0;i<beats;i++){
     const f=i/beats;
     if(i%2===0)ev.push({d,t:'gate'});
-    else ev.push({d,t:'horde',c:Math.round(8+L*3.5+f*(8+L*4)),hp:(2+L*1.4)*(1+f*.7)});
+    else ev.push({d,t:'horde',c:Math.round(10+L*4+f*(10+L*4)),hp:(2.4+L*1.6)*(1+f*.7)});
     if(i>0&&Math.random()<.3)ev.push({d:d+115,t:'barrel'});
     d+=230;
   }
@@ -171,14 +171,15 @@ function hud(){$('hLv').textContent=level;$('hSq').textContent=S?S.n:up.start+pS
 
 function spawn(e){
   if(e.t==='gate'){
-    const g1=Math.random()<.6,a=gateOpt(level,true),b=gateOpt(level,!g1);
+    // always one good and one bad side, both starting at half the road
+    const a={...gateOpt(level,true),g:true},b={...gateOpt(level,false),g:false};
     const s=Math.random()<.5?[a,b]:[b,a];
-    S.gates.push({y:-30,used:false,fade:1,sides:[{x0:RL,x1:MID,...s[0],acc:0},{x0:MID,x1:RR,...s[1],acc:0}]});
+    S.gates.push({y:-30,used:false,fade:1,split:MID,sides:[{x0:RL,x1:MID,...s[0],acc:0,h:0},{x0:MID,x1:RR,...s[1],acc:0,h:0}]});
   }else if(e.t==='horde'){
     const cx=rnd(RL+60,RR-60),w=rnd(70,RR-RL-20);
-    const cnt=Math.round(e.c+Math.min(80,S.n*.25));
+    const cnt=Math.round(e.c+Math.min(110,S.n*.3));
     for(let i=0;i<cnt;i++){
-      const brute=level>=3&&Math.random()<.12,hp=e.hp*(brute?4:1);
+      const brute=Math.random()<(level>=3?.12:level===2?.06:0),hp=e.hp*(brute?4:1);
       S.zs.push({x:Math.max(RL+8,Math.min(RR-8,cx+rnd(-w/2,w/2))),y:-20-rnd(0,40+cnt*3.5),hp,mhp:hp,sp:rnd(14,30)*(brute?.7:1),r:brute?13:8,bite:brute?3:1,ph:rnd(0,6),brute});
     }
   }else if(e.t==='barrel'){
@@ -203,7 +204,17 @@ function applyGate(s){
   addN(m);float(S.px,PY-radius()-20,label(s),good(s)?'#8fc8ff':'#ff8a8a',26);
   if(S.n<=0)lose();
 }
-const good=s=>s.op==='x'||(s.op==='+'&&s.v>0);
+const good=s=>s.g;
+// shooting a side makes it stronger in its own direction (good gets better, bad gets worse) and wider
+function hitGate(g,s){
+  s.h++;
+  const mult=s.op==='x'||s.op==='/',need=mult?60:6;
+  if(++s.acc>=need){s.acc=0;
+    if(mult)s.v=Math.min(5,s.v+1);else s.v+=s.g?1:-1;}
+  const [L,Rt]=g.sides,minW=(RR-RL)*.22;
+  g.split=Math.max(RL+minW,Math.min(RR-minW,MID+(L.h-Rt.h)*.35));
+  L.x1=Rt.x0=g.split;
+}
 const label=s=>s.op==='x'?'×'+s.v:s.op==='/'?'÷'+s.v:(s.v>0?'+':'−')+Math.abs(s.v);
 
 function lose(){
@@ -297,8 +308,8 @@ function update(dt){
   for(const b of S.bs){
     b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.y<-20||b.x<0||b.x>W){b.dead=true;continue;}
     for(const g of S.gates){if(g.used||Math.abs(b.y-g.y)>14)continue;
-      const s=b.x<MID?g.sides[0]:g.sides[1];
-      if(s.op==='+'){if(++s.acc>=6){s.acc=0;s.v++;if(s.v===0)s.v=1;}}
+      const s=b.x<g.split?g.sides[0]:g.sides[1];
+      hitGate(g,s);
       b.dead=true;break;}
     if(b.dead)continue;
     for(const br of S.barrels){if(Math.abs(b.y-br.y)<16&&Math.abs(b.x-br.x)<14){br.hp-=b.d;b.dead=true;if(br.hp<=0&&!br.dead)breakBarrel(br);break;}}
@@ -312,7 +323,7 @@ function update(dt){
   S.bs=S.bs.filter(b=>!b.dead);
   // gates
   for(const g of S.gates){g.y+=scroll*dt;
-    if(!g.used&&g.y>=PY-4){g.used=true;applyGate(S.px<MID?g.sides[0]:g.sides[1]);if(state!=='run')return;}
+    if(!g.used&&g.y>=PY-4){g.used=true;applyGate(S.px<g.split?g.sides[0]:g.sides[1]);if(state!=='run')return;}
     if(g.used)g.fade-=dt*3;}
   S.gates=S.gates.filter(g=>g.fade>0&&g.y<H+40);
   for(const br of S.barrels)br.y+=scroll*dt;
@@ -380,11 +391,13 @@ function drawGate(g){
     ctx.fillStyle=`rgba(${c},.28)`;rr(s.x0+4,g.y-16,w,32,6);ctx.fill();
     ctx.strokeStyle=`rgba(${c},.95)`;ctx.lineWidth=2.5;ctx.stroke();
     ctx.fillStyle=`rgba(${c},.18)`;ctx.fillRect(s.x0+4,g.y+16,w,40);
-    ctx.fillStyle='#fff';ctx.font='24px Bungee,Impact,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    const fs=Math.round(Math.max(16,Math.min(34,24*w/(MID-RL-8))));
+    ctx.fillStyle='#fff';ctx.font=fs+'px Bungee,Impact,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillText(label(s),(s.x0+s.x1)/2,g.y+1);
-    if(s.op==='+'&&s.acc>0){ctx.fillStyle='#fff8';ctx.fillRect(s.x0+10,g.y+11,(w-12)*s.acc/6,2);}
+    const need=s.op==='x'||s.op==='/'?60:6;
+    if(s.acc>0){ctx.fillStyle='#fff8';ctx.fillRect(s.x0+10,g.y+11,(w-12)*s.acc/need,2);}
   }
-  ctx.fillStyle='#ddd';ctx.fillRect(MID-2,g.y-18,4,36);
+  ctx.fillStyle='#ddd';ctx.fillRect(g.split-2,g.y-18,4,36);
   ctx.globalAlpha=1;
 }
 function drawZombie(z){
