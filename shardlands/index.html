@@ -391,6 +391,7 @@ function beginTurn(){
 }
 function endTurn(skipDraw){
   const p=G.players[G.cur];
+  if(G.cur===0&&G.turnTaken){const k=G.turnTaken;G.turnTaken=0;Wallet.award(Wallet.EARN.turn(k),'took '+k+' land'+(k>1?'s':'')+' this turn')}
   if(!skipDraw&&G.cap&&p.alive){const c=Math.random()*3|0;p.cards.push(c);if(!p.ai)log(`You earned a ${CARDN[c]} card`,0)}
   G.sel=G.tgt=-1;G.arrow=null;
   do{G.cur=(G.cur+1)%G.players.length;if(G.cur===0)G.turn++}while(!G.players[G.cur].alive);
@@ -409,8 +410,7 @@ function rollDice(a,d){
 function conquer(a,d,aN){
   const pi=G.owner[a],prev=G.owner[d],pp=G.players[prev],me=G.players[pi];
   G.owner[d]=pi;G.cap=true;
-  if(pi===0){G.stats.taken++;const E=Wallet.EARN;if(G.coinTurn!==G.turn){G.coinTurn=G.turn;G.turnCoins=0}
-    const c=Math.min(E.conquest,E.conquestCap-G.turnCoins);if(c>0){G.turnCoins+=c;Wallet.award(c,'territory taken')}}if(prev===0)G.stats.lost++;
+  if(pi===0){G.stats.taken++;G.turnTaken=(G.turnTaken||0)+1}if(prev===0)G.stats.lost++;
   log(`${me.name} ${pi===0?'take':'took'} ${M.names[d]}${prev===0?' from you':pi===0?' from '+pp.name:''}`,pi);
   if(!owned(prev).length){pp.alive=false;me.cards.push(...pp.cards);pp.cards=[];log(`${pp.name} ${prev===0?'are':'is'} eliminated`,pi)}
   const min=Math.min(aN,G.armies[a]-1),max=G.armies[a]-1;

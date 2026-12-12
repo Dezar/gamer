@@ -253,12 +253,12 @@ function hit(g,e,d,big){
  if(e.hp<=0)kill(g,e);
 }
 function kill(g,e){
- e.dead=true;g.kills++;const T=E[e.type];g.coins+=T.coin;
+ e.dead=true;g.kills++;const T=E[e.type];
  const v=T.xp*(1+.1*meta.perk.study)*(1+.2*g.pk.study);
  const n=Math.min(6,Math.ceil(T.xp/2));for(let i=0;i<n;i++)g.gems.push({x:e.x+(rnd()-.5)*e.r,y:e.y+(rnd()-.5)*e.r,v:v/n,t:0,vx:(rnd()-.5)*90,vy:(rnd()-.5)*90});
  for(let i=0;i<8&&g.fx.length<420;i++)g.fx.push({k:'p',x:e.x,y:e.y,vx:(rnd()-.5)*220,vy:(rnd()-.5)*220,t:0,T:.5,c:T.c,r:3.5});
  if(e.type==='splitter')for(let i=0;i<2;i++)spawn(g,'runner',e.x+(rnd()-.5)*20,e.y+(rnd()-.5)*20,.5);
- if(e.type==='boss'){g.fx.push({k:'ring',x:e.x,y:e.y,t:0,T:.7,R:120,c:'#ff8a1f'});toast('Boss down. +25 coins')}
+ if(e.type==='boss'){g.fx.push({k:'ring',x:e.x,y:e.y,t:0,T:.7,R:120,c:'#ff8a1f'});toast('Boss down')}
  if(g.focus===e)g.focus=null;
 }
 
@@ -320,7 +320,7 @@ function step(g,dt){
  if(g.banner&&(g.banner.t-=dt)<=0)g.banner=null;
  // waves
  if(g.toSpawn>0){g.spawnT-=dt;if(g.spawnT<=0){if(g.bossDue){spawn(g,'boss');g.bossDue=false}else spawn(g,pickType(g.wave));g.toSpawn--;g.spawnT=Math.max(.16,1.05-.05*g.wave)*(.6+rnd()*.8)}}
- else if(!g.en.length){if(g.gap<=0){g.gap=2.6;if(g.wave>0&&!g.demo){g.coins+=g.wave*2;g.core.hp=Math.min(g.core.max,g.core.hp+g.core.max*.1)}}g.gap-=dt;if(g.gap<=0)startWave(g)}
+ else if(!g.en.length){if(g.gap<=0){g.gap=2.6;if(g.wave>0&&!g.demo){g.coins+=Wallet.EARN.ring(g.wave);g.core.hp=Math.min(g.core.max,g.core.hp+g.core.max*.1)}}g.gap-=dt;if(g.gap<=0)startWave(g)}
  const oR=outerR(g);
  // enemies
  for(const e of g.en){
@@ -461,7 +461,7 @@ function menuStat(){$('menuStat').textContent=meta.runs?('Best wave '+meta.best+
 function showMenu(){hideAll();G=newRun(true);picking=null;refreshSquad();menuStat();$('menu').hidden=false}
 function startRun(){hideAll();G=newRun(false);picking=null;refreshSquad();$('startBtn').blur()}
 function gameOver(g){
- g.over=true;const earned=Math.round(g.coins*(1+.15*meta.perk.salvage));meta.coins+=earned;meta.runs++;const nb=g.wave>meta.best;if(nb)meta.best=g.wave;save();
+ g.over=true;const earned=Math.round(g.coins*(1+.15*meta.perk.salvage));meta.runs++;Wallet.award(earned,'run over');const nb=g.wave>meta.best;if(nb)meta.best=g.wave;save();
  $('overStat').textContent='You held '+g.wave+' wave'+(g.wave===1?'':'s')+(nb?', a new best':'')+'. '+g.kills+' creatures down, '+g.units.length+' soldiers in the ring. +'+earned+' coins (total '+meta.coins+').';
  $('pick').hidden=true;picking=null;$('over').hidden=false;
 }

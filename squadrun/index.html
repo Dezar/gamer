@@ -82,7 +82,7 @@ footer{font-size:13px;color:var(--dim);padding:6px}
       <div>Every gate has one <b class="gate-g">blue side</b> (+, ×) that grows you. The <b class="gate-b">red sides</b> (−, ÷) shrink you, and later gates have two of them.</div>
       <div>Shooting a side makes it bigger: blue gets better, red gets worse. Shoot barrels for power-ups.</div>
       <div>From wave 2, steer around <b>wrecks and barriers</b>. Hitting one costs soldiers.</div>
-      <div>Zombies drop <b>coins</b>, even if you lose. Spend them in the armory on permanent upgrades.</div>
+      <div>Clear a wave to earn <b>coins</b>. Spend them in the armory, or in any arcade game.</div>
       <div>Each zombie that reaches you takes a soldier with it.</div>
     </div>
     <p id="startBest"></p>
@@ -93,8 +93,7 @@ footer{font-size:13px;color:var(--dim);padding:6px}
     <div class="bank"><span class="coin"></span><span id="shopCoin">0</span></div>
     <p>Permanent upgrades that stay even when you lose.</p>
     <div class="shop" id="shop"></div>
-    <div class="btns"><button class="btn alt" data-ad>Watch ad +100</button></div>
-    <div class="btns"><button class="btn" id="bGo">Start wave 1</button><button class="btn alt" id="bNew" hidden>Restart at wave 1</button></div>
+        <div class="btns"><button class="btn" id="bGo">Start wave 1</button><button class="btn alt" id="bNew" hidden>Restart at wave 1</button></div>
   </div>
   <div class="ovl" id="oPick">
     <h2 id="pickT">Wave cleared</h2>
@@ -104,7 +103,7 @@ footer{font-size:13px;color:var(--dim);padding:6px}
   <div class="ovl" id="oOver">
     <h2>Overrun</h2>
     <p id="overP"></p>
-    <div class="btns"><button class="btn" id="bAgain">Upgrade and retry</button><button class="btn alt" data-ad>Watch ad +100</button></div>
+    <div class="btns"><button class="btn" id="bAgain">Upgrade and retry</button></div>
   </div>
   <div class="ovl" id="oPause"><h2>Paused</h2><button class="btn" id="bResume">Resume</button></div>
 </div>
@@ -126,7 +125,6 @@ prog.p=Object.assign({start:0,rate:0,dmg:0,armor:0},prog.p||{});
 if(typeof prog.best!=='number'){prog.best=0;try{prog.best=+localStorage.getItem('hordelane.best')||0}catch(e){}}
 const save=()=>{try{localStorage.setItem('hordelane',JSON.stringify(prog))}catch(e){}};
 Wallet.link(prog,'coins','hordelane');Wallet.onChange(()=>coinUI());
-const AD_COINS=100;
 const PERM=[
   {id:'start',ic:'+',n:'Bigger squad',d:l=>`Start each wave with ${5+2*l} soldiers`,c:l=>15+l*10,max:30},
   {id:'rate',ic:'»',n:'Fire rate',d:l=>`+${8*l}% fire rate`,c:l=>20+l*14,max:25},
@@ -239,7 +237,7 @@ const label=s=>s.op==='x'?'×'+s.v:s.op==='/'?'÷'+s.v:(s.v>0?'+':'−')+Math.ab
 function lose(){
   state='over';
   save();
-  $('overP').innerHTML=`You fell at ${Math.round(S.dist/S.len*100)}% of wave ${level} and dropped ${S.kills} zombies.<br><span class="gain">+${Math.floor(S.earned)} coins earned</span>. Spend them in the armory and try again.`;
+  $('overP').innerHTML=`You fell at ${Math.round(S.dist/S.len*100)}% of wave ${level} and dropped ${S.kills} zombies.<br>Clear the wave to earn coins. Upgrade in the armory and try again.`;
   $('oOver').classList.add('on');
 }
 const UPS=[
@@ -253,10 +251,10 @@ const UPS=[
 function win(){
   state='pick';
   if(level>prog.best)prog.best=level;
-  const bonus=Wallet.EARN.waveBig(level);earn(bonus);save();
+  const bonus=Wallet.EARN.lane(level);if(S)S.earned+=bonus;Wallet.award(bonus,'wave '+level);save();
   const pool=UPS.filter(u=>!u.max||(up.taken[u.id]||0)<u.max).sort(()=>Math.random()-.5).slice(0,3);
   $('pickT').textContent=`Wave ${level} cleared`;
-  $('pickP').innerHTML=`<span class="gain">+${Math.floor(S.earned)} coins</span> this wave. Choose one upgrade for the rest of the run.`;
+  $('pickP').innerHTML=`<span class="gain">+${bonus} coins</span> for clearing the wave. Choose one upgrade for the rest of the run.`;
   $('cards').innerHTML=pool.map(u=>`<button class="card" data-u="${u.id}"><span class="ic">${u.ic}</span><b>${u.n}</b><span>${u.d}</span></button>`).join('');
   $('oPick').classList.add('on');
 }
@@ -283,11 +281,6 @@ $('bGo').onclick=()=>{$('oShop').classList.remove('on');startLevel();};
 $('bNew').onclick=()=>{newGame();prog.ck=null;save();armory();};
 $('bStart').onclick=()=>{$('oStart').classList.remove('on');armory();};
 $('bAgain').onclick=()=>{$('oOver').classList.remove('on');up=prog.ck?JSON.parse(JSON.stringify(prog.ck.up)):freshUp();armory();};
-// placeholder ad: instant coins for now, swap in a real ad network later
-board.addEventListener('click',e=>{
-  if(!e.target.closest('[data-ad]'))return;
-  earn(AD_COINS);save();if(state==='shop')armory();
-});
 $('bResume').onclick=()=>{$('oPause').classList.remove('on');state='run';};
 function pause(){if(state==='run'){state='pause';save();$('oPause').classList.add('on');}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();save();}});
@@ -338,7 +331,7 @@ function update(dt){
     const bo=S.boss;if(bo&&Math.hypot(b.x-bo.x,b.y-bo.y)<bo.r){bo.hp-=b.d;b.dead=true;if(Math.random()<.2)burst(b.x,b.y,'#5fae38',2);if(bo.hp<=0)bossDown();continue;}
     for(const z of S.zs){if(z.dead||z===b.last)continue;
       const dx=b.x-z.x,dy=b.y-z.y;if(dx*dx+dy*dy<(z.r+3)*(z.r+3)){
-        z.hp-=b.d;if(z.hp<=0){z.dead=true;S.kills++;earn(z.brute?1:.25);burst(z.x,z.y,'#6cc23f',z.brute?12:6);}
+        z.hp-=b.d;if(z.hp<=0){z.dead=true;S.kills++;burst(z.x,z.y,'#6cc23f',z.brute?12:6);}
         b.last=z;if(--b.p<0){b.dead=true;break;}}}
   }
   S.bs=S.bs.filter(b=>!b.dead);
@@ -379,11 +372,11 @@ function update(dt){
   S.shake=Math.max(0,S.shake-dt);
 }
 function breakBarrel(br){
-  br.dead=true;burst(br.x,br.y,'#b5651d',14);earn(3);const P=PERK[br.perk];
+  br.dead=true;burst(br.x,br.y,'#b5651d',14);const P=PERK[br.perk];
   if(br.perk==='rapid')S.buff.rate*=1.5;else if(br.perk==='pierce')S.buff.pierce++;else if(br.perk==='power')S.buff.dmg*=1.4;else addN(S.n+6+level*2);
   float(br.x,br.y-10,P.l,P.c,20);
 }
-function bossDown(){const b=S.boss,bc=Wallet.EARN.boss(level);earn(bc);float(b.x,b.y-30,'+'+bc+' coins','#ffd23f',22);for(let i=0;i<4;i++)burst(b.x+rnd(-20,20),b.y+rnd(-20,20),'#6cc23f',14);S.kills++;S.boss=null;state='won';setTimeout(()=>{if(state==='won')win();},900);}
+function bossDown(){const b=S.boss;float(b.x,b.y-30,'Boss down!','#ffd23f',22);for(let i=0;i<4;i++)burst(b.x+rnd(-20,20),b.y+rnd(-20,20),'#6cc23f',14);S.kills++;S.boss=null;state='won';setTimeout(()=>{if(state==='won')win();},900);}
 
 // drawing
 const rr=(x,y,w,h,r)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);};
