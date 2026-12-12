@@ -78,7 +78,7 @@ footer{font-size:13px;color:var(--dim);padding:6px}
     <div class="how">
       <div><b>Drag</b> anywhere, or use <b>arrow keys / A D</b>, to steer.</div>
       <div>Your squad fires on its own. Every soldier is another gun.</div>
-      <div>Every gate has a <b class="gate-g">blue side</b> (+, ×) that grows you and a <b class="gate-b">red side</b> (−, ÷) that shrinks you.</div>
+      <div>Every gate has one <b class="gate-g">blue side</b> (+, ×) that grows you. The <b class="gate-b">red sides</b> (−, ÷) shrink you, and later gates have two of them.</div>
       <div>Shooting a side makes it bigger: blue gets better, red gets worse. Shoot barrels for power-ups.</div>
       <div>From wave 2, steer around <b>wrecks and barriers</b>. Hitting one costs soldiers.</div>
       <div>Zombies drop <b>coins</b>, even if you lose. Spend them in the armory on permanent upgrades.</div>
@@ -153,8 +153,10 @@ function genLevel(L){
   const ev=[];let d=90;const beats=(7+Math.min(L,7))*10;
   for(let i=0;i<beats;i++){
     const f=i/beats;
-    if(i%2===0)ev.push({d,t:'gate'});
-    else ev.push({d,t:'horde',c:Math.round(10+L*4+f*(10+L*4)),hp:(2.4+L*1.6)*(1+f*.7)});
+    // three-way gates (one blue, two red): second half of wave 2, then more often each wave
+    const tri=L>=2&&(L>=3||f>.5)&&Math.random()<Math.min(.6,.2+.1*(L-2));
+    if(i%2===0)ev.push({d,t:'gate',tri});
+    else ev.push({d,t:'horde',c:Math.round(10+L*5+f*(10+L*5)),hp:(2.4+L*1.6)*(1+f*.7)});
     if(i>0&&Math.random()<.3)ev.push({d:d+115,t:'barrel'});
     if(L>=2&&i>1&&i%2===0&&Math.random()<Math.min(.8,.3+.15*(L-2)))ev.push({d:d+165,t:'obst'});
     d+=230;
@@ -173,13 +175,14 @@ function hud(){$('hLv').textContent=level;$('hSq').textContent=S?S.n:up.start+pS
 
 function spawn(e){
   if(e.t==='gate'){
-    // always one good and one bad side, both starting at half the road
-    const a={...gateOpt(level,true),g:true},b={...gateOpt(level,false),g:false};
-    const s=Math.random()<.5?[a,b]:[b,a];
-    S.gates.push({y:-30,used:false,fade:1,split:MID,sides:[{x0:RL,x1:MID,...s[0],acc:0,h:0},{x0:MID,x1:RR,...s[1],acc:0,h:0}]});
+    // always one good side and one (or two) bad sides, all starting the same width
+    const s=[{...gateOpt(level,true),g:true},{...gateOpt(level,false),g:false}];
+    if(e.tri)s.push({...gateOpt(level,false),g:false});
+    s.sort(()=>Math.random()-.5);
+    const g={y:-30,used:false,fade:1,sides:s.map(o=>({...o,acc:0,h:0}))};layoutGate(g);S.gates.push(g);
   }else if(e.t==='horde'){
     const cx=rnd(RL+60,RR-60),w=rnd(70,RR-RL-20);
-    const cnt=Math.round(e.c+Math.min(110,S.n*.3));
+    const cnt=Math.round(e.c+Math.min(110+level*10,S.n*(.27+.03*level)));
     for(let i=0;i<cnt;i++){
       const brute=Math.random()<(level>=3?.12:level===2?.06:0),hp=e.hp*(brute?4:1);
       S.zs.push({x:Math.max(RL+8,Math.min(RR-8,cx+rnd(-w/2,w/2))),y:-20-rnd(0,40+cnt*3.5),hp,mhp:hp,sp:rnd(14,30)*(brute?.7:1),r:brute?13:8,bite:brute?3:1,ph:rnd(0,6),brute});
@@ -220,11 +223,15 @@ function hitGate(g,s){
   const mult=s.op==='x'||s.op==='/',need=needHits(s);
   if(++s.acc>=need){s.acc=0;
     if(mult)s.v=Math.min(5,s.v+1);else s.v+=s.g?1:-1;}
-  const [L,Rt]=g.sides,minW=(RR-RL)*.22;
-  const w=h=>h.h*(h.g&&level>=3?.5:1);
-  g.split=Math.max(RL+minW,Math.min(RR-minW,MID+(w(L)-w(Rt))*.35));
-  L.x1=Rt.x0=g.split;
+  layoutGate(g);
 }
+// side widths: equal to start, each side widens with its hits; no side gets narrower than ~22% of its fair share x2
+function layoutGate(g){
+  const T=RR-RL,N=g.sides.length,eff=g.sides.map(h=>h.h*(h.g&&level>=3?.5:1)*.35),m=eff.reduce((a,b)=>a+b,0)/N,minW=T*.44/N;
+  let ws=eff.map(e=>Math.max(minW,T/N+e-m));const k=T/ws.reduce((a,b)=>a+b,0);ws=ws.map(w=>w*k);
+  let x=RL;g.sides.forEach((sd,i)=>{sd.x0=x;x+=ws[i];sd.x1=x;});g.sides[N-1].x1=RR;
+}
+const sideAt=(g,x)=>g.sides.find(sd=>x<sd.x1)||g.sides[g.sides.length-1];
 const label=s=>s.op==='x'?'×'+s.v:s.op==='/'?'÷'+s.v:(s.v>0?'+':'−')+Math.abs(s.v);
 
 function lose(){
@@ -318,7 +325,7 @@ function update(dt){
   for(const b of S.bs){
     b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.y<-20||b.x<0||b.x>W){b.dead=true;continue;}
     for(const g of S.gates){if(g.used||Math.abs(b.y-g.y)>14)continue;
-      const s=b.x<g.split?g.sides[0]:g.sides[1];
+      const s=sideAt(g,b.x);
       hitGate(g,s);
       b.dead=true;break;}
     if(b.dead)continue;
@@ -335,7 +342,7 @@ function update(dt){
   S.bs=S.bs.filter(b=>!b.dead);
   // gates
   for(const g of S.gates){g.y+=scroll*dt;
-    if(!g.used&&g.y>=PY-4){g.used=true;applyGate(S.px<g.split?g.sides[0]:g.sides[1]);if(state!=='run')return;}
+    if(!g.used&&g.y>=PY-4){g.used=true;applyGate(sideAt(g,S.px));if(state!=='run')return;}
     if(g.used)g.fade-=dt*3;}
   S.gates=S.gates.filter(g=>g.fade>0&&g.y<H+40);
   for(const o of S.obs){o.y+=scroll*dt;
@@ -410,13 +417,13 @@ function drawGate(g){
     ctx.fillStyle=`rgba(${c},.28)`;rr(s.x0+4,g.y-16,w,32,6);ctx.fill();
     ctx.strokeStyle=`rgba(${c},.95)`;ctx.lineWidth=2.5;ctx.stroke();
     ctx.fillStyle=`rgba(${c},.18)`;ctx.fillRect(s.x0+4,g.y+16,w,40);
-    const fs=Math.round(Math.max(16,Math.min(34,24*w/(MID-RL-8))));
+    const fs=Math.round(Math.max(15,Math.min(34,24*w/((RR-RL)/g.sides.length-8))));
     ctx.fillStyle='#fff';ctx.font=fs+'px Bungee,Impact,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillText(label(s),(s.x0+s.x1)/2,g.y+1);
     const need=needHits(s);
     if(s.acc>0){ctx.fillStyle='#fff8';ctx.fillRect(s.x0+10,g.y+11,(w-12)*s.acc/need,2);}
   }
-  ctx.fillStyle='#ddd';ctx.fillRect(g.split-2,g.y-18,4,36);
+  ctx.fillStyle='#ddd';for(let i=1;i<g.sides.length;i++)ctx.fillRect(g.sides[i].x0-2,g.y-18,4,36);
   ctx.globalAlpha=1;
 }
 function drawZombie(z){
