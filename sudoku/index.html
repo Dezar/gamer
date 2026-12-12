@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sudoku</title>
+<script src="../wallet.js"></script>
 <meta name="claude:search" content="A playable Sudoku logic puzzle with freshly generated boards at four difficulties plus a daily puzzle. Players fill the 9 by 9 grid with digits, using pencil notes, hints, undo and a timer, and progress is saved in the browser. It looks like a crisp printed puzzle page with a bold ink grid and blue pen digits.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
@@ -157,12 +158,14 @@ function place(d){const i=S.sel;if(S.done||S.paused||i<0||S.givens[i])return;
   if(d){if(d!==S.sol[i])S.mis++;else for(const p of PEERS[i])S.notes[p]&=~(1<<d)}
   after(d&&d===S.sol[i]?i:-1)}
 function after(popAt=-1){
-  if(S.vals.every((v,k)=>v===S.sol[k])){S.done=true;const b=store.best[S.lv];if(!b||S.t<b)store.best[S.lv]=S.t;store.won[S.lv]=(store.won[S.lv]||0)+1}
+  if(S.vals.every((v,k)=>v===S.sol[k])){S.done=true;const b=store.best[S.lv];if(!b||S.t<b)store.best[S.lv]=S.t;store.won[S.lv]=(store.won[S.lv]||0)+1;
+    if(S.lv!=='daily'||store.dailyPaid!==S.seed){if(S.lv==='daily')store.dailyPaid=S.seed;S.paid=Wallet.award(Wallet.EARN.sudoku[S.lv]||40,LV[S.lv].name+' solved')}}
   save();render(popAt)}
 function undo(){if(!S.hist.length||S.done)return;const[v,n]=S.hist.pop();S.vals=v;S.notes=n;save();render()}
-function hint(){if(S.done||S.paused||S.hints<=0)return;let i=S.sel;
+const HINT_COST=20;// after the 3 free hints, each hint costs arcade coins
+function hint(){if(S.done||S.paused||(S.hints<=0&&Wallet.coins<HINT_COST))return;let i=S.sel;
   if(i<0||S.givens[i]||S.vals[i]===S.sol[i]){let bc=10;i=-1;for(let k=0;k<81;k++)if(S.vals[k]!==S.sol[k]){const c=bits(cands(S.vals.map((v,j)=>v===S.sol[j]?v:0),k));if(c<bc){bc=c;i=k}}}
-  if(i<0)return;snap();S.hints--;S.sel=i;S.vals[i]=S.sol[i];S.notes[i]=0;for(const p of PEERS[i])S.notes[p]&=~(1<<S.sol[i]);after(i)}
+  if(i<0)return;if(S.hints>0)S.hints--;else if(Wallet.spend(HINT_COST)){S.paidHints=(S.paidHints||0)+1;Wallet.toast('Hint for '+HINT_COST+' coins  ·  '+Math.floor(Wallet.coins)+' left')}else return;snap();S.sel=i;S.vals[i]=S.sol[i];S.notes[i]=0;for(const p of PEERS[i])S.notes[p]&=~(1<<S.sol[i]);after(i)}
 function autoNotes(){if(S.done||S.paused)return;snap();for(let i=0;i<81;i++)S.notes[i]=S.vals[i]?0:cands(S.vals,i);save();render()}
 // ---------- view ----------
 const board=$('board'),pad=$('pad');
@@ -185,12 +188,12 @@ function render(popAt=-1){
   [...pad.children].forEach(b=>{const d=+b.dataset.d,left=9-cnt[d];b.disabled=left<=0;b.lastChild.textContent=left>0?left:''});
   pad.classList.toggle('notes',S.notesMode);
   $('notes').classList.toggle('on',S.notesMode);$('notes').setAttribute('aria-pressed',S.notesMode);$('notes').firstChild.textContent=S.notesMode?'ON':'OFF';
-  $('hint').disabled=S.hints<=0||S.done;$('hintn').textContent=S.hints;$('undo').disabled=!S.hist.length||S.done;
+  $('hint').disabled=(S.hints<=0&&Wallet.coins<HINT_COST)||S.done;$('hintn').textContent=S.hints>0?S.hints:HINT_COST+'🪙';$('undo').disabled=!S.hist.length||S.done;
   $('mis').textContent=S.mis;$('clock').textContent=fmt(S.t);$('lvl').textContent=LV[S.lv].name+(S.lv==='daily'?' · '+new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'}):'');
   [...$('tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.lv===S.lv));
   $('pause').textContent=S.paused?'Resume':'Pause';
   $('best').innerHTML=Object.entries(LV).filter(([k])=>store.best[k]).map(([k,v])=>`<span>${v.name} best <b>${fmt(store.best[k])}</b></span>`).join('');
-  if(S.done)veil(`<div><h2>Solved!</h2><p>${LV[S.lv].name} puzzle complete.</p><div class="stats"><div><b>${fmt(S.t)}</b><span>time</span></div><div><b>${S.mis}</b><span>mistakes</span></div><div><b>${3-S.hints}</b><span>hints used</span></div></div><p>${store.best[S.lv]===S.t?'New best time!':'Best '+fmt(store.best[S.lv])}</p><div class="row"><button class="big" data-new="${S.lv==='daily'?'easy':S.lv}">New ${S.lv==='daily'?'Easy':LV[S.lv].name} puzzle</button></div></div>`);
+  if(S.done)veil(`<div><h2>Solved!</h2><p>${LV[S.lv].name} puzzle complete.${S.paid?` <b style="color:#b8860b">+${S.paid} coins</b>`:''}</p><div class="stats"><div><b>${fmt(S.t)}</b><span>time</span></div><div><b>${S.mis}</b><span>mistakes</span></div><div><b>${3-S.hints+(S.paidHints||0)}</b><span>hints used</span></div></div><p>${store.best[S.lv]===S.t?'New best time!':'Best '+fmt(store.best[S.lv])}</p><div class="row"><button class="big" data-new="${S.lv==='daily'?'easy':S.lv}">New ${S.lv==='daily'?'Easy':LV[S.lv].name} puzzle</button></div></div>`);
   else if(S.paused)veil(`<div><h2>Paused</h2><p>${fmt(S.t)} on the clock.</p><button class="big" data-resume>Resume</button></div>`);
   else $('veil').hidden=true}
 function veil(html){const v=$('veil');v.innerHTML=html;v.hidden=false}

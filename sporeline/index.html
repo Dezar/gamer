@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sporeline: Colony Wars</title>
+<script src="../wallet.js"></script>
 <meta name="claude:search" content="Sporeline is a real-time tower wars strategy game where glowing mushroom colonies grow spores and you drag from your colonies to send swarms that capture neutral and rival colonies. Rival AI colonies fight back across 130 night-forest maps with spore spires that shoot passing swarms. Similar to tower conquest and base capture mobile games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
@@ -71,8 +72,8 @@ button:hover{border-color:#41594a}button:focus-visible{outline:3px solid var(--p
 <div class="tug" id="tug" aria-label="Share of spores by colony"></div>
 <div class="pw">
   <span class="coins" aria-label="Coins"><i></i><span id="coins">0</span></span>
-  <button id="bFreeze" title="Stop every rival colony and swarm for a few seconds">❄️ Freeze<small>30</small></button>
-  <button id="bBomb" title="Blast away most of the spores in one colony">💣 Bomb<small>40</small></button>
+  <button id="bFreeze" title="Stop every rival colony and swarm for a few seconds">❄️ Freeze<small>150</small></button>
+  <button id="bBomb" title="Blast away most of the spores in one colony">💣 Bomb<small>200</small></button>
 </div>
 <div class="board" id="board">
   <canvas id="cv"></canvas>
@@ -227,8 +228,9 @@ const cv=$('cv'),ctx=cv.getContext('2d'),board=$('board'),ovl=$('ovl'),upB=$('up
 let W=1000,H=625,tall=false,dpr=1,nodes=[],packs=[],fx=[],cur=0,state='menu',speed=1,t=0,aiT=[],sel=[],drag=null,tapSel=null,bg=null;
 let prog;try{prog=JSON.parse(localStorage.getItem('sporeline')||'{}')}catch(e){prog={}}
 prog.stars=prog.stars||[];if(typeof prog.coins!=='number')prog.coins=50;
-const PRICE={freeze:30,bomb:40},FREEZE_T=6,AD_COINS=100;let frozen=0,bombArm=false;
+const PRICE={freeze:150,bomb:200},FREEZE_T=6,AD_COINS=100;let frozen=0,bombArm=false;
 const save=()=>{try{localStorage.setItem('sporeline',JSON.stringify(prog))}catch(e){}};
+Wallet.link(prog,'coins','sporeline');Wallet.onChange(()=>{try{pwUI()}catch(e){}});
 const unlocked=i=>i===0||prog.stars[i-1]>0;
 const pos=(x,y)=>tall?[60+y*(W-120),H-60-x*(H-120)]:[60+x*(W-120),60+y*(H-120)];
 
@@ -320,7 +322,7 @@ function step(dt){
 const alive=o=>nodes.some(n=>n.owner===o)||packs.some(p=>p.o===o);
 function end(win){
   state='over';upB.hidden=true;frozen=0;bombArm=false;pwUI();
-  let st=0,earned=0;if(win){const par=LV[cur].par;st=t<=par?3:t<=par*1.6?2:1;earned=10+st*5+(prog.stars[cur]?0:10);prog.coins+=earned;prog.stars[cur]=Math.max(prog.stars[cur]||0,st);save();pwUI()}
+  let st=0,earned=0;if(win){const par=LV[cur].par;st=t<=par?3:t<=par*1.6?2:1;earned=Wallet.EARN.sporeLevel(st,!prog.stars[cur]);prog.coins+=earned;prog.stars[cur]=Math.max(prog.stars[cur]||0,st);save();pwUI()}
   const m=Math.floor(t/60),s=String(Math.floor(t%60)).padStart(2,'0');
   ovl.innerHTML=win?`<div><h2>Colony secured</h2><p>${'★'.repeat(st)}${'☆'.repeat(3-st)} in ${m}:${s}. Finish under ${Math.floor(LV[cur].par/60)}:${String(LV[cur].par%60).padStart(2,'0')} for three stars.</p><p style="color:var(--p3);font-weight:800">+${earned} coins</p><div class="row">${cur<LV.length-1?'<button class="go" data-a="next">Next level</button>':''}<button data-a="again">Play again</button><button data-a="menu">All levels</button></div>${cur===LV.length-1?'<p style="margin-top:14px">You cleared every map. Try for three stars on each.</p>':''}</div>`
   :`<div><h2 style="color:var(--p2)">Overgrown</h2><p>Your last colony fell after ${m}:${s}. Grab the nearby wild caps early, and grow before you strike. A Freeze or Bomb can turn a close fight.</p><div class="row"><button class="go" data-a="again">Try again</button><button data-a="ad">Watch ad +${AD_COINS} coins</button><button data-a="menu">All levels</button></div></div>`;

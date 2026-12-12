@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Horde Lane</title>
+<script src="../wallet.js"></script>
 <meta name="claude:search" content="Horde Lane is a browser arcade shooter in the gate-runner squad style. Steer a soldier left and right down a night road, auto-fire at zombie hordes, and run through math gates like +8, x2 or minus 4 that grow or shrink your squad. Shoot barrels for power-ups, beat a boss each wave and pick upgrades between waves.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;700&display=swap" rel="stylesheet">
@@ -124,6 +125,7 @@ if(typeof prog.coins!=='number')prog.coins=0;
 prog.p=Object.assign({start:0,rate:0,dmg:0,armor:0},prog.p||{});
 if(typeof prog.best!=='number'){prog.best=0;try{prog.best=+localStorage.getItem('hordelane.best')||0}catch(e){}}
 const save=()=>{try{localStorage.setItem('hordelane',JSON.stringify(prog))}catch(e){}};
+Wallet.link(prog,'coins','hordelane');Wallet.onChange(()=>coinUI());
 const AD_COINS=100;
 const PERM=[
   {id:'start',ic:'+',n:'Bigger squad',d:l=>`Start each wave with ${5+2*l} soldiers`,c:l=>15+l*10,max:30},
@@ -251,7 +253,7 @@ const UPS=[
 function win(){
   state='pick';
   if(level>prog.best)prog.best=level;
-  const bonus=20+level*15;earn(bonus);save();
+  const bonus=Wallet.EARN.waveBig(level);earn(bonus);save();
   const pool=UPS.filter(u=>!u.max||(up.taken[u.id]||0)<u.max).sort(()=>Math.random()-.5).slice(0,3);
   $('pickT').textContent=`Wave ${level} cleared`;
   $('pickP').innerHTML=`<span class="gain">+${Math.floor(S.earned)} coins</span> this wave. Choose one upgrade for the rest of the run.`;
@@ -381,7 +383,7 @@ function breakBarrel(br){
   if(br.perk==='rapid')S.buff.rate*=1.5;else if(br.perk==='pierce')S.buff.pierce++;else if(br.perk==='power')S.buff.dmg*=1.4;else addN(S.n+6+level*2);
   float(br.x,br.y-10,P.l,P.c,20);
 }
-function bossDown(){const b=S.boss;earn(10*level);float(b.x,b.y-30,'+'+10*level+' coins','#ffd23f',22);for(let i=0;i<4;i++)burst(b.x+rnd(-20,20),b.y+rnd(-20,20),'#6cc23f',14);S.kills++;S.boss=null;state='won';setTimeout(()=>{if(state==='won')win();},900);}
+function bossDown(){const b=S.boss,bc=Wallet.EARN.boss(level);earn(bc);float(b.x,b.y-30,'+'+bc+' coins','#ffd23f',22);for(let i=0;i<4;i++)burst(b.x+rnd(-20,20),b.y+rnd(-20,20),'#6cc23f',14);S.kills++;S.boss=null;state='won';setTimeout(()=>{if(state==='won')win();},900);}
 
 // drawing
 const rr=(x,y,w,h,r)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);};

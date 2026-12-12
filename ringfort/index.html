@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ringfort</title>
+<script src="../wallet.js"></script>
 <meta name="claude:search" content="Ringfort is a wave survival shooter where a small squad stands in a ring around a beacon on a sunlit salt flat while creatures pour in from every side. Units fire on their own; kills drop XP gems, and each level-up offers three cards to recruit soldiers, drill a unit type or take a perk. Coins from each run unlock and upgrade unit types in the Armory between runs. A bullet-heaven style roguelite defense game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
@@ -205,6 +206,7 @@ const blank=()=>({coins:0,best:0,runs:0,unlocked:{gunner:1},ulv:{},perk:{plate:0
 let meta=blank();
 try{const m=JSON.parse(localStorage.getItem(KEY));if(m){meta=Object.assign(blank(),m);meta.perk=Object.assign(blank().perk,m.perk||{});}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(meta))}catch(e){}};
+Wallet.link(meta,'coins','ringfort');
 
 /* formation */
 const RINGS=[{n:6,r:44},{n:10,r:76},{n:14,r:108}];

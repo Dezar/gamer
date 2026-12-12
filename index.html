@@ -10,14 +10,18 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
+<script src="wallet.js"></script>
 <style>
 body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#1b1f3a;color:#fff;padding:env(safe-area-inset-top) 16px 24px}
-h1{text-align:center;margin:24px 0 4px}#st{text-align:center;opacity:.75;font-size:14px;margin-bottom:20px}
+h1{text-align:center;margin:24px 0 4px}
+.wal{display:block;width:max-content;margin:6px auto 4px;padding:8px 16px;border-radius:999px;background:#2c3363;border:1px solid #ffd23f;color:#ffe08a;font-weight:800;font-size:18px}
+.wal small{display:block;font-size:12px;font-weight:600;color:#c9cbe6;text-align:center}#st{text-align:center;opacity:.75;font-size:14px;margin-bottom:20px}
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;max-width:700px;margin:0 auto}
 a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:90px;border-radius:16px;background:#2c3363;color:#fff;text-decoration:none;font-weight:700;font-size:18px;padding:10px}
 a:active{background:#ff4d6d}
 </style></head><body>
-<h1>🎮 Arcade</h1><div id="st">Getting ready…</div>
+<h1>🎮 Arcade</h1>
+<div class="wal" id="wal">🪙 <span id="walN">0</span> coins<small>Earn in any game, spend in any game</small></div><div id="st">Getting ready…</div>
 <div class="g">
 <a href="holdout/">Holdout<br>Zombie Defense</a>
 <a href="podhop/">Pod Hop</a>
@@ -29,6 +33,7 @@ a:active{background:#ff4d6d}
 <a href="sudoku/">Sudoku</a>
 </div>
 <script>
+const walN=document.getElementById('walN'),showWal=()=>walN.textContent=Math.floor(Wallet.coins);showWal();Wallet.onChange(showWal);
 const st=document.getElementById('st');
 if('serviceWorker' in navigator){
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!window.__r){window.__r=1;location.reload();}});

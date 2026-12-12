@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shardlands</title>
+<script src="../wallet.js"></script>
 <meta name="claude:search" content="Shardlands is a turn-based territory conquest strategy game played against computer generals. Reinforce your lands, attack neighbours with dice battles, trade cards for bonus armies and hold whole regions for extra troops. Maps are generated from a seed in four shapes: one continent, twin continents, an archipelago and a ring around an inner sea. A war-table style board game in the vein of classic world-domination games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Rubik:wght@400;600;700&display=swap" rel="stylesheet">
@@ -408,7 +409,8 @@ function rollDice(a,d){
 function conquer(a,d,aN){
   const pi=G.owner[a],prev=G.owner[d],pp=G.players[prev],me=G.players[pi];
   G.owner[d]=pi;G.cap=true;
-  if(pi===0)G.stats.taken++;if(prev===0)G.stats.lost++;
+  if(pi===0){G.stats.taken++;const E=Wallet.EARN;if(G.coinTurn!==G.turn){G.coinTurn=G.turn;G.turnCoins=0}
+    const c=Math.min(E.conquest,E.conquestCap-G.turnCoins);if(c>0){G.turnCoins+=c;Wallet.award(c,'territory taken')}}if(prev===0)G.stats.lost++;
   log(`${me.name} ${pi===0?'take':'took'} ${M.names[d]}${prev===0?' from you':pi===0?' from '+pp.name:''}`,pi);
   if(!owned(prev).length){pp.alive=false;me.cards.push(...pp.cards);pp.cards=[];log(`${pp.name} ${prev===0?'are':'is'} eliminated`,pi)}
   const min=Math.min(aN,G.armies[a]-1),max=G.armies[a]-1;
@@ -426,7 +428,7 @@ function checkOver(){
   G.phase='over';finish(all&&o0===0);return true
   return false;
 }
-function finish(win){aiTok++;save();const o=$('#endOvl');o.classList.add('on');
+function finish(win){aiTok++;save();if(win)Wallet.award(Wallet.EARN.campaign[G.cfg.diff]||350,'campaign won');const o=$('#endOvl');o.classList.add('on');
   $('#endT').textContent=win?'The Shardlands are yours':'Your banners fall';
   $('#endP').textContent=win?`Victory in ${G.turn} turns. You took ${G.stats.taken} territories.`:`Defeated on turn ${G.turn}. You took ${G.stats.taken} territories before the end.`;
   ui();paint()}
