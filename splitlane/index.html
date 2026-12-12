@@ -144,7 +144,7 @@ function genLevel(L){
   const ev=[],len=(55+Math.min(L,10)*5)*SPEED;
   let d=280;
   while(d<len){const f=d/len;
-    ev.push({d,t:'pack',c:Math.round(2+L*.7+f*(2+L*1.4)),hp:(1.6+L*.8)*(1+f*.6)});
+    ev.push({d,t:'pack',c:Math.round(5+L*1.8+f*(5+L*3.5)),hp:(1.6+L*.8)*(1+f*.6)*.5});
     d+=rnd(170,220)-Math.min(40,L*4);}
   ev.push({d:len+120,t:'boss',hp:Math.round(70*L+28*L*L)});
   ev.sort((a,b)=>a.d-b.d);return ev;
