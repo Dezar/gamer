@@ -172,6 +172,12 @@ button.bigb{min-height:54px;font-size:19px;width:100%}
   <div class="btns"><button id="bMapNo">Close</button></div>
 </div></div>
 
+<div class="ovl" id="tblO" hidden><div class="card">
+  <h2 id="tblT">🪑 Table</h2>
+  <p id="tblP"></p>
+  <div class="btns"><button class="go" id="bTblDel" style="background:#e03131">🗑️ Remove table</button><button id="bTblNo">Keep it</button></div>
+</div></div>
+
 <div class="ovl" id="todoO" hidden><div class="card">
   <h2>🔧 To beat this level</h2>
   <p>Earn the money target <b>and</b> max out everything in this restaurant.</p>
@@ -282,7 +288,7 @@ function targetFor(L){const i=L.lvlIndex;if(targetCache[i])return targetCache[i]
   const spots=L.rmax*L.cols-L.block.filter(b=>b<L.rmax*L.cols).length;for(k=L.start.length;k<spots;k++)t+=COST.table(f,k);
   for(k=0;k<L.rmax-L.r0;k++)t+=COST.row(f,k);for(k=0;k<c.kit;k++)t+=COST.kit(f,k);
   for(k=0;k<c.knife;k++)t+=COST.knife(f,k);for(k=0;k<c.train;k++)t+=COST.train(f,k);for(k=0;k<c.sign;k++)t+=COST.sign(f,k);
-  if(L.bar)for(k=0;k<6;k++)t+=COST.bar(f,k);if(L.takeout){for(k=0;k<2;k++)t+=COST.win(f,k)}t+=COST.tablet(f);
+  if(L.bar)for(k=0;k<6;k++)t+=COST.bar(f,k);if(L.takeout){for(k=0;k<2;k++)t+=COST.win(f,k)}t+=COST.tablet(f);if(L.mix[2]>0)t+=COST.table(f,spots)*6;
   return targetCache[i]=nice(t*1.15)}
 // which region a level belongs to, and where that region starts and ends
 function regionOf(i){let s=0;for(let r=0;r<REGIONS.length;r++){const n=REGIONS[r].list.length;if(i<s+n)return {r,R:REGIONS[r],start:s,end:s+n-1};s+=n}
@@ -290,6 +296,8 @@ function regionOf(i){let s=0;for(let r=0;r<REGIONS.length;r++){const n=REGIONS[r
 function useLevel(){const L=LV();MENU=L.menu.map((a,j)=>({name:a[0],icon:a[1],eq:a[2],eqIcon:a[3],base:a[4]*L.f,cook:a[5],eqCost:j<2?0:Math.round(a[4]*L.f*20*Math.pow(1.6,j-2))}))}
 const levelPay=i=>Math.min(50+25*i,250);
 let lvCache=null,lvCacheI=-1;const LV=()=>{if(lvCacheI!==S.level){lvCache=level(S.level);lvCacheI=S.level}return lvCache};const CAP=k=>LV().caps[k];
+// community tables are stored as minus their seat count (-4 to -8): one long table that different parties share
+const CT_MIN=4,CT_MAX=8;
 const SIZES=[1,2,4],SIZE_MUL={1:1,2:1.7,4:3},SIZE_NAME={1:'Single table',2:'Table for 2',4:'Table for 4'},SIZE_ICO={1:'🪑',2:'👫',4:'👨‍👩‍👧‍👦'};
 const mixText=L=>[['👤',0],['👥',1],['👨‍👩‍👧‍👦',2]].filter(([e,k])=>L.mix[k]>0).map(([e,k])=>e+' '+Math.round(L.mix[k]*100)+'%').join(' · ');
 
@@ -313,7 +321,7 @@ try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.
     if((v.lvVer||0)<3){let o=+v.level||0;if(!v.lvVer)o=o<8?[0,3,6,11,13,14,19,21][o]:21+(o-7);
       const g=o<V2.length?SEQ.findIndex(e=>e.split('|')[0]===V2[o]):SEQ.length;v.level=Math.max(0,g);v.paid=Array.from({length:v.level},()=>1);v.maxLevel=v.level;v.lvVer=3}
     S=Object.assign(fresh(+v.level||0),v);const n=level(S.level).menu.length;S.lv=Array.from({length:n},(x,i)=>Math.max(i<2?1:0,Math.min(MAXLV,+v.lv[i]||0)))}}}catch(e){}
-S.tbl=(S.tbl||[]).map(x=>SIZES.includes(x)?x:0);
+S.tbl=(S.tbl||[]).map(x=>SIZES.includes(x)||(x<=-CT_MIN&&x>=-CT_MAX)?x:0);
 for(const k of ['cash','life','served','rate','happy','speed','rush','earn','level','maxLevel'])if(!isFinite(S[k])||S[k]<0)S[k]=0;
 if(!Array.isArray(S.paid))S.paid=[];S.maxLevel=Math.max(S.maxLevel,S.level);
 S.rows=Math.max(level(S.level).r0,Math.min(level(S.level).rmax,+S.rows||0));useLevel();
@@ -367,8 +375,8 @@ function geo(){PASS_Y=96+36*S.kit;H=PASS_Y+62+(S.rows-1)*96+76+(S.win||S.bar?40:
 const chefHome=k=>({x:60+(k%6)*50+(k>=6?25:0),y:S.kit?62+36*S.kit-(k>=6?0:30):66});
 const tablePos=k=>{if(k>=BAR)return {x:112+(k-BAR)*46,y:H-16};if(k>=TO)return {x:W-50-(k-TO)*90,y:H-16};const c=LV().cols;if(c===3)return {x:130+(k%3)*100,y:PASS_Y+62+Math.floor(k/3)*96};return c===4?{x:104+(k%4)*84,y:PASS_Y+62+Math.floor(k/4)*96}:{x:92+(k%5)*68,y:PASS_Y+62+Math.floor(k/5)*96}};
 const SEATS={1:[[-25,2]],2:[[-25,2],[25,2]],4:[[-27,2],[27,2],[0,-25],[0,30]]};
-const seatPos=(k,i)=>{if(k>=TO)return tablePos(k);const p=tablePos(k),o=SEATS[S.tbl[k]||1][i]||[0,0];return {x:p.x+o[0],y:p.y+o[1]}};
-const waitSpot=k=>{if(k>=TO){const p=tablePos(k);return {x:p.x,y:p.y-40}}const p=tablePos(k),z=S.tbl[k]||1;return z===1?{x:p.x+24,y:p.y}:z===2?{x:p.x,y:p.y+28}:{x:p.x+30,y:p.y+26}};
+const seatPos=(k,i,c)=>{if(k>=TO)return tablePos(k);if(isCT(k)){const p=tablePos(k),o=ctOff(ctSeats(k),c&&c.seats?c.seats[i]:i);return {x:p.x+o[0],y:p.y+o[1]}}const p=tablePos(k),o=SEATS[S.tbl[k]||1][i]||[0,0];return {x:p.x+o[0],y:p.y+o[1]}};
+const waitSpot=(k,c)=>{if(k>=TO){const p=tablePos(k);return {x:p.x,y:p.y-40}}if(isCT(k)){const q=seatPos(k,0,c),p=tablePos(k);return {x:q.x,y:q.y<p.y?q.y-20:q.y+20}}const p=tablePos(k),z=S.tbl[k]||1;return z===1?{x:p.x+24,y:p.y}:z===2?{x:p.x,y:p.y+28}:{x:p.x+30,y:p.y+26}};
 const CLUSTER=[[0,0],[13,5],[-11,7],[4,13]];
 const stationX=i=>70+i*46;
 const COLS=['#ff6b6b','#4dabf7','#69db7c','#ffd43b','#da77f2','#ff922b','#38d9a9','#f783ac','#a9e34b','#74c0fc'];
@@ -379,6 +387,13 @@ function syncStaff(){
   while(waiters.length<S.waiters){const k=waiters.length;waiters.push({x:150,y:PASS_Y+22,home:{x:150,y:PASS_Y+22},task:null,ph:0,t:0,dish:null});geo()}
   while(chefs.length<S.chefs){const k=chefs.length;const h=chefHome(k);chefs.push({x:h.x,y:h.y,home:h,o:null})}
 }
+const isCT=k=>k>=0&&k<TO&&S.tbl[k]<0,ctSeats=k=>-S.tbl[k];
+const hasCT=()=>LV().mix[2]>0,ctList=()=>tableSlots().filter(isCT);
+// which seats of a community table are taken
+const ctTaken=k=>{const t=new Set();for(const c of custs)if(c.table===k&&c.st!=='leave'&&c.seats)c.seats.forEach(x=>t.add(x));return t};
+const ctFree=k=>{const t=ctTaken(k),a=[];for(let i=0;i<ctSeats(k);i++)if(!t.has(i))a.push(i);return a};
+// seats along both long sides, 18px apart
+const ctOff=(n,s)=>{const top=Math.ceil(n/2),bot=n-top;return s<top?[(s-(top-1)/2)*18,-21]:[(s-top-(bot-1)/2)*18,25]};
 const tableBusy=k=>custs.some(c=>c.table===k&&c.st!=='leave');
 const seated=c=>c.st==='order'||c.st==='wait'||c.st==='eat';
 function moveTo(e,tx,ty,sp,dt){const dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy),s=sp*dt;if(d<=s){e.x=tx;e.y=ty;return true}e.x+=dx/d*s;e.y+=dy/d*s;return false}
@@ -400,18 +415,19 @@ function tick(dt){
     if(c.n===1&&!c.to&&hasBar()){for(let b=0;b<S.bar;b++)if(!tableBusy(BAR+b)){best=BAR+b;break}if(best>=0){c.table=best;c.st='walk';continue}}
     if(c.to){for(let w=0;w<S.win;w++)if(!tableBusy(TO+w)){best=TO+w;break}if(best>=0){c.table=best;c.st='walk'}continue}
     for(const k of tableSlots())if(S.tbl[k]>=c.n&&!tableBusy(k)&&(best<0||S.tbl[k]<S.tbl[best]))best=k;
+    if(best<0)for(const k of ctList()){const fr=ctFree(k);if(fr.length>=c.n){best=k;c.seats=fr.slice(0,c.n);break}}
     if(best>=0){c.table=best;c.st='walk'}}
   let li=0;
   for(const c of custs){
     c.bob+=dt*6;
     if(c.st==='line'){
       moveTo(c,DOOR.x,H-30-li*24,60,dt);c.pat-=dt;li++;
-      if(c.pat<=0){c.st='leave';c.mad=1;if(c.n>1&&!tableSlots().some(k=>S.tbl[k]>=c.n))pops.push({x:DOOR.x+60,y:c.y-20,t:-1,txt:'Need a table for '+c.n+'!',c:'#ff8787'})}
+      if(c.pat<=0){c.st='leave';c.mad=1;if(c.n>1&&!tableSlots().some(k=>S.tbl[k]>=c.n||isCT(k)&&ctSeats(k)>=c.n))pops.push({x:DOOR.x+60,y:c.y-20,t:-1,txt:'Need a table for '+c.n+'!',c:'#ff8787'})}
     }
-    if(c.st==='walk'){const p=seatPos(c.table,0);if(moveTo(c,p.x,p.y,70,dt)){c.st='order';c.items=Array.from({length:c.n},pickItem);c.t=0}}
+    if(c.st==='walk'){const p=seatPos(c.table,0,c);if(moveTo(c,p.x,p.y,70,dt)){c.st='order';c.items=Array.from({length:c.n},pickItem);c.t=0}}
     else if(c.st==='order'||c.st==='wait')c.t+=dt;
     else if(c.st==='eat'){c.t-=dt;if(c.t<=0){pay(c);c.st='leave'}}
-    else if(c.st==='leave'){if(c.table>=0&&!c.up){const p=seatPos(c.table,0);c.x=p.x;c.y=p.y;c.up=1}if(moveTo(c,DOOR.x,DOOR.y+10,80,dt))c.gone=1}
+    else if(c.st==='leave'){if(c.table>=0&&!c.up){const p=seatPos(c.table,0,c);c.x=p.x;c.y=p.y;c.up=1}if(moveTo(c,DOOR.x,DOOR.y+10,80,dt))c.gone=1}
   }
   custs=custs.filter(c=>!c.gone);
   // chefs cook queued orders at the matching station
@@ -432,7 +448,7 @@ function tick(dt){
     if(!t){moveTo(w,w.home.x,w.home.y,sp*.7,dt);continue}
     if(t.k==='take'){const c=t.c;
       if(w.ph<2&&c.st!=='order'||w.ph===2&&!c.tk){w.task=null;w.tk=0;continue}
-      const p=waitSpot(c.table);
+      const p=waitSpot(c.table,c);
       if(w.ph===0&&moveTo(w,p.x,p.y,sp,dt)){w.ph=1;w.t=(.7+.25*(c.n-1))/(1+.1*S.train)}
       else if(w.ph===1){w.t-=dt;if(w.t<=0){
         // with wireless ordering the ticket reaches the kitchen at once; otherwise the waiter walks it over
@@ -441,7 +457,7 @@ function tick(dt){
     }else{const o=t.o;
       if(o.st==='done'){w.task=null;w.dish=null;continue}
       if(w.ph===0&&moveTo(w,stationX(o.item),PASS_Y+16,sp,dt)){w.ph=1;w.dish=o.item;o.st='carry'}
-      else if(w.ph===1){const c=o.c,p=waitSpot(c.table);if(moveTo(w,p.x,p.y,sp,dt)){serve(o);w.task=null;w.dish=null}}
+      else if(w.ph===1){const c=o.c,p=waitSpot(c.table,c);if(moveTo(w,p.x,p.y,sp,dt)){serve(o);w.task=null;w.dish=null}}
     }
   }
   for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<1.1);
@@ -452,10 +468,20 @@ const ticketTime=o=>Math.max(...o.c.items.map(cookTime))*(1+.3*(o.c.n-1));
 function serve(o){o.st='done';const c=o.c;c.st='eat';c.t=c.to?.4:3.5+.6*(c.n-1);orders=orders.filter(x=>x!==o)}
 
 // Tap a customer to help: take the order, hurry the cook, or rush the food over
+// ---------- tap a table to remove it ----------
+function tableAt(x,y){let b=null,bd=34;for(const k of tableSlots()){const p=tablePos(k),d=Math.hypot(p.x-x,p.y-y)-(isCT(k)?Math.min(30,Math.abs(p.x-x)):0);if(d<bd){bd=d;b=k}}return b}
+const tName=z=>z>0?SIZE_NAME[z]:'Community table ('+(-z)+' seats)',tIco=z=>z>0?SIZE_ICO[z]:'🍻';
+let editK=null;
+function editTable(k){editK=k;const z=S.tbl[k];if(!z)return;const busy=custs.some(c=>c.table===k&&c.st!=='leave');
+  $('tblT').textContent=tIco(z)+' '+tName(z);
+  $('tblP').textContent=busy?'Customers are sitting here. You can remove it once they leave.':'Remove it to free the spot, then buy a different table in the shop. No refund.';
+  $('bTblDel').disabled=busy;$('tblO').hidden=false}
+$('bTblDel').onclick=()=>{const k=editK;if(k==null||!S.tbl[k]||custs.some(c=>c.table===k&&c.st!=='leave'))return;S.tbl[k]=0;blip(500,.1);save();ui(true);$('tblO').hidden=true};
+$('bTblNo').onclick=()=>$('tblO').hidden=true;
 function help(x,y){
   let best=null,bd=30;
   for(const c of custs){if(c.st==='line'||c.st==='leave')continue;let d=Math.hypot(c.x-x,c.y-6-y);if(seated(c)){const p=tablePos(c.table);d=Math.min(d,Math.hypot(p.x-x,p.y-y)-6)}if(d<bd){bd=d;best=c}}
-  if(!best)return;const c=best;
+  if(!best){const k=tableAt(x,y);if(k!=null)editTable(k);return}const c=best;
   if(c.st==='order'){if(c.w){c.w.task=null;c.w=null}placeOrder(c);spark(c,'✍️')}
   else if(c.st==='wait'&&c.tk){const w=waiters.find(w=>w.task&&w.task.c===c);if(w){w.task=null;w.tk=0}c.tk=0;placeOrder(c);spark(c,'📝')}
   else if(c.st==='wait'){const o=orders.find(o=>o.c===c);if(!o)return;
@@ -505,6 +531,8 @@ function draw(){
     if(L.block.includes(k)){emo(L.deco,p.x,p.y,30);continue}
     const z=S.tbl[k];
     if(!z){ctx.strokeStyle='#ffffff2a';ctx.setLineDash([4,4]);ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(p.x,p.y,17,0,7);ctx.stroke();ctx.setLineDash([]);continue}
+    if(z<0){const n=-z,hw=Math.ceil(n/2)*9+6;ctx.fillStyle='#6b3f22';for(let s=0;s<n;s++){const o=ctOff(n,s);rr(p.x+o[0]-6,p.y+o[1]-(o[1]<0?4:8),12,12,3);ctx.fill()}
+      ctx.fillStyle='#0003';rr(p.x-hw,p.y-8,hw*2,22,6);ctx.fill();ctx.fillStyle='#a0703f';rr(p.x-hw,p.y-12,hw*2,22,6);ctx.fill();ctx.fillStyle='#c08a55';rr(p.x-hw+3,p.y-9,hw*2-6,5,3);ctx.fill();continue}
     ctx.fillStyle='#6b3f22';for(const o of SEATS[z])if(o[0])rr(p.x+o[0]-6,p.y+o[1]-7,12,14,3),ctx.fill();else rr(p.x-7,p.y+o[1]-6,14,12,3),ctx.fill();
     const R=z===1?16:z===2?19:23;
     ctx.fillStyle='#0003';ctx.beginPath();ctx.ellipse(p.x,p.y+R-3,R,5,0,0,7);ctx.fill();
@@ -520,12 +548,13 @@ function draw(){
     if(custs.some(c=>c.table===TO+w&&c.st==='eat'))emo('🛍️',p.x+14,p.y-4,15)}
   // food on tables
   for(const c of custs)if(c.st==='eat'&&!c.to&&c.table>=BAR){const p=tablePos(c.table);emo(MENU[c.items[0]].icon,p.x,p.y-30,14)}
-  for(const c of custs)if(c.st==='eat'&&!c.to&&c.table<TO){const p=tablePos(c.table);c.items.forEach((it,i)=>{const o=SEATS[S.tbl[c.table]||1][i]||[0,0];emo(MENU[it].icon,p.x+o[0]*.38,p.y+o[1]*.38,c.n>1?12:16)})}
+  for(const c of custs)if(c.st==='eat'&&!c.to&&c.table<TO&&isCT(c.table)){const p=tablePos(c.table);c.items.forEach((it,i)=>{const o=ctOff(ctSeats(c.table),c.seats[i]);emo(MENU[it].icon,p.x+o[0],p.y+o[1]*.3,11)})}
+  for(const c of custs)if(c.st==='eat'&&!c.to&&c.table<TO&&!isCT(c.table)){const p=tablePos(c.table);c.items.forEach((it,i)=>{const o=SEATS[S.tbl[c.table]||1][i]||[0,0];emo(MENU[it].icon,p.x+o[0]*.38,p.y+o[1]*.38,c.n>1?12:16)})}
   // customers
   const order=[...custs].sort((a,b)=>a.y-b.y);
   for(const c of order){const sit=seated(c);
-    for(let i=0;i<c.n;i++){const p=sit?seatPos(c.table,i):{x:c.x+CLUSTER[i][0],y:c.y+CLUSTER[i][1]};person(p.x,p.y,c.cols[i],c.skins[i],sit?0:c.bob+i)}
-    const b=sit?(()=>{const t=tablePos(c.table);return {x:t.x,y:t.y-(S.tbl[c.table]===4?52:30)}})():{x:c.x,y:c.y-30};
+    for(let i=0;i<c.n;i++){const p=sit?seatPos(c.table,i,c):{x:c.x+CLUSTER[i][0],y:c.y+CLUSTER[i][1]};person(p.x,p.y,c.cols[i],c.skins[i],sit?0:c.bob+i)}
+    const b=sit?(()=>{if(isCT(c.table)){const q=seatPos(c.table,0,c),t=tablePos(c.table);return {x:q.x,y:q.y<t.y?q.y-26:t.y-30}}const t=tablePos(c.table);return {x:t.x,y:t.y-(S.tbl[c.table]===4?52:30)}})():{x:c.x,y:c.y-30};
     if(c.st==='order')bubble(b.x,b.y,c.w?'💬':'✋',c.t>8?'#ffd6d6':'#fff');
     else if(c.st==='wait'){bubble(b.x,b.y,c.tk?'📝':MENU[c.items[0]].icon,c.t>14?'#ffd6d6':'#fff3cf');if(c.n>1){ctx.fillStyle='#e8590c';ctx.beginPath();ctx.arc(b.x+13,b.y-11,7,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font='800 10px Nunito,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('×'+c.n,b.x+13,b.y-11)}}
     else if(c.st==='line'&&c.pat<8)bubble(c.x+18,c.y-20,'😠','#ffd6d6');
@@ -575,11 +604,19 @@ function rowsFor(t){const R=[];
     R.push(levelRow('🔪','Sharper Knives','knife',()=>CAP('knife'),knifeCost,()=>'Cooking '+Math.round(S.knife*18)+'% faster'));
   }else{
     R.push(expRow('🧱','Expand Dining Room','rows',()=>LV().rmax,rowCost,()=>'Room for '+maxTables()+' tables and '+MAXWAIT_()+' waiters'+(S.rows<LV().rmax?' → '+(maxTables()+LV().cols-LV().block.filter(k=>Math.floor(k/LV().cols)===S.rows).length)+' tables':''),'Dining room expanded! Room for more tables'));
-    R.push({note:'Crowd at '+LV().name+': '+mixText(LV())+'. Groups only sit at a table big enough for all of them.'});
+    R.push({note:'Crowd at '+LV().name+': '+mixText(LV())+'. Groups only sit at a table big enough for all of them. Tap any table in the restaurant to remove it.'});
     for(const z of SIZES)R.push({ico:SIZE_ICO[z],badge:()=>''+S.tbl.filter((t,k)=>t===z&&isOpen(k)).length,name:()=>SIZE_NAME[z],
       sub:()=>'Seats '+z+(z>1?' together':'')+' · '+tableCount()+'/'+maxTables()+' spots used'+(nextSlot()==null&&S.rows<LV().rmax?' · expand for more':''),
       btn:()=>['Add one',money(sizeCost(z))],can:()=>nextSlot()!=null&&S.cash>=sizeCost(z),
       buy:()=>{const k=nextSlot();if(k==null||S.cash<sizeCost(z))return;S.cash-=sizeCost(z);S.tbl[k]=z;blip(780,.1)}});
+    if(hasCT()){R.push({ico:'🍻',badge:()=>''+ctList().length,name:()=>'Community Table',
+      sub:()=>'One long table that different parties share. Starts at '+CT_MIN+' seats · '+tableCount()+'/'+maxTables()+' spots used',
+      btn:()=>['Add one',money(ctCost())],can:()=>nextSlot()!=null&&S.cash>=ctCost(),
+      buy:()=>{const k=nextSlot();if(k==null||S.cash<ctCost())return;S.cash-=ctCost();S.tbl[k]=-CT_MIN;blip(780,.1);if(ctList().length===1)Wallet.toast('🍻 Community table! Any parties can share it')}});
+    R.push({ico:'↔️',badge:null,name:()=>'Longer Community Table',
+      sub:()=>{const k=ctGrowPick();return !ctList().length?'Buy a community table first':k==null?'All community tables seat '+CT_MAX:'Adds a seat: '+ctSeats(k)+' → '+(ctSeats(k)+1)+' seats'},
+      max:()=>ctList().length>0&&ctGrowPick()==null,btn:()=>['Add seat',money(ctGrowCost())],can:()=>ctGrowPick()!=null&&S.cash>=ctGrowCost(),
+      buy:()=>{const k=ctGrowPick();if(k==null||S.cash<ctGrowCost())return;S.cash-=ctGrowCost();S.tbl[k]--;blip(780,.1)}})}
     R.push({ico:'⬆️',name:()=>'Bigger Table',badge:null,
       sub:()=>{const k=growPick();return k==null?'All your tables seat 4':'Turns a '+(S.tbl[k]===1?'single':'2-seat')+' table into a table for '+(S.tbl[k]===1?2:4)},
       max:()=>growPick()==null,btn:()=>['Upgrade',money(growCost())],can:()=>growPick()!=null&&S.cash>=growCost(),
@@ -595,7 +632,10 @@ function rowsFor(t){const R=[];
   }
   return R}
 // bigger table: the smallest table that isn't seating anyone right now
-function growPick(){let b=null;for(const k of tableSlots())if(S.tbl[k]<4&&(b==null||S.tbl[k]<S.tbl[b]||(S.tbl[k]===S.tbl[b]&&tableBusy(b)&&!tableBusy(k))))b=k;return b}
+const ctCost=()=>tableCost(tableCount())*3.5;
+function ctGrowPick(){let b=null;for(const k of ctList())if(ctSeats(k)<CT_MAX&&(b==null||ctSeats(k)<ctSeats(b)))b=k;return b}
+const ctGrowCost=()=>tableCost(Math.max(2,tableCount()-1))*.6*(1+.25*((ctGrowPick()!=null?ctSeats(ctGrowPick()):CT_MIN)-CT_MIN));
+function growPick(){let b=null;for(const k of tableSlots())if(S.tbl[k]>0&&S.tbl[k]<4&&(b==null||S.tbl[k]<S.tbl[b]||(S.tbl[k]===S.tbl[b]&&tableBusy(b)&&!tableBusy(k))))b=k;return b}
 function growCost(){const k=growPick();if(k==null)return 0;return tableCost(Math.max(2,tableCount()-1))*(SIZE_MUL[S.tbl[k]===1?2:4]-SIZE_MUL[S.tbl[k]])}
 function staffRow(ico,name,get,mx,cost,sub,inc){const max=()=>typeof mx==='function'?mx():mx;return {ico,badge:()=>get()+'/'+max(),name:()=>name,sub:()=>sub()+(get()>=max()&&(name==='Waiters'?S.rows<LV().rmax:S.kit<CAP('kit'))?' · expand for more':''),max:()=>get()>=max(),
   btn:()=>['Add one',money(cost())],can:()=>get()<max()&&S.cash>=cost(),buy:()=>{if(get()>=max()||S.cash<cost())return;S.cash-=cost();inc();blip(780,.1)}}}
@@ -633,6 +673,7 @@ function maxList(){const L=LV(),c=L.caps,a=[];
   a.push({t:'👨‍🍳 Chefs '+S.chefs+'/'+capChef(L,c.kit),ok:S.kit>=c.kit&&S.chefs>=capChef(L,c.kit)});
   a.push({t:'🤵 Waiters '+S.waiters+'/'+capWait(L,L.rmax),ok:S.rows>=L.rmax&&S.waiters>=capWait(L,L.rmax)});
   a.push({t:'🔪 Knives Lv '+S.knife+'/'+c.knife,ok:S.knife>=c.knife},{t:'👟 Training Lv '+S.train+'/'+c.train,ok:S.train>=c.train},{t:'🪧 Sign Lv '+S.sign+'/'+c.sign,ok:S.sign>=c.sign});
+  if(L.mix[2]>0){const ct=ctList(),full=ct.filter(k=>ctSeats(k)>=CT_MAX).length;a.push({t:'🍻 Community table at '+CT_MAX+' seats'+(ct.length?' ('+ct.map(ctSeats).join(', ')+')':nextSlot()==null?" (no free spot: tap a table to remove it, then buy one)":' (buy one)'),ok:ct.length>0&&full===ct.length})}
   a.push({t:'📱 Wireless Ordering',ok:!!S.tablet});
   if(L.bar)a.push({t:'🍸 '+L.bar+' stools '+(S.bar||0)+'/'+MAXBAR,ok:S.bar>=MAXBAR});
   if(L.takeout)a.push({t:'🪟 Take-out windows '+(S.win||0)+'/'+MAXWIN,ok:S.win>=MAXWIN});
