@@ -164,27 +164,55 @@ const KEY='chompcafe.v1';
 
 // Levels: each one is a new, fancier restaurant with its own menu, layout and crowd. Earn the target there to win arcade coins.
 // f: price scale; cols: table spots per row; r0/rmax: rows of tables at the start / fully expanded; block: spots taken by decor;
-// mix: chance a party is 1, 2 or 4 people; start: tables you open with; menu: [dish, icon, equipment, icon, base price, cook seconds]
+// takeout: fast food places can add take-out windows; mix: chance a party is 1, 2 or 4 people; start: tables you open with; menu: [dish, icon, equipment, icon, base price, cook seconds]
 const LEVELS=[
   {name:'Corner Coffee',ico:'☕',f:1,cols:3,r0:1,rmax:2,block:[],mix:[1,0,0],start:[1,1],target:1000,floor:['#8a6a4a','#7d5f41'],wall:'#3a2a22',cloth:'#c8a27a',deco:'🪴',
    menu:[['Coffee','☕','Espresso Machine','🫖',2,1.5],['Croissant','🥐','Pastry Case','🧺',3,2],['Muffin','🧁','Little Oven','🔥',6,3]]},
-  {name:'Burger Stand',ico:'🍔',f:3,cols:4,r0:1,rmax:2,block:[],mix:[.7,.3,0],start:[1,2],target:5000,floor:['#8d8478','#7b3a36'],wall:'#3b2433',cloth:'#e03131',deco:'🪴',
+  {name:'Hot Dog Stand',ico:'🌭',f:1.5,cols:3,r0:1,rmax:2,takeout:1,block:[],mix:[.85,.15,0],start:[1,1,1],target:2000,floor:['#9a8a6a','#8c7c5e'],wall:'#2a3550',cloth:'#fcc419',deco:'🪴',
+   menu:[['Lemonade','🍋','Lemonade Jug','🫗',2,1.2],['Hot Dog','🌭','Hot Dog Roller','♨️',3,2],['Pretzel','🥨','Pretzel Warmer','🔥',5,2.5]]},
+  {name:'Donut Shop',ico:'🍩',f:2.0,cols:3,r0:1,rmax:2,takeout:1,block:[],mix:[.8,.2,0],start:[1,1,2],target:3300,floor:['#e8b4c8','#dba5ba'],wall:'#3a2233',cloth:'#f06595',deco:'🪴',
+   menu:[['Coffee','☕','Coffee Pot','🫖',2,1.2],['Donut','🍩','Donut Fryer','🛢️',3,2],['Bagel','🥯','Bagel Oven','🔥',5,2.5],['Cupcake','🧁','Cupcake Oven','🧁',8,3]]},
+  {name:'Burger Stand',ico:'🍔',f:3.5,cols:4,r0:1,rmax:2,takeout:1,block:[],mix:[.7,.3,0],start:[1,2],target:7000,floor:['#8d8478','#7b3a36'],wall:'#3b2433',cloth:'#e03131',deco:'🪴',
    menu:[['Soda','🥤','Soda Fountain','🚰',2,1.2],['Burger','🍔','Flat Grill','🍳',4,3],['Fries','🍟','Deep Fryer','🛢️',6,2.5],['Milkshake','🍨','Shake Machine','🌀',10,3]]},
-  {name:'Taco Stand',ico:'🌮',f:9,cols:4,r0:2,rmax:3,block:[],mix:[.5,.5,0],start:[2,1,2],target:25000,floor:['#c9824a','#b87540'],wall:'#2f3d2a',cloth:'#2f9e44',deco:'🌵',
+  {name:'Ice Cream Parlor',ico:'🍦',f:5.0,cols:4,r0:1,rmax:2,takeout:1,block:[],mix:[.6,.4,0],start:[2,2],target:12000,floor:['#d0ebff','#a5d8ff'],wall:'#2b2f4a',cloth:'#f783ac',deco:'🎈',
+   menu:[['Cone','🍦','Soft-Serve Machine','🌀',2,1.2],['Sundae','🍨','Sundae Bar','🍒',4,2],['Shake','🥤','Blender','🌪️',6,2],['Banana Split','🍌','Fruit Station','🔪',9,3],['Waffle','🧇','Waffle Iron','♨️',12,3]]},
+  {name:'Sub & Sandwich',ico:'🥪',f:7.5,cols:4,r0:2,rmax:2,takeout:1,block:[],mix:[.6,.4,0],start:[1,2,1],target:20000,floor:['#b5a58a','#a6967b'],wall:'#2c4030',cloth:'#74b816',deco:'🪴',
+   menu:[['Iced Tea','🧋','Tea Urn','🫖',2,1.2],['Sandwich','🥪','Deli Counter','🔪',3,2.5],['Soup','🥣','Soup Kettle','🫕',5,2],['Sub','🥖','Bread Oven','🧱',8,3],['Cookie','🍪','Cookie Oven','🔥',11,2]]},
+  {name:'Taco Stand',ico:'🌮',f:11,cols:4,r0:2,rmax:3,takeout:1,block:[],mix:[.5,.5,0],start:[2,1,2],target:33000,floor:['#c9824a','#b87540'],wall:'#2f3d2a',cloth:'#2f9e44',deco:'🌵',
    menu:[['Tacos','🌮','Taco Grill','♨️',2,2],['Nachos','🧀','Cheese Warmer','🫕',3,2],['Burrito','🌯','Tortilla Press','🫓',5,3],['Quesadilla','🫔','Comal','🍳',8,3],['Churros','🥨','Churro Fryer','🛢️',12,2.5]]},
-  {name:'Trattoria Bella',ico:'🍝',f:30,cols:5,r0:2,rmax:3,block:[],mix:[.3,.4,.3],start:[2,2,4],target:120000,floor:['#e8dcc4','#d6c7a9'],wall:'#3d2a2a',cloth:'#c92a2a',deco:'🍷',
+  {name:'Pizza Joint',ico:'🍕',f:17,cols:4,r0:2,rmax:3,takeout:1,block:[],mix:[.35,.45,.2],start:[2,2,4],target:56000,floor:['#e6e1d6','#b73a3a'],wall:'#2a1f1f',cloth:'#e03131',deco:'🪴',
+   menu:[['Soda','🥤','Soda Fountain','🚰',2,1.2],['Garlic Knots','🧄','Knot Oven','🧱',3,2],['Cheese Pizza','🍕','Pizza Oven','🔥',5,4],['Calzone','🥟','Calzone Oven','♨️',8,4],['Wings','🍗','Wing Fryer','🛢️',12,3]]},
+  {name:'Cluck Shack',ico:'🍗',f:26,cols:5,r0:2,rmax:3,takeout:1,block:[],mix:[.3,.4,.3],start:[2,2,4],target:95000,floor:['#d9a441','#c99536'],wall:'#3a2412',cloth:'#f76707',deco:'🪴',
+   menu:[['Biscuit','🫓','Biscuit Oven','🧱',2,2],['Chicken','🍗','Pressure Fryer','🛢️',3,3],['Corn','🌽','Corn Steamer','♨️',5,2],['Mac & Cheese','🧀','Mac Pot','🫕',8,3],['Sweet Tea','🧋','Tea Urn','🫖',10,1.2],['Pie','🥧','Pie Oven','🔥',14,3]]},
+  {name:'Classic Diner',ico:'🍳',f:38,cols:4,r0:2,rmax:3,block:[],mix:[.4,.4,.2],start:[1,2,4],target:150000,floor:['#f1f3f5','#212529'],wall:'#2b1d2e',cloth:'#4dabf7',deco:'🪴',
+   menu:[['Coffee','☕','Coffee Pot','🫖',2,1.2],['Pancakes','🥞','Griddle','🍳',3,2.5],['Bacon & Eggs','🥓','Skillet','🍳',5,3],['Burger','🍔','Flat Grill','♨️',8,3],['Apple Pie','🥧','Pie Oven','🔥',12,3]]},
+  {name:'Casa Mexicana',ico:'🫔',f:58,cols:5,r0:2,rmax:3,block:[2],mix:[.25,.4,.35],start:[2,2,4],target:250000,floor:['#d9774a','#c96a40'],wall:'#2f2a1d',cloth:'#1098ad',deco:'🌵',
+   menu:[['Chips & Salsa','🌶️','Salsa Bar','🥣',2,1.5],['Enchiladas','🫔','Comal','🍳',3,3],['Fajitas','🥘','Sizzle Plates','♨️',5,4],['Tamales','🌽','Tamale Steamer','🎋',8,4],['Flan','🍮','Dessert Fridge','🧊',12,2]]},
+  {name:'Trattoria Bella',ico:'🍝',f:86,cols:5,r0:2,rmax:3,block:[],mix:[.3,.4,.3],start:[2,2,4],target:400000,floor:['#e8dcc4','#d6c7a9'],wall:'#3d2a2a',cloth:'#c92a2a',deco:'🍷',
    menu:[['Garlic Bread','🥖','Bread Oven','🧱',2,2],['Salad','🥗','Salad Bar','🥬',3,1.5],['Spaghetti','🍝','Pasta Pot','🫕',5,3.5],['Pizza','🍕','Pizza Oven','🔥',8,4.5],['Gelato','🍨','Gelato Case','🧊',12,2]]},
-  {name:'Smoky Pit BBQ',ico:'🍖',f:100,cols:5,r0:2,rmax:4,block:[7],mix:[.25,.35,.4],start:[2,4],target:5e5,floor:['#6b4a2e','#5e4128'],wall:'#2a1a12',cloth:'#d9480f',deco:'🛢️',
+  {name:'Seafood Shack',ico:'🦐',f:130,cols:5,r0:2,rmax:3,block:[7],mix:[.3,.4,.3],start:[2,2,4],target:640000,floor:['#a8936a','#9a855d'],wall:'#1d4a5a',cloth:'#12b886',deco:'⚓',
+   menu:[['Clam Chowder','🥣','Chowder Pot','🫕',2,2],['Fish & Chips','🐟','Fish Fryer','🛢️',3,3],['Shrimp','🍤','Shrimp Boiler','♨️',5,3],['Crab','🦀','Crab Steamer','🎋',8,4],['Oysters','🦪','Oyster Bar','🧊',12,2]]},
+  {name:'Smoky Pit BBQ',ico:'🍖',f:190,cols:5,r0:2,rmax:4,block:[7],mix:[.25,.35,.4],start:[2,4],target:1000000,floor:['#6b4a2e','#5e4128'],wall:'#2a1a12',cloth:'#d9480f',deco:'🛢️',
    menu:[['Corn','🌽','Grill','♨️',2,2],['Chicken','🍗','Fryer','🛢️',3,3],['Ribs','🍖','Rib Smoker','🔥',5,4],['Brisket','🥩','Brisket Pit','🪵',8,5],['Pie','🥧','Pie Oven','🧁',12,3]]},
-  {name:'Golden Dragon',ico:'🥟',f:350,cols:5,r0:2,rmax:4,block:[2,12],mix:[.2,.4,.4],start:[2,2,4],target:2e6,floor:['#7a1f1f','#6a1a1a'],wall:'#2b0f0f',cloth:'#fab005',deco:'🏮',
+  {name:'Golden Dragon',ico:'🥟',f:290,cols:5,r0:2,rmax:4,block:[2,12],mix:[.2,.4,.4],start:[2,2,4],target:1600000,floor:['#7a1f1f','#6a1a1a'],wall:'#2b0f0f',cloth:'#fab005',deco:'🏮',
    menu:[['Dumplings','🥟','Bamboo Steamer','🎋',2,2.5],['Fried Rice','🍚','Wok Station','🍳',3,2.5],['Noodles','🍜','Noodle Pot','🫕',5,3],['Fortune Cookies','🥠','Cookie Tray','🍪',7,1.5],['Peking Duck','🦆','Roast Oven','🔥',11,5],['Mooncake','🥮','Bakery','🧁',16,3]]},
-  {name:'Sakura Sushi',ico:'🍣',f:1200,cols:4,r0:3,rmax:4,block:[1,6],mix:[.2,.5,.3],start:[2,2,4],target:8e6,floor:['#d8c8a8','#c9b896'],wall:'#1f2a2a',cloth:'#f783ac',deco:'🎍',
+  {name:'Seoul Kitchen',ico:'🍲',f:440,cols:5,r0:2,rmax:4,block:[2, 17],mix:[.2,.4,.4],start:[2,4,4],target:2600000,floor:['#5c5f66','#4f5258'],wall:'#1a1b1e',cloth:'#e03131',deco:'🪭',
+   menu:[['Kimchi','🥬','Kimchi Jars','🏺',2,1.5],['Bibimbap','🍲','Stone Bowls','🥘',3,3],['Korean BBQ','🥩','Table Grill','♨️',5,4],['Korean Fried Chicken','🍗','Double Fryer','🛢️',8,3.5],['Tteokbokki','🌶️','Spicy Pot','🫕',11,3],['Bingsu','🍧','Ice Shaver','🧊',15,2]]},
+  {name:'Bangkok Garden',ico:'🍛',f:660,cols:5,r0:2,rmax:4,block:[0, 4],mix:[.2,.45,.35],start:[2,2,4],target:4100000,floor:['#4a6b3a','#425f33'],wall:'#1f2a1a',cloth:'#f59f00',deco:'🪷',
+   menu:[['Thai Iced Tea','🧋','Tea Bar','🫖',2,1.2],['Spring Rolls','🌯','Roll Station','🔪',3,2],['Pad Thai','🍜','Wok','🍳',5,3],['Green Curry','🍛','Curry Pot','🫕',8,4],['Mango Sticky Rice','🥭','Rice Steamer','🎋',12,2.5]]},
+  {name:'Taj Spice',ico:'🫓',f:990,cols:5,r0:2,rmax:4,block:[7, 12],mix:[.2,.4,.4],start:[2,4,4],target:6500000,floor:['#b5651d','#a65a18'],wall:'#2a1408',cloth:'#ae3ec9',deco:'🪔',
+   menu:[['Samosa','🥟','Samosa Fryer','🛢️',2,2],['Naan','🫓','Tandoor Oven','🔥',3,2.5],['Butter Chicken','🍗','Curry Pot','🫕',5,4],['Biryani','🍚','Biryani Pot','🍲',8,4],['Mango Lassi','🥭','Blender','🌀',11,1.5],['Gulab Jamun','🍡','Sweet Kettle','♨️',15,2.5]]},
+  {name:'Olive Grove',ico:'🫒',f:1500,cols:5,r0:3,rmax:4,block:[2, 10, 14],mix:[.15,.45,.4],start:[2,4,4],target:10000000,floor:['#e9ecef','#4dabf7'],wall:'#14304a',cloth:'#1c7ed6',deco:'🏺',
+   menu:[['Greek Salad','🥗','Salad Bar','🥬',2,1.5],['Pita & Hummus','🫓','Pita Oven','🔥',3,2],['Gyro','🥙','Gyro Spit','♨️',5,3.5],['Souvlaki','🍢','Skewer Grill','🔥',8,3.5],['Baklava','🍯','Pastry Oven','🧁',12,2.5]]},
+  {name:'Sakura Sushi',ico:'🍣',f:2200,cols:4,r0:3,rmax:4,block:[1,6],mix:[.2,.5,.3],start:[2,2,4],target:16000000,floor:['#d8c8a8','#c9b896'],wall:'#1f2a2a',cloth:'#f783ac',deco:'🎍',
    menu:[['Miso Soup','🍵','Soup Pot','🫕',2,1.5],['Onigiri','🍙','Rice Cooker','🍚',3,2],['Tempura','🍤','Tempura Fryer','🛢️',5,3],['Sushi','🍣','Sushi Counter','🔪',8,3.5],['Bento','🍱','Bento Station','🥢',12,4],['Mochi','🍡','Mochi Press','🍥',16,2.5]]},
-  {name:'Prime Steakhouse',ico:'🥩',f:4000,cols:5,r0:3,rmax:4,block:[7,12,17],mix:[.15,.45,.4],start:[2,4,4],target:3e7,floor:['#3a2a2a','#312323'],wall:'#141010',cloth:'#f8f0e0',deco:'🕯️',
+  {name:'Le Petit Bistro',ico:'🥖',f:3300,cols:5,r0:3,rmax:4,block:[7, 12],mix:[.15,.5,.35],start:[2,2,4],target:25000000,floor:['#3b2f2f','#332828'],wall:'#1a1212',cloth:'#f8f0e0',deco:'🌹',
+   menu:[['Onion Soup','🧅','Soup Pot','🫕',2,2],['Baguette','🥖','Bread Oven','🧱',3,2],['Crêpes','🥞','Crêpe Pan','🍳',5,2.5],['Coq au Vin','🍗','Braising Pot','🍲',8,5],['Macarons','🍬','Pastry Case','🧁',12,2],['Soufflé','🍮','Soufflé Oven','🔥',16,3.5]]},
+  {name:'Prime Steakhouse',ico:'🥩',f:5000,cols:5,r0:3,rmax:4,block:[7,12,17],mix:[.15,.45,.4],start:[2,4,4],target:40000000,floor:['#3a2a2a','#312323'],wall:'#141010',cloth:'#f8f0e0',deco:'🕯️',
    menu:[['Salad','🥗','Salad Bar','🥬',2,1.5],['Baked Potato','🥔','Potato Oven','🔥',3,3],['Steak','🥩','Charcoal Grill','🪵',6,5],['Lobster','🦞','Lobster Tank','🫧',10,5],['Cheesecake','🍰','Dessert Case','🧊',14,2],['Crème Brûlée','🍮','Pastry Torch','🔥',20,3]]}];
-function level(i){const n=LEVELS.length;if(i<n)return LEVELS[i];const k=i-n+1,L=LEVELS[3+(i-n)%(n-3)];
+function level(i){const n=LEVELS.length;if(i<n)return LEVELS[i];const k=i-n+1,C=9,L=LEVELS[C+(i-n)%(n-C)];
   // after the steakhouse: bigger branches of the fancier restaurants, with ever higher targets
-  return Object.assign({},L,{name:L.name+' '+(2+Math.floor((i-n)/(n-3))),f:LEVELS[n-1].f*Math.pow(4,k),target:LEVELS[n-1].target*Math.pow(4,k),r0:Math.max(L.r0,3),rmax:4})}
+  return Object.assign({},L,{name:L.name+' '+(2+Math.floor((i-n)/(n-C))),f:LEVELS[n-1].f*Math.pow(1.6,k),target:LEVELS[n-1].target*Math.pow(1.7,k),r0:Math.max(L.r0,3),rmax:4})}
 function useLevel(){const L=LV();MENU=L.menu.map((a,j)=>({name:a[0],icon:a[1],eq:a[2],eqIcon:a[3],base:a[4]*L.f,cook:a[5],eqCost:j<2?0:Math.round(a[4]*L.f*20*Math.pow(1.6,j-2))}))}
 const levelPay=i=>Math.min(50+25*i,250);
 const LV=()=>level(S.level);
@@ -199,13 +227,14 @@ function dur(s){s=Math.ceil(s);if(s<60)return s+'s';const m=Math.floor(s/60);if(
 
 // ---------- state ----------
 function fresh(lv=0){const L=level(lv),tbl=[];let k=0;for(const z of L.start){while(L.block.includes(k))k++;tbl[k++]=z}
-  return {level:lv,earn:0,tbl,cash:lv?Math.round(level(lv-1).target*.05):0,life:0,served:0,lv:L.menu.map((m,i)=>i<2?1:0),waiters:1,chefs:1,rows:L.r0,kit:0,sign:0,train:0,knife:0,goal:0,happy:0,speed:0,rush:0,rate:0,last:Date.now(),seen:0,mute:0}}
+  return {level:lv,earn:0,tbl,cash:lv?Math.round(level(lv-1).target*.05):0,life:0,served:0,lv:L.menu.map((m,i)=>i<2?1:0),waiters:1,chefs:1,rows:L.r0,kit:0,win:0,lvVer:2,sign:0,train:0,knife:0,goal:0,happy:0,speed:0,rush:0,rate:0,last:Date.now(),seen:0,mute:0}}
 let S=fresh();
 try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.lv)){
   if(!Array.isArray(v.tbl)){
     // saves from before levels: start at the new coffee shop, but the old restaurant's earnings count toward beating it
     S=Object.assign(fresh(0),{seen:1,mute:v.mute||0,served:+v.served||0,life:+v.life||0,earn:Math.min(+v.life||0,LEVELS[0].target)})}
-  else{S=Object.assign(fresh(+v.level||0),v);const n=level(S.level).menu.length;S.lv=Array.from({length:n},(x,i)=>Math.max(i<2?1:0,Math.min(MAXLV,+v.lv[i]||0)))}}}catch(e){}
+  else{if(!v.lvVer){const o=+v.level||0;v.level=o<8?[0,3,6,11,13,14,19,21][o]:21+(o-7)}
+    S=Object.assign(fresh(+v.level||0),v);const n=level(S.level).menu.length;S.lv=Array.from({length:n},(x,i)=>Math.max(i<2?1:0,Math.min(MAXLV,+v.lv[i]||0)))}}}catch(e){}
 S.tbl=(S.tbl||[]).map(x=>SIZES.includes(x)?x:0);
 for(const k of ['cash','life','served','rate','happy','speed','rush','earn','level'])if(!isFinite(S[k])||S[k]<0)S[k]=0;
 S.rows=Math.max(level(S.level).r0,Math.min(level(S.level).rmax,+S.rows||0));useLevel();
@@ -220,6 +249,8 @@ const dishName=(i,l=S.lv[i])=>TIERS[Math.min(TIERS.length-1,Math.floor(l/10))]+M
 const tableCost=n=>Math.round(LV().f*(n<10?40*Math.pow(2.35,n-2):40*Math.pow(2.35,8)*Math.pow(1.6,n-10)));       // cost of table number n+1
 // Expansions: more dining rows (5 tables each) and a bigger kitchen (room for more chefs)
 const rowCost=()=>Math.round(LV().target*(S.rows===LV().r0?.12:.45)),kitCost=()=>Math.round(LV().target*(S.kit?.35:.08));
+// take-out windows: counters at the bottom of the room; customers order, get a bag and leave without sitting
+const TO=100,winCost=()=>Math.round(LV().target*(S.win?.3:.07)),MAXWIN=2,hasTO=()=>!!LV().takeout;
 const isOpen=k=>k<S.rows*LV().cols&&!LV().block.includes(k);
 const openSlots=()=>{const a=[];for(let k=0;k<S.rows*LV().cols;k++)if(isOpen(k))a.push(k);return a};
 const tableCount=()=>S.tbl.filter((z,k)=>z&&isOpen(k)).length;
@@ -248,12 +279,12 @@ function ching(){const t=performance.now();if(t-lastChing<120)return;lastChing=t
 // ---------- scene layout (logical units) ----------
 const W=400;let H=330,PASS_Y=96,DOOR={x:24,y:336};
 // the restaurant view grows as you expand: a taller kitchen and more rows of tables
-function geo(){PASS_Y=96+36*S.kit;H=PASS_Y+62+(S.rows-1)*96+76;DOOR={x:24,y:H+6};waiters.forEach((w,k)=>w.home={x:150+k*34-(k>=7?7*34-20:0),y:PASS_Y+22+(k>=7?22:0)});chefs.forEach((c,k)=>c.home=chefHome(k))}
+function geo(){PASS_Y=96+36*S.kit;H=PASS_Y+62+(S.rows-1)*96+76+(S.win?40:0);DOOR={x:24,y:H+6};waiters.forEach((w,k)=>w.home={x:150+k*34-(k>=7?7*34-20:0),y:PASS_Y+22+(k>=7?22:0)});chefs.forEach((c,k)=>c.home=chefHome(k))}
 const chefHome=k=>({x:60+(k%6)*50+(k>=6?25:0),y:S.kit?62+36*S.kit-(k>=6?0:30):66});
-const tablePos=k=>{const c=LV().cols;if(c===3)return {x:130+(k%3)*100,y:PASS_Y+62+Math.floor(k/3)*96};return c===4?{x:104+(k%4)*84,y:PASS_Y+62+Math.floor(k/4)*96}:{x:92+(k%5)*68,y:PASS_Y+62+Math.floor(k/5)*96}};
+const tablePos=k=>{if(k>=TO)return {x:W-50-(k-TO)*90,y:H-16};const c=LV().cols;if(c===3)return {x:130+(k%3)*100,y:PASS_Y+62+Math.floor(k/3)*96};return c===4?{x:104+(k%4)*84,y:PASS_Y+62+Math.floor(k/4)*96}:{x:92+(k%5)*68,y:PASS_Y+62+Math.floor(k/5)*96}};
 const SEATS={1:[[-25,2]],2:[[-25,2],[25,2]],4:[[-27,2],[27,2],[0,-25],[0,30]]};
-const seatPos=(k,i)=>{const p=tablePos(k),o=SEATS[S.tbl[k]||1][i]||[0,0];return {x:p.x+o[0],y:p.y+o[1]}};
-const waitSpot=k=>{const p=tablePos(k),z=S.tbl[k]||1;return z===1?{x:p.x+24,y:p.y}:z===2?{x:p.x,y:p.y+28}:{x:p.x+30,y:p.y+26}};
+const seatPos=(k,i)=>{if(k>=TO)return tablePos(k);const p=tablePos(k),o=SEATS[S.tbl[k]||1][i]||[0,0];return {x:p.x+o[0],y:p.y+o[1]}};
+const waitSpot=k=>{if(k>=TO){const p=tablePos(k);return {x:p.x,y:p.y-40}}const p=tablePos(k),z=S.tbl[k]||1;return z===1?{x:p.x+24,y:p.y}:z===2?{x:p.x,y:p.y+28}:{x:p.x+30,y:p.y+26}};
 const CLUSTER=[[0,0],[13,5],[-11,7],[4,13]];
 const stationX=i=>70+i*46;
 const COLS=['#ff6b6b','#4dabf7','#69db7c','#ffd43b','#da77f2','#ff922b','#38d9a9','#f783ac','#a9e34b','#74c0fc'];
@@ -278,10 +309,11 @@ function tick(dt){
   // arrivals: line up at the door, at most 4 waiting
   spawnT-=dt;
   if(spawnT<=0){spawnT=arriveEvery()*(.7+Math.random()*.6);
-    const line=custs.filter(c=>c.st==='line').length,n=partySize();spawnT*=n===1?1:n===2?1.5:2.2;
-    if(line<(S.rush>0?6:4)+Math.max(0,S.rows-2)*2)custs.push({n,x:DOOR.x,y:DOOR.y,st:'line',table:-1,items:[],t:0,pat:22,cols:Array.from({length:n},()=>COLS[Math.random()*COLS.length|0]),skins:Array.from({length:n},()=>SKIN[Math.random()*SKIN.length|0]),bob:Math.random()*6})}
+    const line=custs.filter(c=>c.st==='line').length,to=S.win>0&&hasTO()&&Math.random()<.2+.15*S.win,n=to?1:partySize();spawnT*=n===1?1:n===2?1.5:2.2;
+    if(line<(S.rush>0?6:4)+Math.max(0,S.rows-2)*2)custs.push({n,to,x:DOOR.x,y:DOOR.y,st:'line',table:-1,items:[],t:0,pat:22,cols:Array.from({length:n},()=>COLS[Math.random()*COLS.length|0]),skins:Array.from({length:n},()=>SKIN[Math.random()*SKIN.length|0]),bob:Math.random()*6})}
   // seat parties from the line: each takes the smallest free table that fits everyone
   for(const c of custs){if(c.st!=='line')continue;let best=-1;
+    if(c.to){for(let w=0;w<S.win;w++)if(!tableBusy(TO+w)){best=TO+w;break}if(best>=0){c.table=best;c.st='walk'}continue}
     for(const k of tableSlots())if(S.tbl[k]>=c.n&&!tableBusy(k)&&(best<0||S.tbl[k]<S.tbl[best]))best=k;
     if(best>=0){c.table=best;c.st='walk'}}
   let li=0;
@@ -329,7 +361,7 @@ function tick(dt){
 function placeOrder(c){c.st='wait';c.w=null;orders.push({c,item:c.items.reduce((a,b)=>Math.max(a,b)),st:'q',prog:0,w:null,chef:null});blip(660,.05)}
 // a party's order cooks as one ticket: the slowest dish, plus a bit for each extra plate
 const ticketTime=o=>Math.max(...o.c.items.map(cookTime))*(1+.3*(o.c.n-1));
-function serve(o){o.st='done';const c=o.c;c.st='eat';c.t=3.5+.6*(c.n-1);orders=orders.filter(x=>x!==o)}
+function serve(o){o.st='done';const c=o.c;c.st='eat';c.t=c.to?.4:3.5+.6*(c.n-1);orders=orders.filter(x=>x!==o)}
 
 // Tap a customer to help: take the order, hurry the cook, or rush the food over
 function help(x,y){
@@ -387,8 +419,12 @@ function draw(){
     ctx.fillStyle='#0003';ctx.beginPath();ctx.ellipse(p.x,p.y+R-3,R,5,0,0,7);ctx.fill();
     ctx.fillStyle='#f6efe2';ctx.beginPath();ctx.arc(p.x,p.y,R,0,7);ctx.fill();
     ctx.fillStyle=L.cloth;ctx.beginPath();ctx.arc(p.x,p.y,R-5,0,7);ctx.fill()}
+  // take-out windows
+  for(let w=0;w<S.win;w++){const p=tablePos(TO+w);ctx.fillStyle='#c98a4b';rr(p.x-30,p.y-30,60,12,4);ctx.fill();ctx.fillStyle='#e6a868';ctx.fillRect(p.x-30,p.y-30,60,3);
+    ctx.fillStyle='#ffd23f';ctx.font='800 9px Nunito,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('TAKE-OUT',p.x,p.y-22);
+    if(custs.some(c=>c.table===TO+w&&c.st==='eat'))emo('🛍️',p.x+14,p.y-4,15)}
   // food on tables
-  for(const c of custs)if(c.st==='eat'){const p=tablePos(c.table);c.items.forEach((it,i)=>{const o=SEATS[S.tbl[c.table]||1][i]||[0,0];emo(MENU[it].icon,p.x+o[0]*.38,p.y+o[1]*.38,c.n>1?12:16)})}
+  for(const c of custs)if(c.st==='eat'&&!c.to){const p=tablePos(c.table);c.items.forEach((it,i)=>{const o=SEATS[S.tbl[c.table]||1][i]||[0,0];emo(MENU[it].icon,p.x+o[0]*.38,p.y+o[1]*.38,c.n>1?12:16)})}
   // customers
   const order=[...custs].sort((a,b)=>a.y-b.y);
   for(const c of order){const sit=seated(c);
@@ -452,6 +488,7 @@ function rowsFor(t){const R=[];
       sub:()=>{const k=growPick();return k==null?'All your tables seat 4':'Turns a '+(S.tbl[k]===1?'single':'2-seat')+' table into a table for '+(S.tbl[k]===1?2:4)},
       max:()=>growPick()==null,btn:()=>['Upgrade',money(growCost())],can:()=>growPick()!=null&&S.cash>=growCost(),
       buy:()=>{const k=growPick();if(k==null||S.cash<growCost())return;S.cash-=growCost();S.tbl[k]=S.tbl[k]===1?2:4;blip(780,.1)}});
+    if(hasTO())R.push(expRow('🪟','Take-out Window','win',()=>MAXWIN,winCost,()=>S.win?S.win+' window'+(S.win>1?'s':'')+' serving grab-and-go customers who never need a table':'Grab-and-go customers order at the window and leave with a bag: no table needed','Take-out window open! Grab-and-go customers are on their way'));
     R.push(staffRow('🤵','Waiters',()=>S.waiters,MAXWAIT_,()=>waiterCost(S.waiters),()=>'Take orders and carry food',()=>{S.waiters++}));
     R.push(levelRow('👟','Staff Training','train',MAXTRAIN,trainCost,()=>'Waiters move '+Math.round(S.train*14)+'% faster'));
     R.push(levelRow('🪧','Neon Sign','sign',MAXSIGN,signCost,()=>'A customer about every '+arriveEvery().toFixed(1)+'s'));
@@ -462,7 +499,7 @@ function growPick(){let b=null;for(const k of tableSlots())if(S.tbl[k]<4&&(b==nu
 function growCost(){const k=growPick();if(k==null)return 0;return tableCost(Math.max(2,tableCount()-1))*(SIZE_MUL[S.tbl[k]===1?2:4]-SIZE_MUL[S.tbl[k]])}
 function staffRow(ico,name,get,mx,cost,sub,inc){const max=()=>typeof mx==='function'?mx():mx;return {ico,badge:()=>get()+'/'+max(),name:()=>name,sub:()=>sub()+(get()>=max()&&(name==='Waiters'?S.rows<LV().rmax:S.kit<MAXKIT)?' · expand for more':''),max:()=>get()>=max(),
   btn:()=>['Add one',money(cost())],can:()=>get()<max()&&S.cash>=cost(),buy:()=>{if(get()>=max()||S.cash<cost())return;S.cash-=cost();inc();blip(780,.1)}}}
-function expRow(ico,name,k,mx,cost,sub,msg){return {ico,badge:()=>k==='rows'?S.rows+'/'+mx()+' rows':S.kit+'/'+mx(),name:()=>name,sub,max:()=>S[k]>=mx(),
+function expRow(ico,name,k,mx,cost,sub,msg){return {ico,badge:()=>k==='rows'?S.rows+'/'+mx()+' rows':S[k]+'/'+mx(),name:()=>name,sub,max:()=>S[k]>=mx(),
   btn:()=>['Expand',money(cost())],can:()=>S[k]<mx()&&S.cash>=cost(),buy:()=>{if(S[k]>=mx()||S.cash<cost())return;S.cash-=cost();S[k]++;fit();Wallet.toast('🏗️ '+msg);blip(880,.2)}}}
 function levelRow(ico,name,k,max,cost,sub){return {ico,badge:()=>'Lv '+S[k],name:()=>name,sub,max:()=>S[k]>=max,
   btn:()=>['Upgrade',money(cost(S[k]))],can:()=>S[k]<max&&S.cash>=cost(S[k]),buy:()=>{if(S[k]>=max||S.cash<cost(S[k]))return;S.cash-=cost(S[k]);S[k]++;blip(780,.1)}}}
