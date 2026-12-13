@@ -362,7 +362,7 @@ function dur(s){s=Math.ceil(s);if(s<60)return s+'s';const m=Math.floor(s/60);if(
 
 // ---------- state ----------
 function fresh(lv=0){const L=level(lv),tbl=[],sp=spotsOf(L);let k=0;for(const z of L.start){while(sp[k]&&sp[k].block)k++;tbl[k++]=z}
-  return {level:lv,chefs:L.counter?0:1,earn:0,tbl,cash:lv?Math.round(level(lv-1).target*.05):0,life:0,served:0,lv:L.menu.map((m,i)=>i<2?1:0),waiters:1,bussers:0,patio:0,regs:1,oven:0,drivers:0,umb:0,rows:L.r0,kit:0,win:0,bar:0,tablet:0,lvVer:3,paid:[],maxLevel:lv,sign:0,train:0,knife:0,goal:0,happy:0,speed:0,rush:0,rate:0,last:Date.now(),seen:0,mute:0}}
+  return {level:lv,chefs:0,earn:0,tbl,cash:lv?Math.round(level(lv-1).target*.05):0,life:0,served:0,lv:L.menu.map((m,i)=>i<2?1:0),waiters:0,bussers:0,patio:0,regs:1,oven:0,drivers:0,umb:0,rows:L.r0,kit:0,win:0,bar:0,tablet:0,lvVer:3,paid:[],maxLevel:lv,sign:0,train:0,knife:0,goal:0,happy:0,speed:0,rush:0,rate:0,last:Date.now(),seen:0,mute:0}}
 let S=fresh();
 try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.lv)){
   if(!Array.isArray(v.tbl)){
@@ -445,7 +445,7 @@ const SKIN=['#f1c27d','#e0ac69','#c68642','#8d5524','#ffdbac'];
 
 let custs=[],orders=[],waiters=[],chefs=[],bussers=[],dirt=[],pops=[],spawnT=1.5,incomeWin=[],winT=0,winAcc=0;
 function syncStaff(){
-  while(waiters.length<(isCounter()?0:S.waiters)){const k=waiters.length;waiters.push({x:150,y:PASS_Y+22,home:{x:150,y:PASS_Y+22},task:null,ph:0,t:0,dish:null});geo()}
+  while(waiters.length<(isCounter()?0:S.waiters||0)){const k=waiters.length;waiters.push({x:150,y:PASS_Y+22,home:{x:150,y:PASS_Y+22},task:null,ph:0,t:0,dish:null});geo()}
   while(bussers.length<(S.bussers||0)){const h=busHome(bussers.length);bussers.push({x:h.x,y:h.y,home:h,d:null,t:0})}
   while(chefs.length<S.chefs){const k=chefs.length;const h=chefHome(k);chefs.push({x:h.x,y:h.y,home:h,o:null})}
 }
@@ -520,6 +520,58 @@ const ovenBusy=i=>orders.filter(x=>x.item===i&&(x.st==='cook')).length;
 const regTime=c=>(2+.5*(c.n-1))/(1+.12*S.train);
 function pickReg(){let b=0,bn=1e9;for(let i=0;i<(S.regs||1);i++){const n=custs.filter(c=>(c.st==='reg'||c.st==='toreg')&&c.ri===i).length;if(n<bn){bn=n;b=i}}return b}
 function sendTicket(c){orders.push({c,item:(c.slow||c.items).reduce((a,b)=>Math.max(a,b)),st:'q',prog:0,w:null,chef:null});blip(660,.05)}
+// ---------- you, the owner ----------
+// At the start you are the whole staff: register, kitchen, waiting tables and wiping them. Each hire takes a job off you.
+// Tapping a customer, a ticket or a dirty table sends you straight to that job.
+const youHome=()=>isCounter()?{x:regPos(0).x,y:PASS_Y-18}:{x:118,y:PASS_Y+24};
+const youSpeed=()=>walkSpeed()*1.15;
+function youDrop(){const y=crew;if(!y)return;
+  if(y.job==='cook'&&y.o&&orders.includes(y.o)&&y.o.st==='cook'){y.o.st='q';y.o.chef=null}
+  if(y.job==='deliver'&&y.o&&orders.includes(y.o)&&y.o.st!=='done'){y.o.w=null;if(y.o.st==='carry')y.o.st='ready'}
+  if(y.job==='take'&&y.c){if(y.ph===2&&y.c.tk){y.c.tk=0;placeOrder(y.c)}else y.c.w=null}
+  if(y.job==='refill'&&y.c)y.c.rw=null;
+  if(y.job==='clean'&&y.d){y.d.w=null;y.d=null}
+  y.job='idle';y.o=null;y.c=null;y.dish=null;y.tk=0;y.ph=0}
+// move between the kitchen and the dining room through the gap at the left end of the counter
+function youGo(tx,ty,dt){const y=crew,sp=youSpeed(),inK=y.y<PASS_Y,toK=ty<PASS_Y;
+  if(inK===toK)return toK?moveTo(y,tx,ty,sp,dt):walkTo(y,tx,ty,sp,dt);
+  if(toK){if(walkTo(y,30,PASS_Y+12,sp,dt)){y.y=PASS_Y-14;y.nav=null}return false}
+  if(moveTo(y,30,PASS_Y-14,sp,dt)){y.y=PASS_Y+12;y.nav=null}return false}
+function youPick(){const y=crew;
+  if(isCounter()){if(custs.some(c=>(c.st==='reg'||c.st==='toreg')&&(c.ri||0)===0)){y.job='reg';return}}
+  if(!isCounter()&&!S.waiters){
+    const o=orders.find(o=>o.st==='ready'&&!o.w&&!o.c.phone);if(o){o.w=y;y.o=o;y.job='deliver';y.ph=0;return}
+    const r=hasRefill()&&custs.find(c=>c.want&&!c.rw&&seated(c));if(r){r.rw=y;y.c=r;y.job='refill';y.ph=0;return}
+    const c=custs.find(c=>c.st==='order'&&!c.w);if(c){c.w=y;y.c=c;y.job='take';y.ph=0;return}}
+  if(!S.chefs){const o=orders.find(o=>o.st==='q'&&ovenBusy(o.item)<ovenCap(o.item));if(o){o.st='cook';o.chef=y;y.o=o;y.job='cook';return}}
+  if(!(S.bussers||0)&&(isCounter()||!S.waiters)){const d=dirt.find(d=>!d.w);if(d){d.w=y;y.d=d;y.job='clean';return}}
+  y.job=isCounter()?'reg':'idle'}
+function youStep(dt,cleanStep){if(!crew){const h=youHome();crew={x:h.x,y:h.y,job:'idle',at:0,ph:0}}const y=crew;y.at=0;
+  if(y.job==='idle'||y.job==='reg'&&!custs.some(c=>(c.st==='reg'||c.st==='toreg')&&(c.ri||0)===0))youPick();
+  if(y.job==='reg'||y.job==='idle'){const h=youHome();y.at=youGo(h.x,h.y,dt)&&y.job==='reg';return}
+  if(y.job==='cook'){const o=y.o;if(!orders.includes(o)){y.job='idle';y.o=null;return}
+    if(o.st==='cook'){if(youGo(stationX(o.item),58,dt)){o.prog+=dt/ticketTime(o);if(o.prog>=1){o.prog=1;if(carryOut())o.st='plate';else{o.st='ready';o.chef=null;y.o=null;y.job='idle';blip(990,.05)}}}}
+    else if(o.st==='plate'){if(youGo(outX(),PASS_Y-20,dt)){o.st='ready';o.chef=null;y.o=null;y.job='idle';blip(990,.05)}}
+    else{y.o=null;y.job='idle'}return}
+  if(y.job==='clean'){if(y.y<PASS_Y){youGo(30,PASS_Y+12,dt);return}cleanStep(y,youSpeed(),1.6,dt);if(!y.d)y.job='idle';return}
+  if(y.job==='take'){const c=y.c;if(!custs.includes(c)||y.ph<2&&c.st!=='order'){y.job='idle';y.c=null;return}
+    if(y.ph===0){const p=waitSpot(c.table,c);if(youGo(p.x,p.y,dt)){y.ph=1;y.t=1}}
+    else if(y.ph===1){y.t-=dt;if(y.t<=0){if(S.tablet){placeOrder(c);y.job='idle';y.c=null}else{c.st='wait';c.tk=1;y.tk=1;y.ph=2}}}
+    else if(youGo(bigK()?PASS_X:stationX(Math.max(...c.items)),PASS_Y+16,dt)){c.tk=0;y.tk=0;placeOrder(c);y.job='idle';y.c=null}return}
+  if(y.job==='refill'){const c=y.c;if(!c.want||!seated(c)){c.rw=null;y.job='idle';return}const p=waitSpot(c.table,c);
+    if(y.ph===0&&youGo(p.x,p.y,dt)){y.ph=1;y.t=.5}else if(y.ph===1){y.t-=dt;if(y.t<=0){c.want=0;c.rw=null;c.refills=(c.refills||0)+1;c.tip=(c.tip||0)+1;c.rf=5+Math.random()*7;y.job='idle';spark(c,refIco())}}return}
+  if(y.job==='deliver'){const o=y.o;if(!orders.includes(o)||o.st==='done'){y.job='idle';y.o=null;y.dish=null;return}
+    if(y.ph===0){if(youGo(pickX(o),PASS_Y+16,dt)){y.ph=1;y.dish=o.item;o.st='carry'}}
+    else{const c=o.c,p=waitSpot(c.table,c);if(youGo(p.x,p.y,dt)&&c.st==='wait'){serve(o);y.job='idle';y.o=null;y.dish=null}}return}}
+// a tap: drop what you're doing and go do that
+function youTap(job,obj){if(!crew)return false;youDrop();const y=crew;
+  if(job==='cook'){if(obj.st!=='q')return false;obj.st='cook';obj.chef=y;y.o=obj;y.job='cook'}
+  else if(job==='deliver'){if(obj.w&&obj.w!==y){const w=obj.w;if(w.task){w.task=null;w.dish=null}if(w.fo){w.st='wait';w.fo=null}}obj.w=y;y.o=obj;y.job='deliver';y.ph=0}
+  else if(job==='take'){if(obj.w&&obj.w.task){obj.w.task=null}obj.w=y;y.c=obj;y.job='take';y.ph=0}
+  else if(job==='clean'){if(obj.w&&obj.w!==y){obj.w.d=null;if(obj.w.task)obj.w.task=null}obj.w=y;y.d=obj;y.job='clean'}
+  else if(job==='reg')y.job='reg';
+  else if(job==='refill'){}
+  return true}
 function selfTick(dt){if(!isCounter())return;
   // customers fetch their own food from the pickup counter, then carry it back to their seat
   for(const o of orders){if(o.st!=='ready'||o.w||o.c.phone||o.c.to)continue;const c=o.c;if(c.st==='wait'){o.w=c;c.st='fetch';c.fo=o;c.nav=null}}
@@ -620,8 +672,10 @@ function sceneFront(){
 function sceneTop(){
   if(isOutdoor()&&wx.on){ctx.fillStyle='#1c3a5a33';ctx.fillRect(0,PASS_Y,W,H-PASS_Y+20);ctx.strokeStyle='#d0ebffaa';ctx.lineWidth=1.2;const t=performance.now()/90;ctx.beginPath();
     for(let i=0;i<70;i++){const x=(i*53+t*7)%W,y=PASS_Y+((i*97+t*23)%(H-PASS_Y+20));ctx.moveTo(x,y);ctx.lineTo(x-3,y+9)}ctx.stroke()}
-  if(isCounter()&&crew){person(crew.x,crew.y,'#7048e8','#e0ac69',0);ctx.fillStyle='#ffd43b';ctx.fillRect(crew.x-4,crew.y-2,8,8);const j={reg:'🧾',cook:'🍳',clean:'🧽'}[crew.job];if(!(crew.job==='reg'&&crew.at))emo(j,crew.x+12,crew.y-20,12);else if(!custs.some(c=>c.st==='reg'&&(c.ri||0)===0))emo('💤',crew.x+12,crew.y-20,10);
-    if(crew.o&&crew.o.st==='cook'){ctx.strokeStyle='#ffd23f';ctx.lineWidth=3;ctx.beginPath();ctx.arc(crew.x+13,crew.y-14,5,-Math.PI/2,-Math.PI/2+crew.o.prog*Math.PI*2);ctx.stroke()}if(crew.o&&crew.o.st==='plate')emo(MENU[crew.o.item].icon,crew.x+11,crew.y-4,13)}
+  if(crew){const y=crew;person(y.x,y.y,'#f59f00','#e0ac69',0);emo('👑',y.x,y.y-27,11);
+    const j={reg:'🧾',cook:'🍳',clean:'🧽',take:'✍️',deliver:'🍽️',refill:refIco()}[y.job];if(j&&!(y.job==='reg'&&y.at))emo(j,y.x+12,y.y-20,12);
+    if(y.o&&y.job==='cook'&&y.o.st==='cook'){ctx.strokeStyle='#ffd23f';ctx.lineWidth=3;ctx.beginPath();ctx.arc(y.x+13,y.y-14,5,-Math.PI/2,-Math.PI/2+y.o.prog*Math.PI*2);ctx.stroke()}
+    if(y.o&&y.o.st==='plate')emo(MENU[y.o.item].icon,y.x+11,y.y-4,13);if(y.dish!=null)emo(MENU[y.dish].icon,y.x+11,y.y-6,14);if(y.tk)emo('📝',y.x+11,y.y-6,13)}
   if(isCounter())for(const s of winStaff){person(s.x,s.y,'#7048e8','#c68642',0);if(s.o&&s.ph===1)emo(MENU[s.o.item].icon,s.x+11,s.y-6,13)}
   for(const c of custs)if(c.st==='back'&&c.fo)emo(MENU[c.fo.item].icon,c.x+12,c.y-14,13);
   for(const c of custs)if(c.st==='walk'&&c.handed)emo(MENU[c.items[0]].icon,c.x+12,c.y-14,13);
@@ -673,19 +727,8 @@ function tick(dt){
     if(walkTo(e,p.x,p.y,sp,dt)){d.t+=dt/secs;if(d.t>=1){dirt=dirt.filter(x=>x!==d);e.d=null;blip(520,.04)}}};
   for(const b of bussers){if(!b.d){const d=dirt.find(d=>!d.w);if(d){d.w=b;b.d=d}}
     if(b.d)cleanStep(b,walkSpeed()*1.05,1.3/(1+.1*S.train),dt);else walkTo(b,b.home.x,b.home.y,walkSpeed()*.7,dt)}
-  // counter places: one all-round worker runs register 0, and also cooks (until you hire a cook) and wipes tables (until you hire a busser)
-  if(isCounter()){const sp2=walkSpeed(),rp={x:regPos(0).x,y:PASS_Y-18};if(!crew)crew={x:rp.x,y:rp.y,job:'reg',o:null,d:null,at:0};
-    const front=custs.some(c=>(c.st==='reg'||c.st==='toreg')&&(c.ri||0)===0);
-    if(crew.job==='reg'){crew.at=crew.y<PASS_Y?moveTo(crew,rp.x,rp.y,sp2,dt):walkTo(crew,rp.x,PASS_Y+8,sp2,dt)&&(crew.y=rp.y,true);
-      if(crew.at&&!front){const o=!S.chefs&&orders.find(o=>o.st==='q');
-        if(o){o.st='cook';o.chef=crew;crew.o=o;crew.job='cook'}
-        else if(!(S.bussers||0)){const d=dirt.find(d=>!d.w);if(d){d.w=crew;crew.d=d;crew.job='clean';crew.y=PASS_Y+8}}}}
-    else crew.at=0;
-    if(crew.job==='cook'){const o=crew.o;if(!orders.includes(o)){crew.job='reg';crew.o=null}
-      else if(o.st==='cook'){if(moveTo(crew,stationX(o.item),58,sp2,dt)){o.prog+=dt/ticketTime(o);if(o.prog>=1){o.prog=1;o.st='plate'}}}
-      else if(o.st==='plate'){if(moveTo(crew,outX(),PASS_Y-20,sp2,dt)){o.st='ready';o.chef=null;crew.o=null;crew.job='reg';blip(990,.05)}}
-      else{crew.o=null;crew.job='reg'}}
-    if(crew.job==='clean'){cleanStep(crew,sp2,2.5/(1+.1*S.train),dt);if(!crew.d){crew.job='reg'}}}
+  // YOU: the player's own character. You do every job nobody is hired for yet, and a tap sends you to a job.
+  youStep(dt,cleanStep);
   // waiters: carry ready food first, then take orders
   const sp=walkSpeed();
   for(const w of waiters){
@@ -742,14 +785,16 @@ $('bAdNo').onclick=()=>$('adO').hidden=true;
 function help(x,y){
   let best=null,bd=30;
   for(const c of custs){if(c.st==='line'||c.st==='leave')continue;let d=Math.hypot(c.x-x,c.y-6-y);if(seated(c)){const p=tablePos(c.table);d=Math.min(d,Math.hypot(p.x-x,p.y-y)-6)}if(d<bd){bd=d;best=c}}
-  if(!best){const d=dirt.find(d=>{const p=tablePos(d.k);return Math.hypot(p.x-x,(d.k>=TO?p.y-30:p.y)-y)<30});if(d){dirt=dirt.filter(z=>z!==d);if(d.w)d.w.d=null;pops.push({x,y:y-20,t:0,txt:'✨',em:1});blip(880,.05);return}const k=tableAt(x,y);if(k!=null)editTable(k);return}const c=best;
-  if(c.st==='reg'){c.rt=(c.rt||0)+.5;spark(c,'💳');return}
-  if(c.st==='order'){if(c.w){c.w.task=null;c.w=null}placeOrder(c);spark(c,'✍️')}
-  else if(c.st==='wait'&&c.tk){const w=waiters.find(w=>w.task&&w.task.c===c);if(w){w.task=null;w.tk=0}c.tk=0;placeOrder(c);spark(c,'📝')}
-  else if(c.st==='wait'){const o=orders.find(o=>o.c===c);if(!o)return;
-    if(o.st==='q'||o.st==='cook'){o.prog=Math.min(o.st==='cook'?1:.6,o.prog+.5);spark(c,'🔥')}
-    else{if(o.w){o.w.task=null;o.w.dish=null;o.w=null}serve(o);spark(c,'💨')}}
-  else if(c.st==='eat'){c.t=Math.min(c.t,c.t*.5);spark(c,'😋')}
+  // a ticket at a kitchen station: go cook it
+  if(!best&&y<PASS_Y){const i=MENU.findIndex((m,i)=>Math.abs(stationX(i)-x)<22);const o=i>=0&&orders.find(o=>o.item===i&&o.st==='q');if(o&&youTap('cook',o)){pops.push({x,y:y-10,t:0,txt:'🍳',em:1});blip(880,.05)}return}
+  if(!best){const d=dirt.find(d=>{const p=tablePos(d.k);return Math.hypot(p.x-x,(d.k>=TO?p.y-30:p.y)-y)<30});if(d){if(youTap('clean',d)){pops.push({x,y:y-20,t:0,txt:'🧽',em:1});blip(880,.05)}return}const k=tableAt(x,y);if(k!=null)editTable(k);return}const c=best;
+  if(c.st==='reg'||c.st==='toreg'){if(youTap('reg'))spark(c,'🧾');return}
+  if(c.st==='order'){if(youTap('take',c))spark(c,'✍️');return}
+  if(c.st==='wait'||c.st==='fetch'){const o=orders.find(o=>o.c===c);if(!o)return;
+    if(o.st==='q'){if(youTap('cook',o))spark(c,'🍳')}
+    else if(o.st==='ready'){if(!c.fo&&youTap('deliver',o))spark(c,'🏃')}
+    return}
+  if(c.want&&youTap('refill',c)){c.rw=crew;crew.c=c;crew.job='refill';crew.ph=0;spark(c,refIco())}
 }
 function spark(c,e){const p=seated(c)?tablePos(c.table):c;pops.push({x:p.x,y:p.y-30,t:0,txt:e,em:1});blip(880,.05)}
 
@@ -880,7 +925,7 @@ function rowsFor(t){const R=[];
       buy:()=>{if(S.cash<m.eqCost||nextEq()!==i)return;S.cash-=m.eqCost;S.lv[i]=1;Wallet.toast(m.eqIcon+' '+m.eq+' installed! '+m.icon+' '+m.name+' is on the menu');blip(880,.2);setTab('menu')}})});
     R.push({sect:'Staff & tools'});
     if(CAP('kit'))R.push(expRow('🏗️','Bigger Kitchen','kit',()=>CAP('kit'),kitCost,()=>'Room for '+MAXCHEF_()+' chefs'+(S.kit<CAP('kit')?' → '+capChef(LV(),S.kit+1):''),'Kitchen expanded! Room for more chefs'));
-    R.push(staffRow('👨‍🍳',isCounter()?'Cooks':'Chefs',()=>S.chefs,MAXCHEF_,()=>chefCost(S.chefs),()=>isCounter()&&!S.chefs?'Your cashier cooks for now, leaving the register empty. A cook takes over the kitchen':'Cook '+S.chefs+' order'+(S.chefs>1?'s':'')+' at once',()=>{S.chefs++}));
+    R.push(staffRow('👨‍🍳',isCounter()?'Cooks':'Chefs',()=>S.chefs,MAXCHEF_,()=>chefCost(S.chefs),()=>!S.chefs?'You do the cooking for now. Hire one to take over the kitchen':'Cook '+S.chefs+' order'+(S.chefs>1?'s':'')+' at once',()=>{S.chefs++}));
     if(hasOven())R.push(cntRow(LV().oven[3],'Bigger '+LV().oven[2],'oven',()=>MAXOVEN,ovenCost,()=>'Holds '+ovenCap(LV().oven[0])+' orders at once. Extra tickets wait for room, however many chefs you have',LV().oven[2]+' upgraded! It holds more now'));
     R.push(levelRow('🔪','Sharper Knives','knife',()=>CAP('knife'),knifeCost,()=>'Chefs cook '+Math.round(S.knife*25)+'% faster'));
   }else{
@@ -909,7 +954,7 @@ function rowsFor(t){const R=[];
     if(hasBar())R.push({ico:'🍸',badge:()=>S.bar+'/'+maxBar(),name:()=>LV().bar+' Stools',sub:()=>'A long counter where solo customers sit, so your tables stay free for groups',
       max:()=>S.bar>=maxBar(),btn:()=>['Add stool',money(barCost())],can:()=>S.bar<maxBar()&&S.cash>=barCost(),buy:()=>{if(S.bar>=maxBar()||S.cash<barCost())return;S.cash-=barCost();S.bar++;fit();blip(780,.1);if(S.bar===1)Wallet.toast('🍸 '+LV().bar+' open! Solo customers will sit here')}});
     if(hasTO())R.push(expRow('🪟','Take-out Window','win',()=>MAXWIN,winCost,()=>S.win?S.win+' window'+(S.win>1?'s':'')+' serving grab-and-go customers who never need a table':'Grab-and-go customers order at the window and leave with a bag: no table needed','Take-out window open! Grab-and-go customers are on their way'));
-    if(isCounter())R.push(cntRow('🧾','Registers','regs',()=>MAXREG,regCost,()=>(S.regs||1)<2?'Your cashier runs the first register, and also cooks and wipes tables until you hire help. Another register gets its own cashier':'Customers order and pay here before they sit. More registers, shorter line','Another register open!'));
+    if(isCounter())R.push(cntRow('🧾','Registers','regs',()=>MAXREG,regCost,()=>(S.regs||1)<2?'You run the first register yourself. Another register comes with its own cashier':'Customers order and pay here before they sit. More registers, shorter line','Another register open!'));
     if(isOutdoor())R.push(cntRow('⛱️','Umbrellas','umb',()=>umbMax(LV()),umbCost,()=>'When it rains, only tables with an umbrella can seat people · '+(S.umb||0)+' covered','Umbrella up!'));
     if(hasDelivery())R.push(cntRow('🛵','Delivery Drivers','drivers',()=>MAXDRV,driverCost,()=>'Phone orders get cooked, then a driver takes them out. They pay 25% extra, but cancel if they wait too long','Driver hired! Deliveries are going out'));
     if(hasDirt())R.push({ico:'🧽',badge:()=>(S.bussers||0)+'/'+capBus(LV()),name:()=>'Bussers',sub:()=>'Clear dirty tables fast so the next party can sit. Without them '+(isCounter()?'tables sit dirty for a while':'your waiters do it, slowly'),
@@ -1075,8 +1120,9 @@ function ui(force){
     const regQ=custs.filter(c=>c.st==='reg'||c.st==='toreg').length,phone=orders.filter(o=>o.c.phone).length,phoneReady=orders.filter(o=>o.c.phone&&o.st==='ready').length,wants=custs.filter(c=>c.want).length,
       ovenI=hasOven()?LV().oven[0]:-1,ovenFull=ovenI>=0&&ovenBusy(ovenI)>=ovenCap(ovenI)&&orders.some(o=>o.st==='q'&&o.item===ovenI);
     const walking=custs.filter(c=>c.tk).length,dirty=dirt.length,plate=orders.filter(o=>o.st==='plate').length,bbusy=bussers.filter(b=>b.d).length;
-    let tip='';if(isCounter()&&crew&&!S.chefs&&(regQ>=2||cook>=2))tip=crew.job==='cook'?'🧑 Your cashier is cooking, so nobody is at the register: hire a cook':'🧑 Your cashier is doing every job: hire a cook';
-    else if(isCounter()&&crew&&crew.job==='clean'&&regQ>=1)tip='🧑 Your cashier is off wiping tables: hire a busser';
+    const noStaff=!S.chefs||!isCounter()&&!S.waiters;
+    let tip='';if(crew&&noStaff&&(regQ>=2||cook>=2||toOrder>=2||ready>=2))tip=!S.chefs?'👑 You\'re doing every job yourself: hire a '+(isCounter()?'cook':'chef')+' to take the kitchen':'👑 You\'re waiting every table yourself: hire a waiter';
+    else if(crew&&crew.job==='clean'&&(regQ>=1||toOrder>=1))tip='👑 You\'re off wiping tables: hire a busser';
     else if(ovenFull)tip=(S.oven||0)<MAXOVEN?'🔥 The '+LV().oven[2]+' is full: buy a Bigger '+LV().oven[2]:'🔥 The '+LV().oven[2]+' is full: tickets wait their turn';
     else if(regQ>=3)tip=(S.regs||1)<MAXREG?'🧾 Long line at the register: open another register':'🧾 Line at the registers: train your staff to ring people up faster';
     else if(phoneReady>=1&&!(S.drivers||0))tip='🛵 Delivery orders are waiting: hire a driver';
@@ -1090,7 +1136,7 @@ function ui(force){
     else if(plate>=2&&busy>=S.chefs)tip=isCounter()?'🛎️ Chefs spend time walking food to the pickup counter: hire another chef':'🛎️ Chefs spend time carrying plates to the pass: hire another chef';
     else if(line>=3)tip='🚪 People are waiting at the door: add tables'+(LV().mix[2]>0?' (some groups need a table for 4)':'');
     const h=(cls,t)=>'<span'+(cls?' class="hot"':'')+'>'+t+'</span>';
-    const html=(S.tablet||isCounter()?'':h(walking>=2,'📝 '+walking+' tickets out'))+h(wait>=2,'🧾 '+cook+' in kitchen')+(isCounter()?h(regQ>=3,'🧾 '+regQ+' at register')+h(crew&&crew.job!=='reg','🧑 '+(crew?{reg:'at register',cook:'cooking',clean:'cleaning'}[crew.job]:'at register')):'')+(hasDelivery()?h(phoneReady>=2,'📞 '+phone+' delivery'):'')+(hasRefill()?h(wants>=2,refIco()+' '+wants+' refills'):'')+(isOutdoor()?h(wx.on,wx.on?'🌧️ Raining':'☀️ Sunny'):'')+(hasWaves()?h(wave.on,wave.on?LV().waves[0]+' Rush!':LV().waves[0]+' Rush in '+Math.ceil(wave.t)+'s'):'')+h(0,'👨‍🍳 '+busy+'/'+S.chefs+' cooking')+(carryOut()?h(plate>=2,isCounter()?'🚶 '+plate+' to pickup':'🛎️ '+plate+' to the pass'):'')+(isCounter()?h(0,'🙋 '+custs.filter(c=>c.st==='fetch'||c.st==='back').length+' picking up'):h(wbusy>=S.waiters&&ready+toOrder>=2,'🤵 '+wbusy+'/'+S.waiters+' serving'))+h(ready>=2,isCounter()?'🛎️ '+ready+' at pickup':'🍽️ '+ready+' ready')+h(toOrder>=2,'✋ '+toOrder+' to order')+(hasDirt()?h(dirty>=2,'🧽 '+dirty+' dirty'):'')+h(line>=3,'🚪 '+line+' in line')+(tip?'<span class="tip">'+tip+'</span>':'<span class="tip calm">✅ No bottlenecks right now</span>');
+    const html=(S.tablet||isCounter()?'':h(walking>=2,'📝 '+walking+' tickets out'))+h(wait>=2,'🧾 '+cook+' in kitchen')+(isCounter()?h(regQ>=3,'🧾 '+regQ+' at register'):'')+(hasDelivery()?h(phoneReady>=2,'📞 '+phone+' delivery'):'')+(hasRefill()?h(wants>=2,refIco()+' '+wants+' refills'):'')+(isOutdoor()?h(wx.on,wx.on?'🌧️ Raining':'☀️ Sunny'):'')+(hasWaves()?h(wave.on,wave.on?LV().waves[0]+' Rush!':LV().waves[0]+' Rush in '+Math.ceil(wave.t)+'s'):'')+h(0,'👑 You: '+(crew?{reg:'register',idle:'free',cook:'cooking',clean:'wiping',take:'orders',deliver:'serving',refill:'refills'}[crew.job]:'free'))+h(0,'👨‍🍳 '+busy+'/'+S.chefs+' cooking')+(carryOut()?h(plate>=2,isCounter()?'🚶 '+plate+' to pickup':'🛎️ '+plate+' to the pass'):'')+(isCounter()?h(0,'🙋 '+custs.filter(c=>c.st==='fetch'||c.st==='back').length+' picking up'):h(wbusy>=S.waiters&&ready+toOrder>=2,'🤵 '+wbusy+'/'+S.waiters+' serving'))+h(ready>=2,isCounter()?'🛎️ '+ready+' at pickup':'🍽️ '+ready+' ready')+h(toOrder>=2,'✋ '+toOrder+' to order')+(hasDirt()?h(dirty>=2,'🧽 '+dirty+' dirty'):'')+h(line>=3,'🚪 '+line+' in line')+(tip?'<span class="tip">'+tip+'</span>':'<span class="tip calm">✅ No bottlenecks right now</span>');
     if($('flow').innerHTML!==html)$('flow').innerHTML=html}
   const act=BOOSTS.filter(b=>S[b.k]>0);
   $('happy').textContent=act.map(b=>b.ico+' '+b.name+' '+dur(S[b.k])).join(' · ');
