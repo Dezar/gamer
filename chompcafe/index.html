@@ -24,6 +24,9 @@ h1{font:400 26px/1 'Lilita One',Impact,sans-serif;margin:0;color:var(--acc);lett
 .cashrow .cv{flex:1}
 #cash{font:400 clamp(28px,8vw,38px)/1.05 'Lilita One',sans-serif;color:var(--cash)}
 #rate{color:var(--dim);font-size:13px}
+#stars{height:20px;line-height:20px;font-weight:800;font-size:14px;color:#ffd43b;cursor:pointer;white-space:nowrap;overflow:hidden}#stars small{color:var(--dim);font-weight:600}
+.rvl{display:flex;flex-direction:column;gap:6px;margin:8px 0;max-height:45vh;overflow:auto}.rvl div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 8px;display:flex;gap:8px}.rvl b{flex:1;font-weight:700}.rvl small{color:var(--dim);white-space:nowrap}
+.bigstar{font:400 34px/1.1 'Lilita One',sans-serif;color:#ffd43b;text-align:center}
 #happy{color:var(--coin);font-weight:800;font-size:13px}
 button{font:800 15px Nunito,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -126,7 +129,7 @@ button.bigb{min-height:54px;font-size:19px;width:100%}
   <canvas id="scene" aria-label="Your restaurant. Tap a customer to help serve them."></canvas>
   <div class="flow" id="flow"></div>
   <div class="cashrow">
-    <div class="cv"><div id="cash">$0</div><div id="rate">$0 / sec</div><div id="happy"></div></div>
+    <div class="cv"><div id="cash">$0</div><div id="stars" role="button" title="Customer rating: tap for reviews"></div><div id="rate">$0 / sec</div><div id="happy"></div></div>
     <button class="cn" id="bBoost" title="Boosts: watch an ad or spend arcade coins">⚡ Boosts</button>
   </div>
   <div class="goal" id="goalBox" style="cursor:pointer">
@@ -212,6 +215,14 @@ button.bigb{min-height:54px;font-size:19px;width:100%}
   <div class="gsum"><div class="gn" id="todoS"></div><div class="bar"><i id="todoB"></i></div></div>
   <div class="gls" id="todoL"></div>
   <div class="btns"><button id="bTodoNo">Close</button></div>
+</div></div>
+
+<div class="ovl" id="starO" hidden><div class="card">
+  <h2>⭐ Customer rating</h2>
+  <div class="bigstar" id="starBig"></div>
+  <p id="starP"></p>
+  <div class="rvl" id="starL"></div>
+  <div class="btns"><button id="bStarNo">Close</button></div>
 </div></div>
 
 <div class="ovl" id="tipO" hidden><div class="card">
@@ -424,7 +435,14 @@ const walkSpeed=()=>60*(1+.15*S.train)*calF(1);
 // CAL: per-restaurant tuning so that only a full, fully upgraded crew keeps up with a packed house [chef work, walk speed]
 const calF=j=>{const v=calRaw(LV(),j);return j===0?Math.min(CHEF_SLOW,v):v};
 const cookTime=(i,l=S.lv[i])=>MENU[i].cook*1.8*calF(0)/(1+.25*S.knife)/(1+.01*(Math.min(60,Math.max(1,l))-1));
-const arriveEvery=()=>4.2/(1+.25*S.sign)/(S.rush>0?3:1)/(wave.on&&hasWaves()?2.5:1);
+// stars: every party rates its visit; the rating drifts toward those reviews, so fixes take a little while to show
+const stars=()=>S.stars==null?3:S.stars,starLag=()=>S.sl==null?stars():S.sl,starMult=()=>.2+.3*starLag(),starGoal=()=>4;
+let reviews=[];
+function review(sc,why){sc=Math.max(0,Math.min(5,sc));S.stars=stars()+(sc-stars())*.05;S.sbest=Math.max(S.sbest||0,S.stars);reviews.unshift({sc,why});if(reviews.length>40)reviews.pop()}
+function rateVisit(c){if(c.phone||c.rated)return;c.rated=1;const lw=c.lw||0,food=Math.max(0,(c.sv||c.age||0)-lw),cook=Math.max(...c.items.map(i=>cookTime(i))),late=food-(cook*1.6+(c.to?8:16));
+  const pen=[[lw>18?1:lw>12?.5:0,isCounter()?'Long line to get in':'Waited at the door for a table'],[late>35?2.5:late>22?1.5:late>12?.7:0,'Food took too long'],[c.grump?1.5:0,refIco()+' Never got a refill']];
+  const tot=pen.reduce((a,p)=>a+p[0],0),worst=pen.sort((a,b)=>b[0]-a[0])[0];review(5-tot,tot>.01?worst[1]:'Great visit')}
+const arriveEvery=()=>4.2/starMult()/(1+.25*S.sign)/(S.rush>0?3:1)/(wave.on&&hasWaves()?2.5:1);
 function partySize(){const m=LV().mix,r=Math.random();return r<m[0]?1:r<m[0]+m[1]?2:4}
 const mult=()=>S.happy>0?2:1;
 const nextEq=()=>MENU.findIndex(m=>S.lv[MENU.indexOf(m)]===0);
@@ -440,7 +458,7 @@ function ching(){const t=performance.now();if(t-lastChing<120)return;lastChing=t
 const TALL=()=>window.matchMedia&&matchMedia('(max-width:600px) and (orientation:portrait)').matches;
 const W=400;let RH=96,PS=1,H=330,PASS_Y=96,DOOR={x:24,y:336};
 // the restaurant view grows as you expand: a taller kitchen and more rows of tables
-function geo(){const t=TALL();RH=t?124:96;PS=t?1.18:1;PASS_Y=(t?110:96)+36*S.kit+(bigK()?70:0);H=PASS_Y+(t?72:62)+(visRows()-1)*RH+(t?100:76)+(S.win||S.bar?40:0);if(t)H=Math.max(H,PASS_Y+380);DOOR={x:24,y:H+6};bussers.forEach((b,k)=>b.home=busHome(k));waiters.forEach((w,k)=>w.home={x:(isCounter()?190:150)+k*30-(k>=7?7*30-20:0),y:PASS_Y+22+(k>=7?22:0)});chefs.forEach((c,k)=>c.home=chefHome(k))}
+function geo(){const t=TALL();RH=t?124:96;PS=t?1.18:1;PASS_Y=(t?110:96)+36*S.kit+(bigK()?70:0);H=PASS_Y+(t?72:62)+(visRows()-1)*RH+(t?100:76)+(S.win||S.bar?40:0);DOOR={x:24,y:H+6};bussers.forEach((b,k)=>b.home=busHome(k));waiters.forEach((w,k)=>w.home={x:(isCounter()?190:150)+k*30-(k>=7?7*30-20:0),y:PASS_Y+22+(k>=7?22:0)});chefs.forEach((c,k)=>c.home=chefHome(k))}
 const busHome=k=>({x:driveLv(LV())?W-74:W-18,y:PASS_Y+34+k*26});
 // in the big kitchen plates go out through one pass window in the middle, so chefs have to carry them over
 // counter places hand finished food out at a separate pickup counter; big kitchens use one pass window
@@ -513,7 +531,7 @@ function moveTo(e,tx,ty,sp,dt){const dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy),s=s
 const AD_MS=120000,AD_SHARE=.7,adOn=()=>S.ad&&S.ad.until>Date.now()&&owned(S.ad.i),adLeft=()=>adOn()?(S.ad.until-Date.now())/1000:0;
 const adCost=()=>Math.max(LV().f*150,(S.rate||0)*40);
 function pickItem(){if(adOn()&&Math.random()<AD_SHARE)return S.ad.i;const own=[];let tot=0;MENU.forEach((m,i)=>{if(owned(i)){const w=1+i*.6;own.push([i,w]);tot+=w}});let r=Math.random()*tot;for(const [i,w] of own){if((r-=w)<=0)return i}return own[own.length-1][0]}
-function pay(c){const p=c.items.reduce((a,i)=>a+price(i),0)*mult()*(1+Math.random()*.15)*(c.grump?.6:1)*(1+.1*(c.tip||0))*(c.car?1.2:1);S.cash+=p;S.life+=p;S.earn+=p;S.served+=c.n;winAcc+=p;
+function pay(c){rateVisit(c);const p=c.items.reduce((a,i)=>a+price(i),0)*mult()*(1+Math.random()*.15)*(c.grump?.6:1)*(1+.1*(c.tip||0))*(c.car?1.2:1);S.cash+=p;S.life+=p;S.earn+=p;S.served+=c.n;winAcc+=p;
   const q=tablePos(c.table);pops.push({x:q.x,y:q.y-26,t:0,txt:'+'+money(p)});ching()}
 
 // ---------- restaurant twists ----------
@@ -711,7 +729,12 @@ function tick(dt){
   // income rate over the last 30 seconds
   winT+=dt;if(winT>=1){incomeWin.push(winAcc/winT);winAcc=0;winT=0;if(incomeWin.length>30)incomeWin.shift();S.rate=incomeWin.reduce((a,b)=>a+b,0)/incomeWin.length}
   // arrivals: line up at the door, at most 4 waiting
+  // word of mouth: arrivals follow the rating with a lag of about 20 seconds
+  S.sl=starLag()+(stars()-starLag())*Math.min(1,dt/20);
   spawnT-=dt;
+  // how many parties can be around at once: 2 at opening, more with seats, upgrades and stars
+  const pmax=Math.max(2,Math.round((tableSlots().length+ctList().length+(S.bar||0)*.5+(S.win||0)+.5*S.sign)*starMult()*(S.rush>0||wave.on?1.5:1)));
+  if(spawnT<=0&&custs.filter(c=>c.st!=='leave'&&!c.phone).length>=pmax)spawnT=.5;
   if(spawnT<=0){spawnT=arriveEvery()*(.7+Math.random()*.6);
     const line=custs.filter(c=>c.st==='line').length,to=S.win>0&&hasTO()&&Math.random()<.2+.15*S.win,n=to||wave.on&&hasWaves()?1:partySize();spawnT*=n===1?1:n===2?1.5:2.2;
     if(line<(S.rush>0||wave.on?6:4)+Math.max(0,S.rows-2)*2)custs.push({n,to,car:to&&isDrive()?1:0,x:to&&isDrive()?W-36:DOOR.x,y:to&&isDrive()?H+30:DOOR.y,st:'line',table:-1,items:[],t:0,pat:22,cols:Array.from({length:n},()=>COLS[Math.random()*COLS.length|0]),skins:Array.from({length:n},()=>SKIN[Math.random()*SKIN.length|0]),bob:Math.random()*6})}
@@ -724,10 +747,10 @@ function tick(dt){
     if(best>=0){c.table=best;c.st='walk'}}
   let li=0,lc=0;const nLine=custs.filter(c=>c.st==='line'&&!c.car).length,ly0=isCounter()?Math.min(H-40,PASS_Y+36+(custs.filter(c=>c.st==='reg'&&(c.ri||0)===0).length+1)*16+8):Math.max(PASS_Y+40,H-30-(nLine-1)*24),lsp=Math.min(isCounter()?22:24,(H-30-ly0)/Math.max(1,nLine-1));
   for(const c of custs){
-    c.bob+=dt*6;
-    if(c.st==='line'){
+    c.bob+=dt*6;c.age=(c.age||0)+dt;
+    if(c.st==='line'){c.lw=(c.lw||0)+dt;
       if(c.car){moveTo(c,W-36,H-6-lc*34,70,dt);lc++}else{moveTo(c,DOOR.x,ly0+li*lsp,60,dt);li++}c.pat-=dt;
-      if(c.pat<=0){c.st='leave';c.mad=1;if(c.n>1&&!tableSlots().some(k=>S.tbl[k]>=c.n||isCT(k)&&ctSeats(k)>=c.n))pops.push({x:DOOR.x+60,y:c.y-20,t:-1,txt:'Need a table for '+c.n+'!',c:'#ff8787'})}
+      if(c.pat<=0){c.st='leave';c.mad=1;review(0,'Gave up waiting and walked out');if(c.n>1&&!tableSlots().some(k=>S.tbl[k]>=c.n||isCT(k)&&ctSeats(k)>=c.n))pops.push({x:DOOR.x+60,y:c.y-20,t:-1,txt:'Need a table for '+c.n+'!',c:'#ff8787'})}
     }
     if(c.st==='walk'&&isCounter()&&!c.to&&!c.ordered){c.st='toreg';c.ri=pickReg()}
     if(c.st==='toreg'||c.st==='reg')regStep(c,dt);
@@ -789,7 +812,7 @@ function tick(dt){
 function placeOrder(c){c.st='wait';c.w=null;orders.push({c,item:c.items.reduce((a,b)=>Math.max(a,b)),st:'q',prog:0,w:null,chef:null});blip(660,.05)}
 // a party's order cooks as one ticket: the slowest dish, plus a bit for each extra plate
 const ticketTime=o=>{const it=o.c.slow||o.c.items;return Math.max(...it.map(cookTime))*(1+.3*(it.length-1))};
-function serve(o){o.st='done';const c=o.c;c.st='eat';c.t=c.to?.4:(3.5+.6*(c.n-1))*(LV().longEat||1);orders=orders.filter(x=>x!==o)}
+function serve(o){o.st='done';const c=o.c;c.sv=c.age||0;c.st='eat';c.t=c.to?.4:(3.5+.6*(c.n-1))*(LV().longEat||1);orders=orders.filter(x=>x!==o)}
 
 // Tap a customer to help: take the order, hurry the cook, or rush the food over
 // ---------- tap a table to remove it ----------
@@ -1045,17 +1068,27 @@ function maxList(){const L=LV(),c=L.caps,a=[],it=(i,n,cur,max,h)=>a.push({i,n,cu
   if(!L.counter)it('📱','Wireless ordering',S.tablet?1:0,1);
   if(L.bar)it('🍸',L.bar+' stools',S.bar||0,L.barMax||6);
   if(L.takeout)it('🪟','Take-out windows',S.win||0,MAXWIN);
+  {const g=starGoal(),v=Math.floor(Math.max(stars(),S.sbest||0)*10)/10;a.push({i:'⭐',n:'Reach a '+g.toFixed(1)+'★ rating',cur:Math.min(v,g),max:g,ok:v>=g,t:'⭐ '+v.toFixed(1)+'/'+g,h:'Customers rate every visit. Fix the bottlenecks and the stars climb. Tap the stars by your cash to see reviews',disp:v.toFixed(1)+' / '+g.toFixed(1)})}
   return a}
 const beaten=()=>S.earn>=LV().target&&maxList().every(x=>x.ok);
 function goalsHTML(){const L=LV(),a=maxList(),mp=Math.min(1,S.earn/L.target),done=a.filter(x=>x.ok).length+(mp>=1?1:0),tot=a.length+1;
   $('todoH').textContent='🎯 Goals: '+L.name;$('todoS').textContent=(done===tot?'✅ All done! Tap Win to collect':done+' of '+tot+' goals done');$('todoB').style.width=(done/tot*100)+'%';
   const row=(i,n,v,p,ok,h)=>'<div class="gl'+(ok?' ok':'')+'"><div class="gi">'+(ok?'✅':i)+'</div><div class="gn">'+n+'</div><div class="gv">'+v+'</div><div class="bar"><i style="width:'+(p*100).toFixed(1)+'%"></i></div>'+(h&&!ok?'<div class="gh">'+h+'</div>':'')+'</div>';
   // unfinished goals first so the list shows what is left
-  const items=a.map(x=>({ok:x.ok,h:row(x.i,x.n,x.max===1?(x.ok?'Done':'Not yet'):x.cur+' / '+x.max,x.cur/x.max,x.ok,x.h)}));
+  const items=a.map(x=>({ok:x.ok,h:row(x.i,x.n,x.disp||(x.max===1?(x.ok?'Done':'Not yet'):x.cur+' / '+x.max),x.cur/x.max,x.ok,x.h)}));
   items.unshift({ok:mp>=1,h:row('💰','Earn the money target',money(Math.min(S.earn,L.target))+' / '+money(L.target),mp,mp>=1,'Money earned in this restaurant')});
   $('todoL').innerHTML=items.filter(x=>!x.ok).concat(items.filter(x=>x.ok)).map(x=>x.h).join('')}
 $('goalBox').onclick=e=>{if(e.target.closest('button')&&e.target.id!=='gGoals')return;goalsHTML();$('todoO').hidden=false};
 $('bTodoNo').onclick=()=>$('todoO').hidden=true;
+const starStr=v=>{let t='';for(let i=1;i<=5;i++)t+=v>=i-.5?'★':'☆';return t};
+let starPrev=null,starTr=0,starTrT=0;
+function starsHTML(){const v=stars(),g=starGoal();$('starBig').textContent=starStr(v)+' '+v.toFixed(1);
+  $('starP').innerHTML='More stars bring more customers (now <b>×'+starMult().toFixed(2)+'</b>). Reach <b>'+g.toFixed(1)+'★</b> once to tick off the rating goal'+((S.sbest||0)>=g?' (done ✅)':'')+'. Ratings move a little with every review, so a fix takes a minute to show.';
+  const n=reviews.length;if(!n){$('starL').innerHTML='<div><b>No reviews yet. Every party rates its visit when it leaves.</b></div>';return}
+  const m={};for(const r of reviews)m[r.why]=(m[r.why]||0)+1;
+  $('starL').innerHTML='<div><b>What the last '+n+' customers said</b></div>'+Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([w,k])=>'<div><b>'+(w==='Great visit'?'😀 ':'😠 ')+w+'</b><small>'+k+' of '+n+'</small></div>').join('')}
+$('stars').onclick=()=>{starsHTML();$('starO').hidden=false};
+$('bStarNo').onclick=()=>$('starO').hidden=true;
 let tipLog=[];
 function logTip(t){if(!t)return;const top=tipLog[0];if(top&&top.t===t){top.at=Date.now();return}
   const k=tipLog.findIndex(e=>e.t===t);let e;if(k>=0){e=tipLog.splice(k,1)[0];e.n++}else e={t,n:1};e.at=Date.now();tipLog.unshift(e);if(tipLog.length>30)tipLog.pop()}
@@ -1079,7 +1112,7 @@ $('gClaim').onclick=showWin;
 $('bStay').onclick=()=>{$('lvlO').hidden=true};
 $('bWinAd').onclick=()=>{const n=winPay;if(!n)return;$('bWinAd').disabled=true;Wallet.watchAd(()=>{Wallet.add(n);winPay=0;$('wCoins').textContent='+'+(n*2);$('bWinAd').textContent='✅ Doubled!';blip(1320,.15)})};
 function carry(){return {winSeen:0,seen:1,mute:S.mute,happy:S.happy,speed:S.speed,rush:S.rush,served:S.served,life:S.life,paid:S.paid,maxLevel:S.maxLevel,rate:0}}
-function goLevel(g){S=Object.assign(fresh(g),carry());useLevel();custs=[];orders=[];waiters=[];chefs=[];bussers=[];dirt=[];drivers=[];winStaff=[];crew=null;incomeWin=[];tipLog=[];document.querySelectorAll('.ovl').forEach(o=>o.hidden=true);fit();save();setTab('menu');
+function goLevel(g){S=Object.assign(fresh(g),carry());useLevel();custs=[];orders=[];waiters=[];chefs=[];bussers=[];dirt=[];drivers=[];winStaff=[];crew=null;incomeWin=[];tipLog=[];reviews=[];document.querySelectorAll('.ovl').forEach(o=>o.hidden=true);fit();save();setTab('menu');
   Wallet.toast('🍽️ Welcome to '+LV().name+'!')}
 $('bNext').onclick=()=>goLevel(S.level+1);
 // ---------- region map ----------
@@ -1147,6 +1180,8 @@ let uiT=0;
 function ui(force){
   if(force){const s=tab+S.level+S.lv.map(l=>l>0?1:0).join('');if(s!==sig){build();return}}
   $('cash').textContent=money(S.cash);
+  {const v=stars();if(starPrev==null)starPrev=v;if(Date.now()-starTrT>15000){starTr=v-starPrev>.02?1:starPrev-v>.02?-1:0;starPrev=v;starTrT=Date.now()}
+   const h=starStr(v)+' '+v.toFixed(1)+(starTr>0?' ▲':starTr<0?' ▼':'')+' <small>· '+((S.sbest||0)>=starGoal()?'goal reached':'goal '+starGoal().toFixed(1))+' · reviews</small>';if($('stars').innerHTML!==h)$('stars').innerHTML=h}
   $('rate').textContent=money(S.rate)+' / sec · '+fmt(S.served)+' served';
   // where the backlog is: tickets for the kitchen, plates for the waiters, tables waiting to order, people at the door
   {const cook=orders.filter(o=>o.st==='q'||o.st==='cook').length,wait=orders.filter(o=>o.st==='q').length,busy=chefs.filter(c=>c.o).length,wbusy=waiters.filter(w=>w.task).length,
