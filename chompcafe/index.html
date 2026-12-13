@@ -236,7 +236,7 @@ const KEY='chompcafe.v1';
 // takeout: fast food places can add take-out windows; mix: chance a party is 1, 2 or 4 people; start: tables you open with; menu: [dish, icon, equipment, icon, base price, cook seconds]
 const LEVELS=[
   {name:'Corner Coffee',ico:'☕',f:1,cols:3,r0:1,rmax:2,block:[],scene:'cafe',bar:'Window Counter',waves:['☕','Morning rush'],
-   plan:[[[105,-4],[205,8],[305,-6]],[[90,4],[170,-8],[255,6],[340,-4,'🪴']]],mix:[1,0,0],start:[1,1],target:1000,floor:['#8a6a4a','#7d5f41'],wall:'#3a2a22',cloth:'#c8a27a',deco:'🪴',
+   plan:[[[105,-4],[205,8],[305,-6]],[[90,4],[170,-8],[255,6],[340,-4,'🪴']]],mix:[1,0,0],start:[1,1],target:1000,floor:['#8a6a4a','#7d5f41'],wall:'#3a2a22',cloth:'#c8a27a',deco:'🪴',counter:1,
    menu:[['Coffee','☕','Espresso Machine','🫖',2,1.5],['Croissant','🥐','Pastry Case','🧺',3,2],['Muffin','🧁','Little Oven','🔥',6,3]]},
   {name:'Hot Dog Stand',ico:'🌭',f:1.5,cols:3,r0:1,rmax:2,takeout:1,block:[],scene:'park',counter:1,outdoor:1,
    plan:[[[110,8,'p'],[230,-6,'p'],[345,4,'🌳']],[[85,-4,'🌳'],[175,6,'p'],[290,-6,'p']]],mix:[.85,.15,0],start:[1,1,1],target:2000,floor:['#7cb850','#72ad48'],wall:'#8fd0f5',cloth:'#fcc419',deco:'🪴',
@@ -247,44 +247,44 @@ const LEVELS=[
   {name:'Burger Stand',ico:'🍔',f:3.5,cols:4,r0:1,rmax:2,takeout:1,block:[],scene:'burger',counter:1,
    plan:[[[95,0],[185,0],[275,0]],[[85,0],[165,0],[245,0],[310,0,'🎈']]],mix:[.7,.3,0],start:[1,2],target:7000,floor:['#8d8478','#7b3a36'],wall:'#3b2433',cloth:'#e03131',deco:'🪴',
    menu:[['Soda','🥤','Soda Fountain','🚰',2,1.2],['Burger','🍔','Flat Grill','🍳',4,3],['Fries','🍟','Deep Fryer','🛢️',6,2.5],['Milkshake','🍨','Shake Machine','🌀',10,3]]},
-  {name:'Ice Cream Parlor',ico:'🍦',f:5.0,cols:4,r0:1,rmax:2,takeout:1,block:[],mix:[.6,.4,0],start:[2,2],target:12000,floor:['#d0ebff','#a5d8ff'],wall:'#2b2f4a',cloth:'#f783ac',deco:'🎈',
+  {name:'Ice Cream Parlor',ico:'🍦',f:5.0,cols:4,r0:1,rmax:2,takeout:1,block:[],mix:[.6,.4,0],start:[2,2],target:12000,floor:['#d0ebff','#a5d8ff'],wall:'#2b2f4a',cloth:'#f783ac',deco:'🎈',scene:'icecream',counter:1,waves:['🔥','Heat wave'],plan:[[[90,-6],[165,6],[240,-6],[305,6,'🎈']],[[100,0],[200,0],[290,0]]],patio:{name:'Patio',floor:['#ffe3e3','#ffd8d8'],rows:[[[95,0,'p'],[200,0,'p'],[300,0,'🌴']]]},
    menu:[['Cone','🍦','Soft-Serve Machine','🌀',2,1.2],['Sundae','🍨','Sundae Bar','🍒',4,2],['Shake','🥤','Blender','🌪️',6,2],['Banana Split','🍌','Fruit Station','🔪',9,3],['Waffle','🧇','Waffle Iron','♨️',12,3]]},
   {name:'Sub & Sandwich',ico:'🥪',f:7.5,cols:4,r0:2,rmax:2,takeout:1,block:[],scene:'deli',counter:1,waves:['🕛','Lunch rush'],
    plan:[[[90,0],[165,0],[240,0],[310,0]],[[105,0],[190,0],[275,0]]],mix:[.6,.4,0],start:[1,2,1],target:20000,floor:['#b5a58a','#a6967b'],wall:'#2c4030',cloth:'#74b816',deco:'🪴',
    menu:[['Iced Tea','🧋','Tea Urn','🫖',2,1.2],['Sandwich','🥪','Deli Counter','🔪',3,2.5],['Soup','🥣','Soup Kettle','🫕',5,2],['Sub','🥖','Bread Oven','🧱',8,3],['Cookie','🍪','Cookie Oven','🔥',11,2]]},
-  {name:'Taco Stand',ico:'🌮',f:11,cols:4,r0:2,rmax:3,takeout:1,block:[],mix:[.5,.5,0],start:[2,1,2],target:33000,floor:['#c9824a','#b87540'],wall:'#2f3d2a',cloth:'#2f9e44',deco:'🌵',
+  {name:'Taco Stand',ico:'🌮',f:11,cols:4,r0:2,rmax:3,takeout:1,block:[],mix:[.5,.5,0],start:[2,1,2],target:33000,floor:['#c9824a','#b87540'],wall:'#2f3d2a',cloth:'#2f9e44',deco:'🌵',scene:'truck',counter:1,outdoor:1,plan:[[[100,0,'p'],[220,8,'p'],[340,-4,'🌵']],[[80,-6,'🌵'],[180,4,'p'],[300,-4,'p']],[[120,0,'p'],[240,6,'p'],[345,0,'p']]],
    menu:[['Tacos','🌮','Taco Grill','♨️',2,2],['Nachos','🧀','Cheese Warmer','🫕',3,2],['Burrito','🌯','Tortilla Press','🫓',5,3],['Quesadilla','🫔','Comal','🍳',8,3],['Churros','🥨','Churro Fryer','🛢️',12,2.5]]},
   {name:'Pizza Joint',ico:'🍕',f:17,cols:4,r0:2,rmax:3,takeout:1,block:[],scene:'pizza',oven:[2,2,'Brick Oven','🧱'],delivery:1,
    plan:[[[100,0],[200,0],[300,0]],[[80,0],[155,0],[230,0],[305,0]],[[100,0],[200,0],[300,0]]],mix:[.35,.45,.2],start:[2,2,4],target:56000,floor:['#e6e1d6','#b73a3a'],wall:'#2a1f1f',cloth:'#e03131',deco:'🪴',
    menu:[['Soda','🥤','Soda Fountain','🚰',2,1.2],['Garlic Knots','🧄','Knot Oven','🧱',3,2],['Cheese Pizza','🍕','Pizza Oven','🔥',5,4],['Calzone','🥟','Calzone Oven','♨️',8,4],['Wings','🍗','Wing Fryer','🛢️',12,3]]},
-  {name:'Cluck Shack',ico:'🍗',f:26,cols:5,r0:2,rmax:3,takeout:1,block:[],mix:[.3,.4,.3],start:[2,2,4],target:95000,floor:['#d9a441','#c99536'],wall:'#3a2412',cloth:'#f76707',deco:'🪴',
+  {name:'Cluck Shack',ico:'🍗',f:26,cols:5,r0:2,rmax:3,takeout:1,block:[],mix:[.3,.4,.3],start:[2,2,4],target:95000,floor:['#d9a441','#c99536'],wall:'#3a2412',cloth:'#f76707',deco:'🪴',scene:'cluck',counter:1,oven:[1,1,'Pressure Fryer','🛢️'],plan:[[[90,0],[175,0],[260,0]],[[85,0],[165,0],[245,0],[310,0,'🌻']],[[110,0],[210,0],[300,0]]],
    menu:[['Biscuit','🫓','Biscuit Oven','🧱',2,2],['Chicken','🍗','Pressure Fryer','🛢️',3,3],['Corn','🌽','Corn Steamer','♨️',5,2],['Mac & Cheese','🧀','Mac Pot','🫕',8,3],['Sweet Tea','🧋','Tea Urn','🫖',10,1.2],['Pie','🥧','Pie Oven','🔥',14,3]]},
   {name:'Classic Diner',ico:'🍳',f:38,cols:4,r0:2,rmax:3,bar:'Diner Counter',block:[],scene:'diner',refill:1,
    plan:[[[78,0,'b'],[178,0],[262,0],[345,0,'b']],[[78,0,'b'],[178,0],[262,0],[345,0,'b']],[[78,0,'b'],[178,0],[262,0],[345,0,'b']]],mix:[.4,.4,.2],start:[1,2,4],target:150000,floor:['#f1f3f5','#212529'],wall:'#2b1d2e',cloth:'#4dabf7',deco:'🪴',
    menu:[['Coffee','☕','Coffee Pot','🫖',2,1.2],['Pancakes','🥞','Griddle','🍳',3,2.5],['Bacon & Eggs','🥓','Skillet','🍳',5,3],['Burger','🍔','Flat Grill','♨️',8,3],['Apple Pie','🥧','Pie Oven','🔥',12,3]]},
-  {name:'Casa Mexicana',ico:'🫔',f:58,cols:5,r0:2,rmax:3,bar:'Cantina Bar',block:[2],mix:[.25,.4,.35],start:[2,2,4],target:250000,floor:['#d9774a','#c96a40'],wall:'#2f2a1d',cloth:'#1098ad',deco:'🌵',
+  {name:'Casa Mexicana',ico:'🫔',f:58,cols:5,r0:2,rmax:3,bar:'Cantina Bar',block:[2],mix:[.25,.4,.35],start:[2,2,4],target:250000,floor:['#d9774a','#c96a40'],wall:'#2f2a1d',cloth:'#1098ad',deco:'🌵',scene:'cantina',oven:[2,2,'Sizzle Grill','♨️'],plan:[[[85,0],[170,0],[255,0,'🌵'],[340,0]],[[110,0],[220,0],[330,0]],[[85,0],[170,0],[255,0],[340,0]]],patio:{name:'Courtyard',floor:['#e8a87c','#d99b70'],rows:[[[95,0],[200,0,'⛲'],[305,0]]]},
    menu:[['Chips & Salsa','🌶️','Salsa Bar','🥣',2,1.5],['Enchiladas','🫔','Comal','🍳',3,3],['Fajitas','🥘','Sizzle Plates','♨️',5,4],['Tamales','🌽','Tamale Steamer','🎋',8,4],['Flan','🍮','Dessert Fridge','🧊',12,2]]},
-  {name:'Trattoria Bella',ico:'🍝',f:86,cols:5,r0:2,rmax:3,bar:'Espresso Bar',block:[],mix:[.3,.4,.3],start:[2,2,4],target:400000,floor:['#e8dcc4','#d6c7a9'],wall:'#3d2a2a',cloth:'#c92a2a',deco:'🍷',
+  {name:'Trattoria Bella',ico:'🍝',f:86,cols:5,r0:2,rmax:3,bar:'Espresso Bar',block:[],mix:[.3,.4,.3],start:[2,2,4],target:400000,floor:['#e8dcc4','#d6c7a9'],wall:'#3d2a2a',cloth:'#c92a2a',deco:'🍷',scene:'trattoria',oven:[3,2,'Pizza Oven','🔥'],refill:'🍷',plan:[[[90,0],[180,0],[270,0],[350,0,'🍷']],[[110,0],[220,0],[330,0]],[[90,0],[180,0],[270,0],[350,0]]],patio:{name:'Terrace',floor:['#d9c7a3','#cbb894'],rows:[[[90,0],[180,0,'🍋'],[270,0],[350,0]]]},
    menu:[['Garlic Bread','🥖','Bread Oven','🧱',2,2],['Salad','🥗','Salad Bar','🥬',3,1.5],['Spaghetti','🍝','Pasta Pot','🫕',5,3.5],['Pizza','🍕','Pizza Oven','🔥',8,4.5],['Gelato','🍨','Gelato Case','🧊',12,2]]},
-  {name:'Seafood Shack',ico:'🦐',f:130,cols:5,r0:2,rmax:3,bar:'Raw Bar',block:[7],mix:[.3,.4,.3],start:[2,2,4],target:640000,floor:['#a8936a','#9a855d'],wall:'#1d4a5a',cloth:'#12b886',deco:'⚓',
+  {name:'Seafood Shack',ico:'🦐',f:130,cols:5,r0:2,rmax:3,bar:'Raw Bar',block:[7],mix:[.3,.4,.3],start:[2,2,4],target:640000,floor:['#a8936a','#9a855d'],wall:'#1d4a5a',cloth:'#12b886',deco:'⚓',scene:'dock',counter:1,oven:[3,1,'Crab Steamer','🎋'],plan:[[[90,0,'p'],[200,0,'p'],[310,0,'p']],[[90,0],[180,0,'⚓'],[270,0],[350,0]],[[110,0,'p'],[230,0,'p'],[345,0,'p']]],patio:{name:'Dock',floor:['#a5835a','#977650'],rows:[[[95,0,'p'],[210,0,'p'],[330,0,'🛟']]]},
    menu:[['Clam Chowder','🥣','Chowder Pot','🫕',2,2],['Fish & Chips','🐟','Fish Fryer','🛢️',3,3],['Shrimp','🍤','Shrimp Boiler','♨️',5,3],['Crab','🦀','Crab Steamer','🎋',8,4],['Oysters','🦪','Oyster Bar','🧊',12,2]]},
-  {name:'Smoky Pit BBQ',ico:'🍖',f:190,cols:5,r0:2,rmax:4,bar:'Pit Counter',block:[7],mix:[.25,.35,.4],start:[2,4],target:1000000,floor:['#6b4a2e','#5e4128'],wall:'#2a1a12',cloth:'#d9480f',deco:'🛢️',
+  {name:'Smoky Pit BBQ',ico:'🍖',f:190,cols:5,r0:2,rmax:4,bar:'Pit Counter',block:[7],mix:[.25,.35,.4],start:[2,4],target:1000000,floor:['#6b4a2e','#5e4128'],wall:'#2a1a12',cloth:'#d9480f',deco:'🛢️',scene:'bbq',counter:1,oven:[3,1,'Brisket Pit','🪵'],plan:[[[95,0,'p'],[205,0,'p'],[315,0,'p']],[[95,0],[205,0,'🛢️'],[315,0]],[[95,0,'p'],[205,0,'p'],[315,0,'p']],[[150,0],[260,0]]],patio:{name:'Picnic Yard',floor:['#7cb850','#72ad48'],rows:[[[100,0,'p'],[220,0,'p'],[335,0,'🌳']]]},
    menu:[['Corn','🌽','Grill','♨️',2,2],['Chicken','🍗','Fryer','🛢️',3,3],['Ribs','🍖','Rib Smoker','🔥',5,4],['Brisket','🥩','Brisket Pit','🪵',8,5],['Pie','🥧','Pie Oven','🧁',12,3]]},
-  {name:'Golden Dragon',ico:'🥟',f:290,cols:5,r0:2,rmax:4,block:[2,12],mix:[.2,.4,.4],start:[2,2,4],target:1600000,floor:['#7a1f1f','#6a1a1a'],wall:'#2b0f0f',cloth:'#fab005',deco:'🏮',
+  {name:'Golden Dragon',ico:'🥟',f:290,cols:5,r0:2,rmax:4,block:[2,12],mix:[.2,.4,.4],start:[2,2,4],target:1600000,floor:['#7a1f1f','#6a1a1a'],wall:'#2b0f0f',cloth:'#fab005',deco:'🏮',scene:'dragon',oven:[4,1,'Roast Oven','🔥'],refill:'🍵',plan:[[[100,0],[215,0,'🏮'],[330,0]],[[80,0],[165,0],[255,0],[340,0]],[[100,0],[215,0],[330,0]],[[80,0],[165,0],[255,0,'🐉'],[340,0]]],
    menu:[['Dumplings','🥟','Bamboo Steamer','🎋',2,2.5],['Fried Rice','🍚','Wok Station','🍳',3,2.5],['Noodles','🍜','Noodle Pot','🫕',5,3],['Fortune Cookies','🥠','Cookie Tray','🍪',7,1.5],['Peking Duck','🦆','Roast Oven','🔥',11,5],['Mooncake','🥮','Bakery','🧁',16,3]]},
-  {name:'Seoul Kitchen',ico:'🍲',f:440,cols:5,r0:2,rmax:4,bar:'Noodle Bar',block:[2, 17],mix:[.2,.4,.4],start:[2,4,4],target:2600000,floor:['#5c5f66','#4f5258'],wall:'#1a1b1e',cloth:'#e03131',deco:'🪭',
+  {name:'Seoul Kitchen',ico:'🍲',f:440,cols:5,r0:2,rmax:4,bar:'Noodle Bar',block:[2, 17],mix:[.2,.4,.4],start:[2,4,4],target:2600000,floor:['#5c5f66','#4f5258'],wall:'#1a1b1e',cloth:'#e03131',deco:'🪭',scene:'seoul',longEat:1.8,plan:[[[90,0],[180,0],[270,0],[350,0,'🪭']],[[110,0],[220,0],[330,0]],[[90,0],[180,0],[270,0],[350,0]],[[110,0],[220,0],[330,0]]],
    menu:[['Kimchi','🥬','Kimchi Jars','🏺',2,1.5],['Bibimbap','🍲','Stone Bowls','🥘',3,3],['Korean BBQ','🥩','Table Grill','♨️',5,4],['Korean Fried Chicken','🍗','Double Fryer','🛢️',8,3.5],['Tteokbokki','🌶️','Spicy Pot','🫕',11,3],['Bingsu','🍧','Ice Shaver','🧊',15,2]]},
-  {name:'Bangkok Garden',ico:'🍛',f:660,cols:5,r0:2,rmax:4,block:[0, 4],mix:[.2,.45,.35],start:[2,2,4],target:4100000,floor:['#4a6b3a','#425f33'],wall:'#1f2a1a',cloth:'#f59f00',deco:'🪷',
+  {name:'Bangkok Garden',ico:'🍛',f:660,cols:5,r0:2,rmax:4,block:[0, 4],mix:[.2,.45,.35],start:[2,2,4],target:4100000,floor:['#4a6b3a','#425f33'],wall:'#1f2a1a',cloth:'#f59f00',deco:'🪷',scene:'garden',oven:[2,2,'Wok','🍳'],plan:[[[85,0,'🪴'],[175,0],[265,0],[350,0]],[[110,0],[220,0,'🪷'],[330,0]],[[85,0],[175,0],[265,0],[350,0]],[[110,0],[220,0],[330,0,'🪴']]],patio:{name:'Garden',floor:['#4a8a3a','#427d33'],rows:[[[100,0],[210,0,'🌺'],[320,0]]]},
    menu:[['Thai Iced Tea','🧋','Tea Bar','🫖',2,1.2],['Spring Rolls','🌯','Roll Station','🔪',3,2],['Pad Thai','🍜','Wok','🍳',5,3],['Green Curry','🍛','Curry Pot','🫕',8,4],['Mango Sticky Rice','🥭','Rice Steamer','🎋',12,2.5]]},
-  {name:'Taj Spice',ico:'🫓',f:990,cols:5,r0:2,rmax:4,block:[7, 12],mix:[.2,.4,.4],start:[2,4,4],target:6500000,floor:['#b5651d','#a65a18'],wall:'#2a1408',cloth:'#ae3ec9',deco:'🪔',
+  {name:'Taj Spice',ico:'🫓',f:990,cols:5,r0:2,rmax:4,block:[7, 12],mix:[.2,.4,.4],start:[2,4,4],target:6500000,floor:['#b5651d','#a65a18'],wall:'#2a1408',cloth:'#ae3ec9',deco:'🪔',scene:'taj',oven:[1,2,'Tandoor','🔥'],refill:'🫖',plan:[[[95,0],[205,0,'🪔'],[315,0]],[[85,0],[170,0],[255,0],[340,0]],[[95,0],[205,0],[315,0]],[[85,0],[170,0],[255,0],[340,0,'🪔']]],
    menu:[['Samosa','🥟','Samosa Fryer','🛢️',2,2],['Naan','🫓','Tandoor Oven','🔥',3,2.5],['Butter Chicken','🍗','Curry Pot','🫕',5,4],['Biryani','🍚','Biryani Pot','🍲',8,4],['Mango Lassi','🥭','Blender','🌀',11,1.5],['Gulab Jamun','🍡','Sweet Kettle','♨️',15,2.5]]},
-  {name:'Olive Grove',ico:'🫒',f:1500,cols:5,r0:3,rmax:4,block:[2, 10, 14],mix:[.15,.45,.4],start:[2,4,4],target:10000000,floor:['#e9ecef','#4dabf7'],wall:'#14304a',cloth:'#1c7ed6',deco:'🏺',
+  {name:'Olive Grove',ico:'🫒',f:1500,cols:5,r0:3,rmax:4,block:[2, 10, 14],mix:[.15,.45,.4],start:[2,4,4],target:10000000,floor:['#e9ecef','#4dabf7'],wall:'#14304a',cloth:'#1c7ed6',deco:'🏺',scene:'grove',oven:[2,2,'Gyro Spit','♨️'],plan:[[[85,0],[175,0],[265,0,'🏺'],[350,0]],[[110,0],[220,0],[330,0]],[[85,0],[175,0],[265,0],[350,0]],[[110,0],[220,0,'🫒'],[330,0]]],patio:{name:'Seaside Terrace',floor:['#f1f3f5','#dbe4ff'],rows:[[[90,0],[180,0],[270,0],[350,0]]]},
    menu:[['Greek Salad','🥗','Salad Bar','🥬',2,1.5],['Pita & Hummus','🫓','Pita Oven','🔥',3,2],['Gyro','🥙','Gyro Spit','♨️',5,3.5],['Souvlaki','🍢','Skewer Grill','🔥',8,3.5],['Baklava','🍯','Pastry Oven','🧁',12,2.5]]},
-  {name:'Sakura Sushi',ico:'🍣',f:2200,cols:4,r0:3,rmax:4,bar:'Sushi Bar',block:[1,6],mix:[.2,.5,.3],start:[2,2,4],target:16000000,floor:['#d8c8a8','#c9b896'],wall:'#1f2a2a',cloth:'#f783ac',deco:'🎍',
+  {name:'Sakura Sushi',ico:'🍣',f:2200,cols:4,r0:3,rmax:4,bar:'Sushi Bar',block:[1,6],mix:[.2,.5,.3],start:[2,2,4],target:16000000,floor:['#d8c8a8','#c9b896'],wall:'#1f2a2a',cloth:'#f783ac',deco:'🎍',scene:'sushi',barMax:10,oven:[3,2,'Sushi Counter','🔪'],plan:[[[90,0],[190,0,'🎍'],[290,0]],[[110,0],[220,0],[330,0]],[[90,0],[190,0],[290,0]],[[110,0],[220,0],[330,0,'🎋']]],
    menu:[['Miso Soup','🍵','Soup Pot','🫕',2,1.5],['Onigiri','🍙','Rice Cooker','🍚',3,2],['Tempura','🍤','Tempura Fryer','🛢️',5,3],['Sushi','🍣','Sushi Counter','🔪',8,3.5],['Bento','🍱','Bento Station','🥢',12,4],['Mochi','🍡','Mochi Press','🍥',16,2.5]]},
-  {name:'Le Petit Bistro',ico:'🥖',f:3300,cols:5,r0:3,rmax:4,bar:'Zinc Bar',block:[7, 12],mix:[.15,.5,.35],start:[2,2,4],target:25000000,floor:['#3b2f2f','#332828'],wall:'#1a1212',cloth:'#f8f0e0',deco:'🌹',
+  {name:'Le Petit Bistro',ico:'🥖',f:3300,cols:5,r0:3,rmax:4,bar:'Zinc Bar',block:[7, 12],mix:[.15,.5,.35],start:[2,2,4],target:25000000,floor:['#3b2f2f','#332828'],wall:'#1a1212',cloth:'#f8f0e0',deco:'🌹',scene:'bistro',refill:'☕',oven:[5,1,'Soufflé Oven','🔥'],plan:[[[80,0],[150,0],[220,0],[290,0],[355,0,'🌹']],[[110,0],[220,0],[330,0]],[[80,0],[150,0],[220,0],[290,0],[355,0]],[[110,0],[220,0],[330,0]]],patio:{name:'Sidewalk Café',floor:['#adb5bd','#a1a9b1'],rows:[[[80,0],[160,0],[240,0],[320,0]]]},
    menu:[['Onion Soup','🧅','Soup Pot','🫕',2,2],['Baguette','🥖','Bread Oven','🧱',3,2],['Crêpes','🥞','Crêpe Pan','🍳',5,2.5],['Coq au Vin','🍗','Braising Pot','🍲',8,5],['Macarons','🍬','Pastry Case','🧁',12,2],['Soufflé','🍮','Soufflé Oven','🔥',16,3.5]]},
-  {name:'Prime Steakhouse',ico:'🥩',f:5000,cols:5,r0:3,rmax:4,bar:'Bar',block:[7,12,17],mix:[.15,.45,.4],start:[2,4,4],target:40000000,floor:['#3a2a2a','#312323'],wall:'#141010',cloth:'#f8f0e0',deco:'🕯️',
+  {name:'Prime Steakhouse',ico:'🥩',f:5000,cols:5,r0:3,rmax:4,bar:'Bar',block:[7,12,17],mix:[.15,.45,.4],start:[2,4,4],target:40000000,floor:['#3a2a2a','#312323'],wall:'#141010',cloth:'#f8f0e0',deco:'🕯️',scene:'prime',oven:[2,2,'Charcoal Grill','🪵'],refill:'🍷',plan:[[[78,0,'b'],[180,0],[265,0],[350,0,'b']],[[78,0,'b'],[180,0],[265,0,'🕯️'],[350,0,'b']],[[78,0,'b'],[180,0],[265,0],[350,0,'b']],[[130,0],[230,0],[330,0]]],
    menu:[['Salad','🥗','Salad Bar','🥬',2,1.5],['Baked Potato','🥔','Potato Oven','🔥',3,3],['Steak','🥩','Charcoal Grill','🪵',6,5],['Lobster','🦞','Lobster Tank','🫧',10,5],['Cheesecake','🍰','Dessert Case','🧊',14,2],['Crème Brûlée','🍮','Pastry Torch','🔥',20,3]]}];
 // Regions: each is a run of restaurants that goes from a small stand to a fancy place. Beat the last one to unlock the next region.
 // An entry 'Template|Name' reuses a restaurant with a local name.
@@ -295,19 +295,24 @@ const REGIONS=[
   {name:'World City',ico:'🌏',list:['Bangkok Garden','Golden Dragon','Seoul Kitchen','Taj Spice','Olive Grove','Prime Steakhouse']}];
 const SEQ=REGIONS.flatMap(R=>R.list),ENDLESS={name:'Grand Tour',ico:'🌟',list:REGIONS[3].list.concat(REGIONS[2].list.slice(1))};
 const TPL=n=>LEVELS.find(L=>L.name===n.split('|')[0]);
+// local twists for a reused template
+const VARIANTS={
+  'Boardwalk Dogs':{scene:'beach',outdoor:1,counter:1,waves:['🏖️','Beach crowd'],floor:['#f2d59b','#e9ca8c'],wall:'#74c0fc',plan:[[[100,0,'p'],[210,8,'p'],[320,-4,'⛱️']],[[85,-6,'🐚'],[185,4,'p'],[295,-4,'p']]]},
+  'Desert Freeze':{floor:['#f3d9b1','#ead0a6']},
+  'Ranch Steakhouse':{scene:'ranch',refill:'🥤',floor:['#7a5230','#6e4a2b'],plan:[[[78,0,'b'],[180,0],[265,0],[350,0,'b']],[[120,0,'🐴'],[220,0],[330,0]],[[78,0,'b'],[180,0],[265,0],[350,0,'b']],[[130,0],[230,0,'🤠'],[330,0]]],patio:{name:'Porch',floor:['#a0703f','#946839'],rows:[[[100,0],[210,0],[320,0,'🌵']]]}}};
 const nice=x=>{const p=Math.pow(10,Math.floor(Math.log10(x))-1);return Math.round(x/p)*p};
 function level(i){let e,sfx='';if(i<SEQ.length)e=SEQ[i];else{const j=i-SEQ.length,c=ENDLESS.list;e=c[j%c.length];sfx=' '+(2+Math.floor(j/c.length))}
   const L=TPL(e),f=i?(Math.pow(1.5,i)>=10?nice(Math.pow(1.5,i)):Math.round(Math.pow(1.5,i)*2)/2):1;
   // caps: how far each upgrade goes in this restaurant. Early places are small, so "maxed out" comes quickly
-  const caps={dish:15*(i+1),knife:Math.min(10,1+Math.floor(i/2)),train:Math.min(10,1+Math.floor(i/2)),sign:Math.min(12,2+Math.floor(i/2)),kit:i<3?0:i<10?1:2};
-  const R=Object.assign({},L,{name:(e.split('|')[1]||L.name)+sfx,f,caps,lvlIndex:i});
+  const caps={dish:15*(i+1),knife:Math.min(10,2+Math.floor(i/2)),train:Math.min(10,2+Math.floor(i/2)),sign:Math.min(12,2+Math.floor(i/2)),kit:i<3?0:i<10?1:2};
+  const nm=e.split('|')[1]||L.name,R=Object.assign({},L,VARIANTS[nm]||{},{name:nm+sfx,f,caps,lvlIndex:i});
   R.target=targetFor(R);return R}
 // the money target: a bit more than it costs to max out everything in that restaurant
 const COST={
   up:(base,l)=>base*2.5*Math.pow(1.15,l-1),
   eq:(rel,f,j)=>j<2?0:Math.round(rel*f*20*Math.pow(1.6,j-2)),
   table:(f,n)=>Math.round(f*(n<10?40*Math.pow(1.7,n-2):40*Math.pow(1.7,8)*Math.pow(1.35,n-10))),
-  waiter:(f,n)=>Math.round(f*90*Math.pow(2.2,n-1)),reg:(f,n)=>Math.round(f*150*Math.pow(2.4,n-1)),oven:(f,n)=>Math.round(f*400*Math.pow(3,n)),driver:(f,n)=>Math.round(f*120*Math.pow(2.2,n)),umb:(f,n)=>Math.round(f*30*Math.pow(1.25,n)),busser:(f,n)=>Math.round(f*70*Math.pow(2.1,n)),chef:(f,n)=>Math.round(f*140*Math.pow(2.3,n-1)),
+  waiter:(f,n)=>Math.round(f*90*Math.pow(2.2,n-1)),patio:f=>Math.round(f*900),reg:(f,n)=>Math.round(f*150*Math.pow(2.4,n-1)),oven:(f,n)=>Math.round(f*400*Math.pow(3,n)),driver:(f,n)=>Math.round(f*120*Math.pow(2.2,n)),umb:(f,n)=>Math.round(f*30*Math.pow(1.25,n)),busser:(f,n)=>Math.round(f*70*Math.pow(2.1,n)),chef:(f,n)=>Math.round(f*140*Math.pow(2.3,n-1)),
   sign:(f,l)=>Math.round(f*100*Math.pow(2,l)),train:(f,l)=>Math.round(f*180*Math.pow(2,l)),knife:(f,l)=>Math.round(f*220*Math.pow(2,l)),
   row:(f,k)=>Math.round(f*350*Math.pow(3,k)),kit:(f,k)=>Math.round(f*600*Math.pow(3,k)),win:(f,k)=>Math.round(f*250*Math.pow(3,k)),
   bar:(f,k)=>Math.round(f*25*Math.pow(1.6,k)),tablet:f=>Math.round(f*300)};
@@ -319,11 +324,11 @@ const capWait=(L,rows)=>Math.min(10,rows+1+Math.floor(L.lvlIndex/5));
 const targetCache={};
 function targetFor(L){const i=L.lvlIndex;if(targetCache[i])return targetCache[i];const f=L.f,c=L.caps;let t=0,k;
   L.menu.forEach((m,j)=>{t+=COST.eq(m[4],f,j);for(let l=1;l<c.dish;l++)t+=COST.up(m[4]*f,l)});
-  for(k=1;k<capChef(L,c.kit);k++)t+=COST.chef(f,k);for(k=1;k<capWait(L,L.rmax);k++)t+=COST.waiter(f,k);for(k=0;k<capBus(L);k++)t+=COST.busser(f,k);if(L.counter)for(k=1;k<3;k++)t+=COST.reg(f,k);if(L.oven)for(k=0;k<3;k++)t+=COST.oven(f,k);if(L.delivery)for(k=0;k<3;k++)t+=COST.driver(f,k);for(k=0;k<umbMax(L);k++)t+=COST.umb(f,k);
+  for(k=1;k<capChef(L,c.kit);k++)t+=COST.chef(f,k);if(!L.counter)for(k=1;k<capWait(L,L.rmax);k++)t+=COST.waiter(f,k);for(k=0;k<capBus(L);k++)t+=COST.busser(f,k);if(L.counter)for(k=1;k<3;k++)t+=COST.reg(f,k);if(L.patio)t+=COST.patio(f);if(L.oven)for(k=0;k<3;k++)t+=COST.oven(f,k);if(L.delivery)for(k=0;k<3;k++)t+=COST.driver(f,k);for(k=0;k<umbMax(L);k++)t+=COST.umb(f,k);
   const spots=spotsOf(L).filter(q=>!q.block).length;for(k=L.start.length;k<spots;k++)t+=COST.table(f,k);
   for(k=0;k<L.rmax-L.r0;k++)t+=COST.row(f,k);for(k=0;k<c.kit;k++)t+=COST.kit(f,k);
   for(k=0;k<c.knife;k++)t+=COST.knife(f,k);for(k=0;k<c.train;k++)t+=COST.train(f,k);for(k=0;k<c.sign;k++)t+=COST.sign(f,k);
-  if(L.bar)for(k=0;k<6;k++)t+=COST.bar(f,k);if(L.takeout){for(k=0;k<2;k++)t+=COST.win(f,k)}t+=COST.tablet(f);if(L.mix[2]>0)t+=COST.table(f,spots)*6;
+  if(L.bar)for(k=0;k<(L.barMax||6);k++)t+=COST.bar(f,k);if(L.takeout){for(k=0;k<2;k++)t+=COST.win(f,k)}if(!L.counter)t+=COST.tablet(f);if(L.mix[2]>0)t+=COST.table(f,spots)*6;
   return targetCache[i]=nice(t*1.15)}
 // which region a level belongs to, and where that region starts and ends
 function regionOf(i){let s=0;for(let r=0;r<REGIONS.length;r++){const n=REGIONS[r].list.length;if(i<s+n)return {r,R:REGIONS[r],start:s,end:s+n-1};s+=n}
@@ -336,7 +341,9 @@ const levelPay=i=>Math.min(50+25*i,250);
 const spCache={},driveLv=L=>!!L.takeout&&!L.outdoor;
 function spotsOf(L){const key=L.name;if(spCache[key])return spCache[key];let rows=L.plan;
   if(!rows){rows=[];for(let r=0;r<L.rmax;r++){const row=[];for(let c=0;c<L.cols;c++){const k=r*L.cols+c,x0=L.cols===3?130+c*100:L.cols===4?104+c*84:92+c*68,x=driveLv(L)?Math.round(34+(x0-34)*.86):x0;row.push(L.block.includes(k)?[x,0,L.deco]:[x,0])}rows.push(row)}}
-  const a=[];rows.forEach((row,r)=>row.forEach(q=>{const kind=q[2]||'';a.push({x:q[0],dy:q[1]||0,r,kind,block:!!kind&&kind!=='b'&&kind!=='p'})}));return spCache[key]=a}
+  const a=[];rows.forEach((row,r)=>row.forEach(q=>{const kind=q[2]||'';a.push({x:q[0],dy:q[1]||0,r,kind,block:!!kind&&kind!=='b'&&kind!=='p'})}));
+  if(L.patio)L.patio.rows.forEach((row,j)=>row.forEach(q=>{const kind=q[2]||'';a.push({x:q[0],dy:q[1]||0,r:L.rmax+j,kind,patio:1,block:!!kind&&kind!=='b'&&kind!=='p'})}));return spCache[key]=a}
+const spVis=q=>q.patio?!!S.patio:q.r<S.rows,visRows=()=>S.rows+(S.patio&&LV().patio?LV().patio.rows.length:0);
 const SP=()=>spotsOf(LV());
 let lvCache=null,lvCacheI=-1;const LV=()=>{if(lvCacheI!==S.level){lvCache=level(S.level);lvCacheI=S.level}return lvCache};const CAP=k=>LV().caps[k];
 // community tables are stored as minus their seat count (-4 to -8): one long table that different parties share
@@ -352,7 +359,7 @@ function dur(s){s=Math.ceil(s);if(s<60)return s+'s';const m=Math.floor(s/60);if(
 
 // ---------- state ----------
 function fresh(lv=0){const L=level(lv),tbl=[],sp=spotsOf(L);let k=0;for(const z of L.start){while(sp[k]&&sp[k].block)k++;tbl[k++]=z}
-  return {level:lv,earn:0,tbl,cash:lv?Math.round(level(lv-1).target*.05):0,life:0,served:0,lv:L.menu.map((m,i)=>i<2?1:0),waiters:1,chefs:1,bussers:0,regs:1,oven:0,drivers:0,umb:0,rows:L.r0,kit:0,win:0,bar:0,tablet:0,lvVer:3,paid:[],maxLevel:lv,sign:0,train:0,knife:0,goal:0,happy:0,speed:0,rush:0,rate:0,last:Date.now(),seen:0,mute:0}}
+  return {level:lv,earn:0,tbl,cash:lv?Math.round(level(lv-1).target*.05):0,life:0,served:0,lv:L.menu.map((m,i)=>i<2?1:0),waiters:1,chefs:1,bussers:0,patio:0,regs:1,oven:0,drivers:0,umb:0,rows:L.r0,kit:0,win:0,bar:0,tablet:0,lvVer:3,paid:[],maxLevel:lv,sign:0,train:0,knife:0,goal:0,happy:0,speed:0,rush:0,rate:0,last:Date.now(),seen:0,mute:0}}
 let S=fresh();
 try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.lv)){
   if(!Array.isArray(v.tbl)){
@@ -383,9 +390,9 @@ const rowCost=()=>COST.row(LV().f,S.rows-LV().r0),kitCost=()=>COST.kit(LV().f,S.
 // take-out windows: counters at the bottom of the room; customers order, get a bag and leave without sitting
 // bar: a long counter of stools for solo customers (sit-down levels only)
 const tabletCost=()=>COST.tablet(LV().f);
-const BAR=200,MAXBAR=6,hasBar=()=>!!LV().bar,barCost=()=>COST.bar(LV().f,S.bar||0);
+const BAR=200,maxBar=()=>LV().barMax||6,hasBar=()=>!!LV().bar,barCost=()=>COST.bar(LV().f,S.bar||0);
 const TO=100,winCost=()=>COST.win(LV().f,S.win||0),MAXWIN=2,hasTO=()=>!!LV().takeout;
-const isOpen=k=>{const q=SP()[k];return !!q&&q.r<S.rows&&!q.block};
+const isOpen=k=>{const q=SP()[k];return !!q&&spVis(q)&&!q.block};
 const openSlots=()=>{const a=[];SP().forEach((q,k)=>{if(isOpen(k))a.push(k)});return a};
 const tableCount=()=>S.tbl.filter((z,k)=>z&&isOpen(k)).length;
 const tableSlots=()=>openSlots().filter(k=>S.tbl[k]);
@@ -397,9 +404,12 @@ const chefCost=n=>COST.chef(LV().f,n);
 const signCost=l=>COST.sign(LV().f,l);
 const trainCost=l=>COST.train(LV().f,l);
 const knifeCost=l=>COST.knife(LV().f,l);
-const walkSpeed=()=>70*(1+.14*S.train);
+const walkSpeed=()=>60*(1+.15*S.train)*calF(1);
 // each dish has its own cook time; Sharper Knives speed up every dish, and upgrading a dish makes that dish quicker too
-const cookTime=(i,l=S.lv[i])=>MENU[i].cook/(1+.18*S.knife)/(1+.04*(Math.min(60,Math.max(1,l))-1));
+// chefs start slow: knives (and more chefs) are how the kitchen keeps up; dish upgrades help only a little
+// CAL: per-restaurant tuning so that only a full, fully upgraded crew keeps up with a packed house [chef work, walk speed]
+const CAL={"Corner Coffee":[1.24,1],"Hot Dog Stand":[2.99,1],"Donut Shop":[3.21,1],"Burger Stand":[4.82,1],"Sub & Sandwich":[4.68,1],"Pizza Joint":[2.72,0.6],"Classic Diner":[4.18,0.84],"Desert Freeze":[5,1],"Taco Stand":[5,1],"Cluck Shack":[5,1],"Casa Mexicana":[3.46,0.6],"Smoky Pit BBQ":[2.95,1],"Ranch Steakhouse":[3.86,0.65],"Boardwalk Dogs":[5,1],"Seafood Shack":[3.72,1],"Trattoria Bella":[3.7,0.68],"Sakura Sushi":[5,0.6],"Le Petit Bistro":[3.72,0.73],"Bangkok Garden":[4.94,0.6],"Golden Dragon":[5,0.6],"Seoul Kitchen":[5,0.6],"Taj Spice":[5,0.6],"Olive Grove":[4.74,0.6]};const calF=j=>{const c=CAL[LV().name.replace(/ \d+$/,'')];return c?c[j]:1};
+const cookTime=(i,l=S.lv[i])=>MENU[i].cook*1.8*calF(0)/(1+.25*S.knife)/(1+.01*(Math.min(60,Math.max(1,l))-1));
 const arriveEvery=()=>4.2/(1+.25*S.sign)/(S.rush>0?3:1)/(wave.on&&hasWaves()?2.5:1);
 function partySize(){const m=LV().mix,r=Math.random();return r<m[0]?1:r<m[0]+m[1]?2:4}
 const mult=()=>S.happy>0?2:1;
@@ -414,7 +424,7 @@ function ching(){const t=performance.now();if(t-lastChing<120)return;lastChing=t
 // ---------- scene layout (logical units) ----------
 const W=400;let H=330,PASS_Y=96,DOOR={x:24,y:336};
 // the restaurant view grows as you expand: a taller kitchen and more rows of tables
-function geo(){PASS_Y=96+36*S.kit+(bigK()?70:0);H=PASS_Y+62+(S.rows-1)*96+76+(S.win||S.bar?40:0);DOOR={x:24,y:H+6};bussers.forEach((b,k)=>b.home=busHome(k));waiters.forEach((w,k)=>w.home={x:(isCounter()?190:150)+k*30-(k>=7?7*30-20:0),y:PASS_Y+22+(k>=7?22:0)});chefs.forEach((c,k)=>c.home=chefHome(k))}
+function geo(){PASS_Y=96+36*S.kit+(bigK()?70:0);H=PASS_Y+62+(visRows()-1)*96+76+(S.win||S.bar?40:0);DOOR={x:24,y:H+6};bussers.forEach((b,k)=>b.home=busHome(k));waiters.forEach((w,k)=>w.home={x:(isCounter()?190:150)+k*30-(k>=7?7*30-20:0),y:PASS_Y+22+(k>=7?22:0)});chefs.forEach((c,k)=>c.home=chefHome(k))}
 const busHome=k=>({x:driveLv(LV())?W-74:W-18,y:PASS_Y+34+k*26});
 // in the big kitchen plates go out through one pass window in the middle, so chefs have to carry them over
 const PASS_X=200,pickX=o=>bigK()?PASS_X:stationX(o.item);
@@ -430,7 +440,7 @@ const SKIN=['#f1c27d','#e0ac69','#c68642','#8d5524','#ffdbac'];
 
 let custs=[],orders=[],waiters=[],chefs=[],bussers=[],dirt=[],pops=[],spawnT=1.5,incomeWin=[],winT=0,winAcc=0;
 function syncStaff(){
-  while(waiters.length<S.waiters){const k=waiters.length;waiters.push({x:150,y:PASS_Y+22,home:{x:150,y:PASS_Y+22},task:null,ph:0,t:0,dish:null});geo()}
+  while(waiters.length<(isCounter()?0:S.waiters)){const k=waiters.length;waiters.push({x:150,y:PASS_Y+22,home:{x:150,y:PASS_Y+22},task:null,ph:0,t:0,dish:null});geo()}
   while(bussers.length<(S.bussers||0)){const h=busHome(bussers.length);bussers.push({x:h.x,y:h.y,home:h,d:null,t:0})}
   while(chefs.length<S.chefs){const k=chefs.length;const h=chefHome(k);chefs.push({x:h.x,y:h.y,home:h,o:null})}
 }
@@ -450,7 +460,7 @@ const NC=8,BLK=60;let NAV=null,navSig='';
 function navBuild(){const L=LV(),gw=Math.ceil(W/NC),gh=Math.ceil((H+20)/NC),g=new Uint8Array(gw*gh);
   const disc=(x,y,R)=>{for(let j=Math.max(0,((y-R)/NC)|0);j<=Math.min(gh-1,((y+R)/NC)|0);j++)for(let i=Math.max(0,((x-R)/NC)|0);i<=Math.min(gw-1,((x+R)/NC)|0);i++){if(Math.hypot((i+.5)*NC-x,(j+.5)*NC-y)<R)g[j*gw+i]=1}};
   const box=(x0,y0,x1,y1)=>{for(let j=Math.max(0,(y0/NC)|0);j<=Math.min(gh-1,(y1/NC)|0);j++)for(let i=Math.max(0,(x0/NC)|0);i<=Math.min(gw-1,(x1/NC)|0);i++)g[j*gw+i]=1};
-  for(let k=0;k<SP().length;k++){const q=SP()[k];if(q.r>=S.rows)continue;const p=tablePos(k);if(q.block){disc(p.x,p.y,15);continue}const z=S.tbl[k];if(!z)continue;
+  for(let k=0;k<SP().length;k++){const q=SP()[k];if(!spVis(q))continue;const p=tablePos(k);if(q.block){disc(p.x,p.y,15);continue}const z=S.tbl[k];if(!z)continue;
     if(z<0){const n=-z,hw=Math.ceil(n/2)*9+6;box(p.x-hw,p.y-30,p.x+hw,p.y+30);continue}
     disc(p.x,p.y,(z===1?16:z===2?19:23)+2);for(const o of SEATS[z])disc(p.x+o[0],p.y+o[1],9)}
   if(S.bar&&hasBar()){const a=tablePos(BAR),b=tablePos(BAR+S.bar-1);box(a.x-26,a.y-40,b.x+26,a.y-22)}
@@ -479,7 +489,7 @@ function navPath(a,b){const {g,gw,gh}=NAV,s=navCell(a.x,a.y),e=navCell(b.x,b.y);
 function walkTo(e,tx,ty,sp,dt){const sig=navSig;if(!e.nav||e.nav.tx!==tx||e.nav.ty!==ty||e.nav.sig!==sig)e.nav={tx,ty,sig,st:{x:e.x,y:e.y},p:navPath(e,{x:tx,y:ty})};
   let left=sp*dt;while(e.nav.p.length){const q=e.nav.p[0],d=Math.hypot(q.x-e.x,q.y-e.y);if(d>left){e.x+=(q.x-e.x)/d*left;e.y+=(q.y-e.y)/d*left;return false}e.x=q.x;e.y=q.y;left-=d;e.nav.p.shift()}
   return true}
-function navSync(){const sig=S.level+'|'+S.tbl.join(',')+'|'+S.rows+'|'+S.bar+'|'+S.win+'|'+H+'|'+PASS_Y;if(sig!==navSig||!NAV){navSig=sig;navBuild()}}
+function navSync(){const sig=S.level+'|'+S.tbl.join(',')+'|'+S.rows+'|'+(S.patio||0)+'|'+S.bar+'|'+S.win+'|'+H+'|'+PASS_Y;if(sig!==navSig||!NAV){navSig=sig;navBuild()}}
 function moveTo(e,tx,ty,sp,dt){const dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy),s=sp*dt;if(d<=s){e.x=tx;e.y=ty;return true}e.x+=dx/d*s;e.y+=dy/d*s;return false}
 // advertising: for 2 minutes, 70% of orders are the advertised dish
 const AD_MS=120000,AD_SHARE=.7,adOn=()=>S.ad&&S.ad.until>Date.now()&&owned(S.ad.i),adLeft=()=>adOn()?(S.ad.until-Date.now())/1000:0;
@@ -492,19 +502,32 @@ function pay(c){const p=c.items.reduce((a,i)=>a+price(i),0)*mult()*(1+Math.rando
 // Each restaurant mixes a few of these: order at a register, an oven that holds only so much, delivery drivers,
 // rain on an outdoor patio, rush waves, a drive-thru lane and coffee refills.
 const isCounter=()=>!!LV().counter,hasOven=()=>!!LV().oven,hasDelivery=()=>!!LV().delivery,isOutdoor=()=>!!LV().outdoor,hasRefill=()=>!!LV().refill,isDrive=()=>driveLv(LV()),hasWaves=()=>!!LV().waves;
+const refIco=()=>LV().refill===1?'☕':LV().refill||'☕';
 const MAXREG=3,MAXOVEN=3,MAXDRV=3;
 const regPos=i=>({x:64+i*40,y:PASS_Y+16});
 const regCost=()=>COST.reg(LV().f,S.regs||1),ovenCap=i=>hasOven()&&i===LV().oven[0]?LV().oven[1]+(S.oven||0):99,ovenCost=()=>COST.oven(LV().f,S.oven||0);
 const driverCost=()=>COST.driver(LV().f,S.drivers||0),umbCost=()=>COST.umb(LV().f,S.umb||0);
 function umbMax(L){return L.outdoor?spotsOf(L).filter(q=>!q.block).length:0}
-let wx={t:60,on:0},wave={t:40,on:0},drivers=[],phT=10;
+let winStaff=[],wx={t:60,on:0},wave={t:40,on:0},drivers=[],phT=10;
 const covered=k=>tableSlots().indexOf(k)<(S.umb||0);
 const seatOK=k=>!(wx.on&&isOutdoor()&&!covered(k));
 const ovenBusy=i=>orders.filter(x=>x.item===i&&(x.st==='cook')).length;
-const regTime=c=>(1.4+.4*(c.n-1))/(1+.1*S.train);
+const regTime=c=>(2+.5*(c.n-1))/(1+.12*S.train);
 function pickReg(){let b=0,bn=1e9;for(let i=0;i<(S.regs||1);i++){const n=custs.filter(c=>(c.st==='reg'||c.st==='toreg')&&c.ri===i).length;if(n<bn){bn=n;b=i}}return b}
 function sendTicket(c){orders.push({c,item:c.items.reduce((a,b)=>Math.max(a,b)),st:'q',prog:0,w:null,chef:null});blip(660,.05)}
-function twistTick(dt){const L=LV();
+function selfTick(dt){if(!isCounter())return;
+  // customers fetch their own food from the pickup counter, then carry it back to their seat
+  for(const o of orders){if(o.st!=='ready'||o.w||o.c.phone||o.c.to)continue;const c=o.c;if(c.st==='wait'){o.w=c;c.st='fetch';c.fo=o;c.nav=null}}
+  for(const c of custs){if(c.st==='fetch'){const o=c.fo;if(!orders.includes(o)){c.st='wait';continue}if(walkTo(c,pickX(o)+10,PASS_Y+18,74,dt)){o.st='carry';c.st='back';c.nav=null}}
+    else if(c.st==='back'){const p=seatPos(c.table,0,c);if(walkTo(c,p.x,p.y,70,dt))serve(c.fo)}}
+  // window staff serve walk-up and drive-thru customers at the take-out windows
+  while(winStaff.length<(S.win||0)){const j=winStaff.length;winStaff.push({j,x:0,y:0,o:null,t:0,init:0})}
+  for(const s of winStaff){const k=TO+s.j,home=waitSpot(k);if(!s.init){s.x=home.x;s.y=home.y;s.init=1}
+    if(s.o){const o=s.o;if(!orders.includes(o)){s.o=null;continue}if(s.ph===0){if(walkTo(s,pickX(o),PASS_Y+16,walkSpeed(),dt)){o.st='carry';s.ph=1}}else if(walkTo(s,home.x,home.y,walkSpeed(),dt)){serve(o);s.o=null}continue}
+    const o=orders.find(o=>o.st==='ready'&&!o.w&&o.c.table===k);if(o){o.w=s;s.o=o;s.ph=0;continue}
+    if(!walkTo(s,home.x,home.y,walkSpeed(),dt))continue;
+    const c=custs.find(c=>c.table===k&&c.st==='order');if(c){s.t+=dt/regTime(c);if(s.t>=1){s.t=0;placeOrder(c)}}else s.t=0}}
+function twistTick(dt){const L=LV();selfTick(dt);
   if(isOutdoor()){wx.t-=dt;if(!wx.on&&wx.t<=0){wx.on=1;wx.t=25;Wallet.toast('🌧️ Rain! Only tables with umbrellas can seat people')}else if(wx.on&&wx.t<=0){wx.on=0;wx.t=80+Math.random()*60}}
   if(hasWaves()){wave.t-=dt;if(!wave.on&&wave.t<=0){wave.on=1;wave.t=16;Wallet.toast(L.waves[0]+' '+L.waves[1]+'! A crowd is coming in')}else if(wave.on&&wave.t<=0){wave.on=0;wave.t=70+Math.random()*30}}
   // phone orders for delivery
@@ -531,15 +554,52 @@ function regStep(c,dt){const i=c.ri||0,rp=regPos(i);
   if(idx===0){c.rt=(c.rt||0)+dt/regTime(c);if(c.rt>=1){c.items=Array.from({length:c.n},pickItem);sendTicket(c);c.ordered=1;c.st='walk';c.nav=null}}}
 // drawing helpers for the restaurant's look
 function sign(t,x,y,col,bg){ctx.font="400 13px 'Lilita One',sans-serif";const w=ctx.measureText(t).width+16;ctx.fillStyle=bg||'#0008';rr(x-w/2,y-10,w,20,6);ctx.fill();ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x,y+1)}
-function sceneBack(){const L=LV(),sc=L.scene,top=PASS_Y-8;
-  if(sc==='park'){ctx.fillStyle='#8fd0f5';ctx.fillRect(0,0,W,PASS_Y);emo('☁️',30,20,22);emo('☁️',W-30,30,26);
-    for(let x=44;x<W-44;x+=24){ctx.fillStyle=((x-44)/24)%2?'#fff':'#e03131';ctx.fillRect(x,0,24,12)}ctx.fillStyle='#f1f3f5';ctx.fillRect(44,12,W-88,top-12);ctx.fillStyle='#e03131';ctx.fillRect(44,top-6,W-88,4);sign('HOT DOGS',W-96,30,'#e03131','#fff')}
-  else if(sc==='cafe'){for(const x of [W-112,W-60]){ctx.fillStyle='#a5d8ff55';rr(x,46,40,top-54,4);ctx.fill();ctx.fillStyle='#5c4033';ctx.fillRect(x+19,46,2,top-54)}sign('☕ COFFEE',W-86,24,'#ffe8cc','#2b1d16')}
-  else if(sc==='donut'){sign('🍩 DONUTS',W-80,24,'#ff8cc6');ctx.fillStyle='#a5d8ff33';rr(52,PASS_Y-24,150,16,4);ctx.fill();for(let x=62;x<196;x+=16)emo('🍩',x,PASS_Y-16,12)}
-  else if(sc==='burger')sign('🍔 BURGERS',W-80,24,'#ffd43b','#c92a2a');
-  else if(sc==='deli'){ctx.fillStyle='#1b2a1f';rr(W-150,46,120,top-52,4);ctx.fill();ctx.fillStyle='#e9ecef';ctx.font='700 10px Nunito,sans-serif';ctx.textAlign='left';ctx.textBaseline='top';['TODAY:','🥪 subs  🥣 soup','🍪 cookies'].forEach((t,i)=>ctx.fillText(t,W-142,52+i*12))}
-  else if(sc==='pizza'){const sx=stationX(L.oven?L.oven[0]:2);ctx.fillStyle='#9c4a2f';ctx.beginPath();ctx.arc(sx,46,34,Math.PI,0);ctx.fill();ctx.fillStyle='#ff922b55';ctx.beginPath();ctx.arc(sx,46,20,Math.PI,0);ctx.fill();sign('🍕 PIZZA',W-70,24,'#ffd43b','#2b8a3e')}
-  else if(sc==='diner'){ctx.fillStyle='#ced4da';ctx.fillRect(0,top-26,W,5);ctx.fillStyle='#e03131';ctx.fillRect(0,top-21,W,3);sign('DINER',W-60,top-40,'#ff8cc6','#1a1a2e')}}
+// how each restaurant's back wall looks: sky and awning for stands, signs, wall art, windows
+const SCN={
+  cafe:{sign:['☕ COFFEE','#ffe8cc','#2b1d16'],windows:1},
+  park:{sky:1,awning:['#e03131','#fff'],cart:1,sign:['HOT DOGS','#e03131','#fff']},
+  beach:{sky:1,awning:['#1c7ed6','#fff'],cart:1,sea:1,sign:['🌭 BOARDWALK','#1c7ed6','#fff']},
+  truck:{sky:1,awning:['#2f9e44','#fff'],cart:1,sign:['🌮 TACOS','#2f9e44','#fff'],art:['🌵','🌶️']},
+  donut:{sign:['🍩 DONUTS','#ff8cc6'],case:'🍩'},
+  burger:{sign:['🍔 BURGERS','#ffd43b','#c92a2a'],stripe:['#c92a2a','#ffd43b']},
+  icecream:{awning:['#f783ac','#fff'],sign:['🍦 DESERT FREEZE','#f783ac','#fff'],case:'🍦'},
+  deli:{board:['TODAY:','🥪 subs  🥣 soup','🍪 cookies']},
+  pizza:{oven:1,sign:['🍕 PIZZA','#ffd43b','#2b8a3e']},
+  cluck:{sign:['🍗 CLUCK SHACK','#fff','#e8590c'],stripe:['#e8590c','#fff'],art:['🐔']},
+  diner:{chrome:1,sign:['DINER','#ff8cc6','#1a1a2e']},
+  cantina:{flags:['#e03131','#fab005','#2f9e44','#1c7ed6','#be4bdb'],sign:['CASA MEXICANA','#fab005','#2b1d16'],art:['🌵','🎸']},
+  bbq:{planks:'#5c3b22',sign:['🔥 SMOKY PIT','#ffa94d','#2a1a12'],art:['🐂','🌶️']},
+  ranch:{planks:'#6e4a2b',sign:['RANCH','#ffd8a8','#3b2412'],art:['🐎','🤠']},
+  dock:{sky:1,sea:1,sign:['🦐 SEAFOOD SHACK','#fff','#1d4a5a'],art:['⚓','🦀']},
+  trattoria:{vines:1,sign:['Trattoria Bella','#fff','#c92a2a'],art:['🍇','🍷']},
+  sushi:{lanterns:'🏮',noren:'#1f2a2a',sign:['寿司 SAKURA','#fff','#c2255c'],art:['🌸']},
+  bistro:{windows:1,sign:['Le Petit Bistro','#f8f0e0','#1a1212'],art:['🥖','🌹']},
+  garden:{vines:1,sign:['🪷 BANGKOK GARDEN','#ffd43b','#1f2a1a'],art:['🌿','🪷']},
+  dragon:{lanterns:'🏮',sign:['金龍 GOLDEN DRAGON','#fab005','#7a1f1f'],art:['🐉']},
+  seoul:{neon:1,sign:['서울 SEOUL KITCHEN','#ff6bcb','#1a1b1e'],art:['🪭']},
+  taj:{arches:1,sign:['TAJ SPICE','#ffd43b','#5f1e6b'],art:['🪔']},
+  grove:{stripe:['#1c7ed6','#fff'],sign:['🫒 OLIVE GROVE','#1c7ed6','#fff'],art:['🏺','🌿']},
+  prime:{planks:'#2a1f1a',sign:['PRIME','#fab005','#000'],art:['🕯️','🍷']}};
+function sceneBack(){const L=LV(),c=SCN[L.scene];if(!c)return;const top=PASS_Y-8;
+  if(c.sky){const g=ctx.createLinearGradient(0,0,0,PASS_Y);g.addColorStop(0,'#74c0fc');g.addColorStop(1,'#d0ebff');ctx.fillStyle=g;ctx.fillRect(0,0,W,PASS_Y);emo('☁️',24,18,20);emo('☁️',W-26,26,24)}
+  if(c.sea){ctx.fillStyle='#1c7ed6';ctx.fillRect(0,top-22,W,14);ctx.fillStyle='#a5d8ff';for(let x=0;x<W;x+=18){ctx.beginPath();ctx.arc(x+9,top-22,5,Math.PI,0);ctx.fill()}}
+  if(c.cart){ctx.fillStyle='#f8f9fa';ctx.fillRect(44,12,W-88,top-12);ctx.fillStyle=c.awning[0];ctx.fillRect(44,top-6,W-88,4)}
+  if(c.awning)for(let x=c.cart?44:0;x<(c.cart?W-44:W);x+=22){ctx.fillStyle=Math.round(x/22)%2?c.awning[1]:c.awning[0];ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+22,0);ctx.lineTo(x+22,10);ctx.arc(x+11,10,11,0,Math.PI);ctx.fill()}
+  if(c.planks){ctx.fillStyle=c.planks;ctx.fillRect(0,0,W,PASS_Y);ctx.fillStyle='#0003';for(let x=0;x<W;x+=26)ctx.fillRect(x,0,2,PASS_Y)}
+  if(c.stripe){ctx.fillStyle=c.stripe[0];ctx.fillRect(0,top-24,W,6);ctx.fillStyle=c.stripe[1];ctx.fillRect(0,top-18,W,3)}
+  if(c.chrome){ctx.fillStyle='#ced4da';ctx.fillRect(0,top-26,W,5);ctx.fillStyle='#e03131';ctx.fillRect(0,top-21,W,3)}
+  if(c.flags){ctx.strokeStyle='#fff8';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,46);ctx.lineTo(W,46);ctx.stroke();for(let x=6,i=0;x<W;x+=18,i++){ctx.fillStyle=c.flags[i%c.flags.length];ctx.fillRect(x,46,12,10)}}
+  if(c.vines){ctx.fillStyle='#2b8a3e';for(let x=0;x<W;x+=14){ctx.beginPath();ctx.arc(x,4+(x%28?3:0),7,0,7);ctx.fill()}}
+  if(c.lanterns)for(let x=W-30;x>W-150;x-=40)emo(c.lanterns,x,56,16);
+  if(c.noren){ctx.fillStyle=c.noren;for(let x=0;x<W;x+=30)ctx.fillRect(x,0,26,8)}
+  if(c.neon){ctx.strokeStyle='#ff6bcb';ctx.lineWidth=2;ctx.strokeRect(4,4,W-8,PASS_Y-16)}
+  if(c.arches){ctx.fillStyle='#ffffff10';for(let x=W-150;x<W;x+=50){ctx.beginPath();ctx.arc(x+20,62,18,Math.PI,0);ctx.rect(x+2,62,36,top-62);ctx.fill()}}
+  if(c.windows)for(const x of [W-112,W-60]){ctx.fillStyle='#a5d8ff55';rr(x,46,40,top-54,4);ctx.fill();ctx.fillStyle='#5c4033';ctx.fillRect(x+19,46,2,top-54)}
+  if(c.board){ctx.fillStyle='#1b2a1f';rr(W-150,46,120,top-52,4);ctx.fill();ctx.fillStyle='#e9ecef';ctx.font='700 10px Nunito,sans-serif';ctx.textAlign='left';ctx.textBaseline='top';c.board.forEach((t,i)=>ctx.fillText(t,W-142,52+i*12))}
+  if(c.case){ctx.fillStyle='#a5d8ff33';rr(52,PASS_Y-24,150,16,4);ctx.fill();for(let x=62;x<196;x+=16)emo(c.case,x,PASS_Y-16,12)}
+  if(c.oven){const sx=stationX(L.oven?L.oven[0]:2);ctx.fillStyle='#9c4a2f';ctx.beginPath();ctx.arc(sx,46,34,Math.PI,0);ctx.fill();ctx.fillStyle='#ff922b55';ctx.beginPath();ctx.arc(sx,46,20,Math.PI,0);ctx.fill()}
+  if(c.art){let x=W-24;for(let i=0;i<3;i++){emo(c.art[i%c.art.length],x,top-14,16);x-=30}}
+  if(c.sign)sign(c.sign[0],W-80-Math.max(0,c.sign[0].length-9)*3,24,c.sign[1],c.sign[2])}
 function drawKindTable(p,z,kind,L,k){
   if(kind==='p'){ctx.fillStyle='#7a5230';for(const o of SEATS[z])if(o[0])rr(p.x+o[0]-5,p.y-16,10,34,3),ctx.fill();else rr(p.x-18,p.y+o[1]-5,36,10,3),ctx.fill();
     ctx.fillStyle='#0003';rr(p.x-20,p.y-12,40,30,4);ctx.fill();ctx.fillStyle='#b07a45';rr(p.x-20,p.y-15,40,30,4);ctx.fill();ctx.fillStyle='#8a5a30';for(let i=1;i<4;i++)ctx.fillRect(p.x-20+i*10,p.y-15,1.5,30);
@@ -554,6 +614,8 @@ function sceneFront(){
 function sceneTop(){
   if(isOutdoor()&&wx.on){ctx.fillStyle='#1c3a5a33';ctx.fillRect(0,PASS_Y,W,H-PASS_Y+20);ctx.strokeStyle='#d0ebffaa';ctx.lineWidth=1.2;const t=performance.now()/90;ctx.beginPath();
     for(let i=0;i<70;i++){const x=(i*53+t*7)%W,y=PASS_Y+((i*97+t*23)%(H-PASS_Y+20));ctx.moveTo(x,y);ctx.lineTo(x-3,y+9)}ctx.stroke()}
+  if(isCounter())for(const s of winStaff){person(s.x,s.y,'#7048e8','#c68642',0);if(s.o&&s.ph===1)emo(MENU[s.o.item].icon,s.x+11,s.y-6,13)}
+  for(const c of custs)if(c.st==='back'&&c.fo)emo(MENU[c.fo.item].icon,c.x+12,c.y-14,13);
   if(hasDelivery())for(const d of drivers){if(d.ph===2)continue;if(!d.o&&d.ph!==3)emo('🛵',d.x,d.y+2,20);person(d.x,d.y-4,'#e03131','#f1c27d',0);if(d.o&&d.ph===1)emo('📦',d.x+11,d.y-8,12)}}
 function tick(dt){
   syncStaff();navSync();twistTick(dt);
@@ -590,11 +652,13 @@ function tick(dt){
   for(const ch of chefs){
     if(!ch.o){const o=orders.find(o=>o.st==='q'&&ovenBusy(o.item)<ovenCap(o.item));if(o){o.st='cook';ch.o=o;o.chef=ch}}
     if(ch.o&&ch.o.st==='plate'){const o=ch.o;if(!orders.includes(o)){ch.o=null}else if(moveTo(ch,PASS_X+(chefs.indexOf(ch)%3-1)*14,PASS_Y-20,80,dt)){o.st='ready';ch.o=null;o.chef=null;blip(990,.05)}}
-    else if(ch.o){const o=ch.o;if(!orders.includes(o)){ch.o=null}else if(moveTo(ch,stationX(o.item),58,bigK()?80:120,dt)){o.prog+=dt/ticketTime(o);if(o.prog>=1){o.prog=1;if(bigK()){o.st='plate'}else{o.st='ready';ch.o=null;o.chef=null;blip(990,.05)}}}}
+    else if(ch.o){const o=ch.o;if(!orders.includes(o)){ch.o=null}else if(moveTo(ch,stationX(o.item),58,(bigK()?60:75)*(1+.1*S.knife),dt)){o.prog+=dt/ticketTime(o);if(o.prog>=1){o.prog=1;if(bigK()){o.st='plate'}else{o.st='ready';ch.o=null;o.chef=null;blip(990,.05)}}}}
     else moveTo(ch,ch.home.x,ch.home.y,bigK()?70:90,dt);
   }
   // bussers clear dirty tables; with none (or all busy) idle waiters do it, slowly
   dirt=dirt.filter(d=>d.k>=TO?true:S.tbl[d.k]);
+  // at counter places with no busser free, staff wipe tables eventually
+  if(isCounter())for(const d of dirt)if(!d.w){d.age=(d.age||0)+dt;if(d.age>12)d.gone=1}dirt=dirt.filter(d=>!d.gone);
   const cleanAt=d=>{if(d.k>=TO){const p=tablePos(d.k);return {x:p.x,y:p.y+14}}return waitSpot(d.k,d.s?{seats:d.s}:null)};
   const cleanStep=(e,sp,secs,dt)=>{const d=e.d;if(!dirt.includes(d)){e.d=null;return}const p=cleanAt(d);
     if(walkTo(e,p.x,p.y,sp,dt)){d.t+=dt/secs;if(d.t>=1){dirt=dirt.filter(x=>x!==d);e.d=null;blip(520,.04)}}};
@@ -613,12 +677,12 @@ function tick(dt){
     const t=w.task;
     if(!t){walkTo(w,w.home.x,w.home.y,sp*.7,dt);continue}
     if(t.k==='refill'){const c=t.c;if(!c.want||!seated(c)){c.rw=null;w.task=null;continue}const p=waitSpot(c.table,c);
-      if(w.ph===0&&walkTo(w,p.x,p.y,sp,dt)){w.ph=1;w.t=.6}else if(w.ph===1){w.t-=dt;if(w.t<=0){c.want=0;c.rw=null;c.refills=(c.refills||0)+1;c.tip=(c.tip||0)+1;c.rf=5+Math.random()*7;w.task=null;spark(c,'☕')}}continue}
+      if(w.ph===0&&walkTo(w,p.x,p.y,sp,dt)){w.ph=1;w.t=.6}else if(w.ph===1){w.t-=dt;if(w.t<=0){c.want=0;c.rw=null;c.refills=(c.refills||0)+1;c.tip=(c.tip||0)+1;c.rf=5+Math.random()*7;w.task=null;spark(c,refIco())}}continue}
     if(t.k==='clean'){if(!w.d){w.task=null;continue}cleanStep(w,sp,3.2,dt);if(!w.d)w.task=null;continue}
     if(t.k==='take'){const c=t.c;
       if(w.ph<2&&c.st!=='order'||w.ph===2&&!c.tk){w.task=null;w.tk=0;continue}
       const p=waitSpot(c.table,c);
-      if(w.ph===0&&walkTo(w,p.x,p.y,sp,dt)){w.ph=1;w.t=(.7+.25*(c.n-1))/(1+.1*S.train)}
+      if(w.ph===0&&walkTo(w,p.x,p.y,sp,dt)){w.ph=1;w.t=(1.1+.3*(c.n-1))/(1+.12*S.train)}
       else if(w.ph===1){w.t-=dt;if(w.t<=0){
         // with wireless ordering the ticket reaches the kitchen at once; otherwise the waiter walks it over
         if(S.tablet){placeOrder(c);w.task=null}else{c.st='wait';c.tk=1;w.tk=1;w.ph=2}}}
@@ -634,7 +698,7 @@ function tick(dt){
 function placeOrder(c){c.st='wait';c.w=null;orders.push({c,item:c.items.reduce((a,b)=>Math.max(a,b)),st:'q',prog:0,w:null,chef:null});blip(660,.05)}
 // a party's order cooks as one ticket: the slowest dish, plus a bit for each extra plate
 const ticketTime=o=>Math.max(...o.c.items.map(cookTime))*(1+.3*(o.c.n-1));
-function serve(o){o.st='done';const c=o.c;c.st='eat';c.t=c.to?.4:3.5+.6*(c.n-1);orders=orders.filter(x=>x!==o)}
+function serve(o){o.st='done';const c=o.c;c.st='eat';c.t=c.to?.4:(3.5+.6*(c.n-1))*(LV().longEat||1);orders=orders.filter(x=>x!==o)}
 
 // Tap a customer to help: take the order, hurry the cook, or rush the food over
 // ---------- tap a table to remove it ----------
@@ -705,10 +769,14 @@ function draw(){
   for(const ch of chefs)if(ch.o&&ch.o.st==='plate')emo(MENU[ch.o.item].icon,ch.x+11,ch.y-4,13);
   // door
   ctx.fillStyle='#22324a';ctx.fillRect(4,H-8,40,8);if(adOn()){ctx.fillStyle='#000a';rr(W-92,PASS_Y+6,84,24,8);ctx.fill();emo('📣',W-78,PASS_Y+18,14);emo(MENU[S.ad.i].icon,W-58,PASS_Y+18,15);ctx.fillStyle='#ffd23f';ctx.font='800 11px Nunito,sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(dur(adLeft()),W-46,PASS_Y+18)}ctx.fillStyle='#7a5a3a';ctx.fillRect(0,PASS_Y-8,46,6);
+  if(S.patio&&LV().patio){const pa=LV().patio,y0=PASS_Y+62+LV().rmax*96-46,y1=Math.min(H,y0+pa.rows.length*96);
+    for(let y=y0;y<y1;y+=22)for(let x=0;x<W;x+=22){ctx.fillStyle=pa.floor[((x+y)/22)%2?0:1];ctx.fillRect(x,y,22,Math.min(22,y1-y))}
+    ctx.fillStyle='#7a5230';ctx.fillRect(48,y0-3,W-48,4);for(let x=52;x<W;x+=26)ctx.fillRect(x,y0-10,3,12);
+    ctx.font='800 9px Nunito,sans-serif';ctx.fillStyle='#fff';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText((pa.name||'PATIO').toUpperCase(),54,y0+9)}
   sceneFront();
   // tables
   const L=LV();
-  for(let k=0;k<SP().length;k++){const q=SP()[k];if(q.r>=S.rows)continue;const p=tablePos(k);
+  for(let k=0;k<SP().length;k++){const q=SP()[k];if(!spVis(q))continue;const p=tablePos(k);
     if(q.block){emo(q.kind,p.x,p.y,30);continue}
     const z=S.tbl[k];if(z>0&&q.kind){drawKindTable(p,z,q.kind,L,k);continue}
     if(!z){ctx.strokeStyle='#ffffff2a';ctx.setLineDash([4,4]);ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(p.x,p.y,17,0,7);ctx.stroke();ctx.setLineDash([]);continue}
@@ -740,7 +808,7 @@ function draw(){
   for(const c of order){const sit=seated(c);
     if(c.car)emo('🚙',c.x,c.y,30);else for(let i=0;i<c.n;i++){const p=sit?seatPos(c.table,i,c):{x:c.x+CLUSTER[i][0],y:c.y+CLUSTER[i][1]};person(p.x,p.y,c.cols[i],c.skins[i],sit?0:c.bob+i)}
     const b=sit?(()=>{if(isCT(c.table)){const q=seatPos(c.table,0,c),t=tablePos(c.table);return {x:q.x,y:q.y<t.y?q.y-26:t.y-30}}const t=tablePos(c.table);return {x:t.x,y:t.y-(S.tbl[c.table]===4?52:30)}})():{x:c.x,y:c.y-30};
-    if(c.want){bubble(b.x,b.y,'☕',c.wt>6?'#ffd6d6':'#e7f5ff');continue}
+    if(c.want){bubble(b.x,b.y,refIco(),c.wt>6?'#ffd6d6':'#e7f5ff');continue}
     if(c.st==='order')bubble(b.x,b.y,c.w?'💬':'✋',c.t>8?'#ffd6d6':'#fff');
     else if(c.st==='wait'){bubble(b.x,b.y,c.tk?'📝':MENU[c.items[0]].icon,c.t>14?'#ffd6d6':'#fff3cf');if(c.n>1){ctx.fillStyle='#e8590c';ctx.beginPath();ctx.arc(b.x+13,b.y-11,7,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font='800 10px Nunito,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('×'+c.n,b.x+13,b.y-11)}}
     else if(c.st==='line'&&c.pat<8)bubble(c.x+18,c.y-20,'😠','#ffd6d6');
@@ -792,11 +860,13 @@ function rowsFor(t){const R=[];
     if(CAP('kit'))R.push(expRow('🏗️','Bigger Kitchen','kit',()=>CAP('kit'),kitCost,()=>'Room for '+MAXCHEF_()+' chefs'+(S.kit<CAP('kit')?' → '+capChef(LV(),S.kit+1):''),'Kitchen expanded! Room for more chefs'));
     R.push(staffRow('👨‍🍳','Chefs',()=>S.chefs,MAXCHEF_,()=>chefCost(S.chefs),()=>'Cook '+S.chefs+' order'+(S.chefs>1?'s':'')+' at once',()=>{S.chefs++}));
     if(hasOven())R.push(cntRow(LV().oven[3],'Bigger '+LV().oven[2],'oven',()=>MAXOVEN,ovenCost,()=>'Holds '+ovenCap(LV().oven[0])+' orders at once. Extra tickets wait for room, however many chefs you have',LV().oven[2]+' upgraded! It holds more now'));
-    R.push(levelRow('🔪','Sharper Knives','knife',()=>CAP('knife'),knifeCost,()=>'Cooking '+Math.round(S.knife*18)+'% faster'));
+    R.push(levelRow('🔪','Sharper Knives','knife',()=>CAP('knife'),knifeCost,()=>'Chefs cook '+Math.round(S.knife*25)+'% faster'));
   }else{
     R.push({ico:'📣',badge:null,name:()=>'Advertise a Dish',sub:()=>adOn()?'Now advertising '+MENU[S.ad.i].icon+' '+MENU[S.ad.i].name+': '+dur(adLeft())+' left':'Pick a dish: for 2 minutes most customers order it',
       btn:()=>[adOn()?'Change':'Pick dish',money(adCost())],can:()=>S.cash>=adCost(),buy:()=>openAd()});
     R.push(expRow('🧱','Expand Dining Room','rows',()=>LV().rmax,rowCost,()=>'Room for '+maxTables()+' tables and '+MAXWAIT_()+' waiters'+(S.rows<LV().rmax?' → '+(maxTables()+SP().filter(q=>q.r===S.rows&&!q.block).length)+' tables':''),'Dining room expanded! Room for more tables'));
+    if(LV().patio)R.push({ico:'🌿',badge:null,name:()=>'Open the '+(LV().patio.name||'Patio'),sub:()=>S.patio?'Open! '+SP().filter(q=>q.patio&&!q.block).length+' more table spots outside':S.rows<LV().rmax?'Expand the dining room all the way first':'Adds '+SP().filter(q=>q.patio&&!q.block).length+' table spots outside',
+      max:()=>!!S.patio,btn:()=>['Open',money(COST.patio(LV().f))],can:()=>!S.patio&&S.rows>=LV().rmax&&S.cash>=COST.patio(LV().f),buy:()=>{if(S.patio||S.rows<LV().rmax||S.cash<COST.patio(LV().f))return;S.cash-=COST.patio(LV().f);S.patio=1;fit();blip(880,.2);Wallet.toast('🌿 The '+(LV().patio.name||'patio')+' is open! Add tables out there')}});
     R.push({note:'Crowd at '+LV().name+': '+mixText(LV())+'. Groups only sit at a table big enough for all of them. Tap any table in the restaurant to remove it.'});
     for(const z of SIZES)R.push({ico:SIZE_ICO[z],badge:()=>''+S.tbl.filter((t,k)=>t===z&&isOpen(k)).length,name:()=>SIZE_NAME[z],
       sub:()=>'Seats '+z+(z>1?' together':'')+' · '+tableCount()+'/'+maxTables()+' spots used'+(nextSlot()==null&&S.rows<LV().rmax?' · expand for more':''),
@@ -814,19 +884,19 @@ function rowsFor(t){const R=[];
       sub:()=>{const k=growPick();return k==null?'All your tables seat 4':'Turns a '+(S.tbl[k]===1?'single':'2-seat')+' table into a table for '+(S.tbl[k]===1?2:4)},
       max:()=>growPick()==null,btn:()=>['Upgrade',money(growCost())],can:()=>growPick()!=null&&S.cash>=growCost(),
       buy:()=>{const k=growPick();if(k==null||S.cash<growCost())return;S.cash-=growCost();S.tbl[k]=S.tbl[k]===1?2:4;blip(780,.1)}});
-    if(hasBar())R.push({ico:'🍸',badge:()=>S.bar+'/'+MAXBAR,name:()=>LV().bar+' Stools',sub:()=>'A long counter where solo customers sit, so your tables stay free for groups',
-      max:()=>S.bar>=MAXBAR,btn:()=>['Add stool',money(barCost())],can:()=>S.bar<MAXBAR&&S.cash>=barCost(),buy:()=>{if(S.bar>=MAXBAR||S.cash<barCost())return;S.cash-=barCost();S.bar++;fit();blip(780,.1);if(S.bar===1)Wallet.toast('🍸 '+LV().bar+' open! Solo customers will sit here')}});
+    if(hasBar())R.push({ico:'🍸',badge:()=>S.bar+'/'+maxBar(),name:()=>LV().bar+' Stools',sub:()=>'A long counter where solo customers sit, so your tables stay free for groups',
+      max:()=>S.bar>=maxBar(),btn:()=>['Add stool',money(barCost())],can:()=>S.bar<maxBar()&&S.cash>=barCost(),buy:()=>{if(S.bar>=maxBar()||S.cash<barCost())return;S.cash-=barCost();S.bar++;fit();blip(780,.1);if(S.bar===1)Wallet.toast('🍸 '+LV().bar+' open! Solo customers will sit here')}});
     if(hasTO())R.push(expRow('🪟','Take-out Window','win',()=>MAXWIN,winCost,()=>S.win?S.win+' window'+(S.win>1?'s':'')+' serving grab-and-go customers who never need a table':'Grab-and-go customers order at the window and leave with a bag: no table needed','Take-out window open! Grab-and-go customers are on their way'));
     if(isCounter())R.push(cntRow('🧾','Registers','regs',()=>MAXREG,regCost,()=>'Customers order and pay here before they sit. More registers, shorter line','Another register open!'));
     if(isOutdoor())R.push(cntRow('⛱️','Umbrellas','umb',()=>umbMax(LV()),umbCost,()=>'When it rains, only tables with an umbrella can seat people · '+(S.umb||0)+' covered','Umbrella up!'));
     if(hasDelivery())R.push(cntRow('🛵','Delivery Drivers','drivers',()=>MAXDRV,driverCost,()=>'Phone orders get cooked, then a driver takes them out. They pay 25% extra, but cancel if they wait too long','Driver hired! Deliveries are going out'));
-    if(hasDirt())R.push({ico:'🧽',badge:()=>(S.bussers||0)+'/'+capBus(LV()),name:()=>'Bussers',sub:()=>'Clear dirty tables fast so the next party can sit. Without them your waiters do it, slowly',
+    if(hasDirt())R.push({ico:'🧽',badge:()=>(S.bussers||0)+'/'+capBus(LV()),name:()=>'Bussers',sub:()=>'Clear dirty tables fast so the next party can sit. Without them '+(isCounter()?'tables sit dirty for a while':'your waiters do it, slowly'),
       max:()=>(S.bussers||0)>=capBus(LV()),btn:()=>['Hire',money(busserCost(S.bussers||0))],can:()=>(S.bussers||0)<capBus(LV())&&S.cash>=busserCost(S.bussers||0),
       buy:()=>{const n=S.bussers||0;if(n>=capBus(LV())||S.cash<busserCost(n))return;S.cash-=busserCost(n);S.bussers=n+1;blip(780,.1);if(!n)Wallet.toast('🧽 Busser hired! Dirty tables get cleared fast')}});
-    R.push(staffRow('🤵','Waiters',()=>S.waiters,MAXWAIT_,()=>waiterCost(S.waiters),()=>'Take orders and carry food',()=>{S.waiters++}));
-    R.push({ico:'📱',badge:null,name:()=>'Wireless Ordering',sub:()=>S.tablet?'Orders go straight to the kitchen the moment they are taken':'Waiters have to walk every ticket to the kitchen. Tablets send it instantly',
+    if(!isCounter())R.push(staffRow('🤵','Waiters',()=>S.waiters,MAXWAIT_,()=>waiterCost(S.waiters),()=>'Take orders and carry food',()=>{S.waiters++}));
+    if(!isCounter())R.push({ico:'📱',badge:null,name:()=>'Wireless Ordering',sub:()=>S.tablet?'Orders go straight to the kitchen the moment they are taken':'Waiters have to walk every ticket to the kitchen. Tablets send it instantly',
       max:()=>!!S.tablet,btn:()=>['Buy',money(tabletCost())],can:()=>!S.tablet&&S.cash>=tabletCost(),buy:()=>{if(S.tablet||S.cash<tabletCost())return;S.cash-=tabletCost();S.tablet=1;blip(990,.15);Wallet.toast('📱 Wireless ordering! Tickets go straight to the kitchen')}});
-    R.push(levelRow('👟','Staff Training','train',()=>CAP('train'),trainCost,()=>'Waiters move '+Math.round(S.train*14)+'% faster'));
+    R.push(levelRow('👟','Staff Training','train',()=>CAP('train'),trainCost,()=>(isCounter()?'Registers, windows and bussers work ':'Waiters move ')+Math.round(S.train*15)+'% faster'));
     R.push(levelRow('🪧','Neon Sign','sign',()=>CAP('sign'),signCost,()=>'A customer about every '+arriveEvery().toFixed(1)+'s'));
   }
   return R}
@@ -869,17 +939,17 @@ function affordable(t){return rowsFor(t).some(r=>r.can&&r.can())}
 function maxList(){const L=LV(),c=L.caps,a=[],it=(i,n,cur,max,h)=>a.push({i,n,cur:Math.min(cur,max),max,ok:cur>=max,t:i+' '+n+' '+Math.min(cur,max)+'/'+max,h});
   const spots=spotsOf(L).filter(q=>!q.block).length;
   MENU.forEach((m,i)=>it(m.icon,m.name+' level',S.lv[i],c.dish,owned(i)?'':'Buy the '+m.eq+' in the Kitchen tab first'));
-  it('🧱','Dining room rows',S.rows,L.rmax);
+  it('🧱','Dining room rows',S.rows,L.rmax);if(L.patio)it('🌿','Open the '+(L.patio.name||'patio'),S.patio?1:0,1,S.rows<L.rmax?'Expand the dining room all the way first':'');
   it('🪑','Tables',S.rows>=L.rmax?tableCount():Math.min(tableCount(),spots-1),spots,S.rows<L.rmax?'Expand the dining room to fit them all':'');
   if(c.kit)it('🏗️','Bigger kitchen',S.kit,c.kit);
   it('👨‍🍳','Chefs',S.kit>=c.kit?S.chefs:Math.min(S.chefs,capChef(L,c.kit)-1),capChef(L,c.kit),S.kit<c.kit?'Expand the kitchen for more chefs':'');
-  it('🤵','Waiters',S.rows>=L.rmax?S.waiters:Math.min(S.waiters,capWait(L,L.rmax)-1),capWait(L,L.rmax),S.rows<L.rmax?'Expand the dining room for more waiters':'');
+  if(!L.counter)it('🤵','Waiters',S.rows>=L.rmax?S.waiters:Math.min(S.waiters,capWait(L,L.rmax)-1),capWait(L,L.rmax),S.rows<L.rmax?'Expand the dining room for more waiters':'');
   if(dirtLv(L))it('🧽','Bussers',S.bussers||0,capBus(L));
   if(L.counter)it('🧾','Registers',S.regs||1,MAXREG);if(L.oven)it(L.oven[3],'Bigger '+L.oven[2],S.oven||0,MAXOVEN);if(L.delivery)it('🛵','Delivery drivers',S.drivers||0,MAXDRV);if(L.outdoor)it('⛱️','Umbrellas',S.umb||0,umbMax(L));
   it('🔪','Sharper knives',S.knife,c.knife);it('👟','Staff training',S.train,c.train);it('🪧','Neon sign',S.sign,c.sign);
   if(L.mix[2]>0){const ct=ctList();it('🍻','Community table seats',ct.length?Math.min(...ct.map(ctSeats)):0,CT_MAX,ct.length?'':nextSlot()==null?'No free spot: tap a table to remove it, then buy one':'Buy one in the Dining room tab')}
-  it('📱','Wireless ordering',S.tablet?1:0,1);
-  if(L.bar)it('🍸',L.bar+' stools',S.bar||0,MAXBAR);
+  if(!L.counter)it('📱','Wireless ordering',S.tablet?1:0,1);
+  if(L.bar)it('🍸',L.bar+' stools',S.bar||0,L.barMax||6);
   if(L.takeout)it('🪟','Take-out windows',S.win||0,MAXWIN);
   return a}
 const beaten=()=>S.earn>=LV().target&&maxList().every(x=>x.ok);
@@ -908,7 +978,7 @@ $('gClaim').onclick=showWin;
 $('bStay').onclick=()=>{$('lvlO').hidden=true};
 $('bWinAd').onclick=()=>{const n=winPay;if(!n)return;$('bWinAd').disabled=true;Wallet.watchAd(()=>{Wallet.add(n);winPay=0;$('wCoins').textContent='+'+(n*2);$('bWinAd').textContent='✅ Doubled!';blip(1320,.15)})};
 function carry(){return {winSeen:0,seen:1,mute:S.mute,happy:S.happy,speed:S.speed,rush:S.rush,served:S.served,life:S.life,paid:S.paid,maxLevel:S.maxLevel,rate:0}}
-function goLevel(g){S=Object.assign(fresh(g),carry());useLevel();custs=[];orders=[];waiters=[];chefs=[];bussers=[];dirt=[];drivers=[];incomeWin=[];document.querySelectorAll('.ovl').forEach(o=>o.hidden=true);fit();save();setTab('menu');
+function goLevel(g){S=Object.assign(fresh(g),carry());useLevel();custs=[];orders=[];waiters=[];chefs=[];bussers=[];dirt=[];drivers=[];winStaff=[];incomeWin=[];document.querySelectorAll('.ovl').forEach(o=>o.hidden=true);fit();save();setTab('menu');
   Wallet.toast('🍽️ Welcome to '+LV().name+'!')}
 $('bNext').onclick=()=>goLevel(S.level+1);
 // ---------- region map ----------
@@ -988,15 +1058,15 @@ function ui(force){
     else if(phoneReady>=1&&!(S.drivers||0))tip='🛵 Delivery orders are waiting: hire a driver';
     else if(phoneReady>=2)tip=(S.drivers||0)<MAXDRV?'🛵 Deliveries are piling up: hire another driver':'🛵 Deliveries are piling up: train your staff';
     else if(isOutdoor()&&wx.on&&line>=2)tip='🌧️ Rain! Put umbrellas on more tables so people can sit';
-    else if(wants>=2)tip='☕ Customers want refills: hire a waiter or they leave grumpy';
+    else if(wants>=2)tip=refIco()+' Customers want refills: hire a waiter or they leave grumpy';
     else if(wait>=2&&busy>=S.chefs)tip=S.chefs<MAXCHEF_()?'👨‍🍳 Kitchen is backed up: hire another chef or buy Sharper Knives':'👨‍🍳 Kitchen is backed up: expand the kitchen for more chefs';
     else if(walking>=2&&!S.tablet)tip='📝 Waiters are busy walking tickets to the kitchen: buy 📱 Wireless Ordering';
-    else if(ready+toOrder>=3)tip='🤵 Waiters can\'t keep up: hire a waiter or train your staff';
+    else if(!isCounter()&&ready+toOrder>=3)tip='🤵 Waiters can\'t keep up: hire a waiter or train your staff';
     else if(dirty>=2&&line>=1)tip=(S.bussers||0)<capBus(LV())?'🧽 Dirty tables are keeping people waiting: hire a busser':'🧽 Dirty tables are piling up: train your staff to clean faster';
     else if(plate>=2&&busy>=S.chefs)tip='🛎️ Chefs spend time carrying plates to the pass: hire another chef';
     else if(line>=3)tip='🚪 People are waiting at the door: add tables'+(LV().mix[2]>0?' (some groups need a table for 4)':'');
     const h=(cls,t)=>'<span'+(cls?' class="hot"':'')+'>'+t+'</span>';
-    const html=(S.tablet?'':h(walking>=2,'📝 '+walking+' tickets out'))+h(wait>=2,'🧾 '+cook+' in kitchen')+(isCounter()?h(regQ>=3,'🧾 '+regQ+' at register'):'')+(hasDelivery()?h(phoneReady>=2,'📞 '+phone+' delivery'):'')+(hasRefill()?h(wants>=2,'☕ '+wants+' refills'):'')+(isOutdoor()?h(wx.on,wx.on?'🌧️ Raining':'☀️ Sunny'):'')+(hasWaves()?h(wave.on,wave.on?LV().waves[0]+' Rush!':LV().waves[0]+' Rush in '+Math.ceil(wave.t)+'s'):'')+h(0,'👨‍🍳 '+busy+'/'+S.chefs+' cooking')+(bigK()?h(plate>=2,'🛎️ '+plate+' to the pass'):'')+h(wbusy>=S.waiters&&ready+toOrder>=2,'🤵 '+wbusy+'/'+S.waiters+' serving')+h(ready>=2,'🍽️ '+ready+' ready')+h(toOrder>=2,'✋ '+toOrder+' to order')+(hasDirt()?h(dirty>=2,'🧽 '+dirty+' dirty'):'')+h(line>=3,'🚪 '+line+' in line')+(tip?'<span class="tip">'+tip+'</span>':'<span class="tip calm">✅ No bottlenecks right now</span>');
+    const html=(S.tablet||isCounter()?'':h(walking>=2,'📝 '+walking+' tickets out'))+h(wait>=2,'🧾 '+cook+' in kitchen')+(isCounter()?h(regQ>=3,'🧾 '+regQ+' at register'):'')+(hasDelivery()?h(phoneReady>=2,'📞 '+phone+' delivery'):'')+(hasRefill()?h(wants>=2,refIco()+' '+wants+' refills'):'')+(isOutdoor()?h(wx.on,wx.on?'🌧️ Raining':'☀️ Sunny'):'')+(hasWaves()?h(wave.on,wave.on?LV().waves[0]+' Rush!':LV().waves[0]+' Rush in '+Math.ceil(wave.t)+'s'):'')+h(0,'👨‍🍳 '+busy+'/'+S.chefs+' cooking')+(bigK()?h(plate>=2,'🛎️ '+plate+' to the pass'):'')+(isCounter()?h(0,'🙋 '+custs.filter(c=>c.st==='fetch'||c.st==='back').length+' picking up'):h(wbusy>=S.waiters&&ready+toOrder>=2,'🤵 '+wbusy+'/'+S.waiters+' serving'))+h(ready>=2,'🍽️ '+ready+' ready')+h(toOrder>=2,'✋ '+toOrder+' to order')+(hasDirt()?h(dirty>=2,'🧽 '+dirty+' dirty'):'')+h(line>=3,'🚪 '+line+' in line')+(tip?'<span class="tip">'+tip+'</span>':'<span class="tip calm">✅ No bottlenecks right now</span>');
     if($('flow').innerHTML!==html)$('flow').innerHTML=html}
   const act=BOOSTS.filter(b=>S[b.k]>0);
   $('happy').textContent=act.map(b=>b.ico+' '+b.name+' '+dur(S[b.k])).join(' · ');
