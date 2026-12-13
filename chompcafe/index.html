@@ -75,6 +75,18 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
 .bx .bd b{color:var(--coin)}
 .bx .bb{grid-column:1/-1;display:flex;gap:6px}
 .bx .bb button{flex:1;min-height:40px;font-size:14px}
+.card.win{text-align:center}
+.trophy{font-size:56px;line-height:1;animation:pop .6s ease-out}
+@keyframes pop{0%{transform:scale(.2)}70%{transform:scale(1.2)}100%{transform:scale(1)}}
+.prize{background:linear-gradient(180deg,#3a2f17,#2a2444);border:1px solid #6d5a1a;border-radius:16px;padding:10px;margin:0 0 12px}
+.prize .pc{font:400 40px/1.1 'Lilita One',sans-serif;color:var(--coin)}
+.prize .pl{color:var(--dim);font-size:13px;margin-bottom:8px}
+.prize button{width:100%}
+.nxt{margin:0 0 8px!important;color:var(--ink)!important;font-weight:800}
+.nextcard{display:flex;align-items:center;gap:12px;background:#0003;border-radius:14px;padding:10px 12px;margin-bottom:10px;text-align:left}
+.nextcard .ni{font-size:40px}.nextcard .nn{font:400 22px/1.1 'Lilita One',sans-serif;color:var(--acc)}.nextcard .nm{font-size:20px;letter-spacing:2px}
+.card.win .how li{font-size:14px;padding:6px 10px}
+button.bigb{min-height:54px;font-size:19px;width:100%}
 .foot{text-align:center;color:var(--dim);font-size:13px}
 .foot button{min-height:34px;font-size:13px;background:none}
 @media (max-width:400px){h1{font-size:22px}.it{grid-template-columns:44px 1fr auto}.it .ico{width:44px;height:44px;font-size:23px}.it button{min-width:84px;padding:4px 8px}}
@@ -136,11 +148,16 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
   <div class="btns"><button id="bBoostNo">Close</button></div>
 </div></div>
 
-<div class="ovl" id="lvlO" hidden><div class="card">
-  <h2>🏆 Level complete!</h2>
-  <p id="lvlT"></p>
+<div class="ovl" id="lvlO" hidden><div class="card win">
+  <div class="trophy">🏆</div>
+  <h2 id="wTitle">You won!</h2>
+  <p id="wSub"></p>
+  <div class="prize" id="wPrize"><div class="pc">🪙 <span id="wCoins">+0</span></div><div class="pl">arcade coins</div>
+    <button class="cn" id="bWinAd">▶ Watch ad: ×2 coins</button></div>
+  <p id="lvlT" class="nxt"></p>
+  <div class="nextcard"><div class="ni" id="nIco">🍔</div><div class="nt"><div class="nn" id="nName"></div><div class="nm" id="nMenu"></div></div></div>
   <ul class="how" id="lvlL"></ul>
-  <div class="btns"><button class="go" id="bNext">Open it</button></div>
+  <div class="btns"><button class="go bigb" id="bNext">Let's go! ▶</button><button id="bStay" style="background:none;border:0;min-height:34px;font-size:13px;color:var(--dim)">Stay here a little longer</button></div>
 </div></div>
 
 <div class="ovl" id="mapO" hidden><div class="card">
@@ -551,13 +568,22 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.data
 function affordable(t){return rowsFor(t).some(r=>r.can&&r.can())}
 
 // ---------- levels ----------
-$('gClaim').onclick=()=>{if(S.earn<LV().target)return;const pay=levelPay(S.level),nx=level(S.level+1),rg=regionOf(S.level),last=S.level===rg.end;
-  if(!S.paid[S.level]){S.paid[S.level]=1;Wallet.award(pay,'beat '+LV().name)}else Wallet.toast('🏆 Beaten again! Coins already paid');S.maxLevel=Math.max(S.maxLevel,S.level+1);save();blip(990,.15);setTimeout(()=>blip(1320,.2),120);
-  $('lvlT').textContent=last?'🎉 You beat the whole '+rg.R.ico+' '+rg.R.name+' region! New region unlocked: '+regionOf(S.level+1).R.ico+' '+regionOf(S.level+1).R.name+'. First stop: '+nx.name+'.':'You beat '+LV().name+'! Next up in '+rg.R.ico+' '+rg.R.name+': '+nx.name+'.';
-  $('lvlL').innerHTML='<li>🎯 Earn <b>'+money(nx.target)+'</b> there to win the next level</li><li>👥 Crowd: <b>'+mixText(nx)+'</b>. Buy the right tables for them</li>'+
-    '<li>🗺️ A bigger layout: up to '+(nx.rmax*nx.cols-nx.block.length)+' tables'+(nx.block.length?', with '+nx.deco+' in the way':'')+'</li><li>⭐ Your reputation grows: every dish sells for <b>'+Math.round((rep()+.1-1)*100)+'%</b> more</li><li>💵 You start with <b>'+money(Math.round(LV().target*.05))+'</b></li>';
-  $('lvlL').insertAdjacentHTML('afterbegin','<li>'+nx.ico+' New menu: <b>'+nx.menu.map(m=>m[1]).join(' ')+'</b></li>');$('bNext').textContent='Open '+nx.name;$('lvlO').hidden=false};
-function carry(){return {seen:1,mute:S.mute,happy:S.happy,speed:S.speed,rush:S.rush,served:S.served,life:S.life,paid:S.paid,maxLevel:S.maxLevel,rate:0}}
+let winPay=0;
+function showWin(){if(S.earn<LV().target||!$('lvlO').hidden)return;const pay=levelPay(S.level),nx=level(S.level+1),rg=regionOf(S.level),last=S.level===rg.end,nrg=regionOf(S.level+1);
+  const first=!S.paid[S.level];winPay=first?pay:0;
+  if(first){S.paid[S.level]=1;Wallet.add(pay)}S.maxLevel=Math.max(S.maxLevel,S.level+1);save();blip(990,.12);setTimeout(()=>blip(1320,.2),120);setTimeout(()=>blip(1760,.25),260);
+  $('wTitle').textContent=last?'Region beaten!':'You won!';
+  $('wSub').textContent=last?'You beat '+LV().name+' and the whole '+rg.R.ico+' '+rg.R.name+' region!':'You beat '+LV().ico+' '+LV().name+'!';
+  $('wPrize').hidden=!first;$('wCoins').textContent='+'+pay;$('bWinAd').hidden=!first;$('bWinAd').disabled=false;$('bWinAd').textContent='▶ Watch ad: ×2 coins';
+  $('lvlT').textContent=last?'New region unlocked: '+nrg.R.ico+' '+nrg.R.name+'! Your next restaurant:':'On to the next restaurant'+(first?'':' (coins were paid the first time you beat this one)')+':';
+  $('nIco').textContent=nx.ico;$('nName').textContent=nx.name;$('nMenu').textContent=nx.menu.map(m=>m[1]).join(' ');
+  $('lvlL').innerHTML='<li>🎯 Earn <b>'+money(nx.target)+'</b> there to win</li><li>👥 Crowd: <b>'+mixText(nx)+'</b></li>'+
+    (nx.takeout?'<li>🪟 Fast food: you can add take-out windows</li>':'')+'<li>⭐ Every dish sells for <b>'+Math.round((rep()+.1-1)*100)+'%</b> more · 💵 start with <b>'+money(Math.round(LV().target*.05))+'</b></li>';
+  $('bNext').textContent="Let's go! ▶";$('lvlO').hidden=false}
+$('gClaim').onclick=showWin;
+$('bStay').onclick=()=>{$('lvlO').hidden=true};
+$('bWinAd').onclick=()=>{const n=winPay;if(!n)return;$('bWinAd').disabled=true;Wallet.watchAd(()=>{Wallet.add(n);winPay=0;$('wCoins').textContent='+'+(n*2);$('bWinAd').textContent='✅ Doubled!';blip(1320,.15)})};
+function carry(){return {winSeen:0,seen:1,mute:S.mute,happy:S.happy,speed:S.speed,rush:S.rush,served:S.served,life:S.life,paid:S.paid,maxLevel:S.maxLevel,rate:0}}
 function goLevel(g){S=Object.assign(fresh(g),carry());useLevel();custs=[];orders=[];waiters=[];chefs=[];incomeWin=[];document.querySelectorAll('.ovl').forEach(o=>o.hidden=true);fit();save();setTab('menu');
   Wallet.toast('🍽️ Welcome to '+LV().name+'!')}
 $('bNext').onclick=()=>goLevel(S.level+1);
@@ -638,6 +664,7 @@ function ui(force){
   const rg=regionOf(S.level);$('gLv').textContent=rg.R.ico+' '+rg.R.name.toUpperCase()+' '+(S.level-rg.start+1)+'/'+(rg.end-rg.start+1)+' · '+L.ico+' '+L.name.toUpperCase()+(S.paid[S.level]?'':' · 🪙 '+levelPay(S.level));
   $('gDesc').textContent=gp>=1?'Level beaten! Tap Win to collect':'Earn '+money(L.target)+' here · '+money(S.earn)+' so far';
   $('gBar').style.width=(gp*100)+'%';$('gClaim').disabled=gp<1;
+  if(gp>=1&&S.seen&&!S.winSeen&&document.querySelectorAll('.ovl:not([hidden])').length===0){S.winSeen=1;showWin()}
   for(const r of rows){const e=r.el,mx=r.max&&r.max();
     if(e.n)e.n.textContent=r.badge();e.nm.textContent=r.name();e.sb.innerHTML=r.sub();
     e.d.classList.toggle('lock',!!(r.lock&&r.lock()));e.d.classList.toggle('max',!!mx);
