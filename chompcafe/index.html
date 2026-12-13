@@ -32,6 +32,18 @@ button.go{background:var(--acc);color:#2a1100;border-color:var(--acc)}
 button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
 .goal{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#3a2f17,#2a2444);border:1px solid #6d5a1a;border-radius:16px;padding:7px 10px}
 .goal .gt{flex:1}
+#gGoals{background:#ffffff1a;border:1px solid #ffd23f88;color:var(--coin);min-height:44px;padding:4px 10px;font-size:14px}
+.gls{display:grid;gap:7px;margin:0 0 12px;text-align:left;max-height:56vh;overflow:auto;padding-right:2px}
+.gl{display:grid;grid-template-columns:30px 1fr auto;gap:2px 8px;align-items:center;background:#0003;border-radius:12px;padding:7px 10px}
+.gl .gi{font-size:22px;text-align:center;grid-row:span 2}
+.gl .gn{font-weight:800;font-size:14px;line-height:1.15}
+.gl .gv{font:400 14px 'Lilita One',sans-serif;color:var(--dim);white-space:nowrap}
+.gl.ok .gv{color:#69db7c}
+.gl .bar{grid-column:2/-1;margin-top:2px}
+.gl.ok .bar i{background:#40c057}
+.gl .gh{grid-column:2/-1;font-size:12px;color:var(--dim)}
+.gsum{background:#0003;border-radius:12px;padding:8px 12px;margin:0 0 10px;text-align:left}
+.gsum .bar{height:12px}
 .goal .lv{font:400 13px 'Lilita One',sans-serif;color:var(--coin);letter-spacing:.5px}
 .goal .gd{font-weight:800;font-size:15px}
 .bar{height:8px;border-radius:99px;background:#0006;overflow:hidden;margin-top:4px}
@@ -115,7 +127,8 @@ button.bigb{min-height:54px;font-size:19px;width:100%}
       <div class="gd" id="gDesc">…</div>
       <div class="bar"><i id="gBar"></i></div>
     </div>
-    <button class="cn" id="gClaim" disabled>Win!</button>
+    <button class="cn" id="gGoals">🎯 Goals</button>
+    <button class="cn" id="gClaim" disabled hidden>Win!</button>
   </div>
   <div class="tabs" role="tablist">
     <button data-t="menu" class="on">Menu</button><button data-t="kitchen">Kitchen</button><button data-t="floor">Dining room</button>
@@ -179,9 +192,10 @@ button.bigb{min-height:54px;font-size:19px;width:100%}
 </div></div>
 
 <div class="ovl" id="todoO" hidden><div class="card">
-  <h2>🔧 To beat this level</h2>
-  <p>Earn the money target <b>and</b> max out everything in this restaurant.</p>
-  <ul class="how" id="todoL"></ul>
+  <h2 id="todoH">🎯 Goals</h2>
+  <p>Hit every goal below to beat this restaurant: earn the money target <b>and</b> max out everything.</p>
+  <div class="gsum"><div class="gn" id="todoS"></div><div class="bar"><i id="todoB"></i></div></div>
+  <div class="gls" id="todoL"></div>
   <div class="btns"><button id="bTodoNo">Close</button></div>
 </div></div>
 
@@ -665,22 +679,29 @@ function affordable(t){return rowsFor(t).some(r=>r.can&&r.can())}
 
 // ---------- levels ----------
 // everything that has to be maxed out (along with the money target) to beat this restaurant
-function maxList(){const L=LV(),c=L.caps,a=[];
-  MENU.forEach((m,i)=>a.push({t:m.icon+' '+m.name+(owned(i)?' Lv '+S.lv[i]+'/'+c.dish:' (buy the '+m.eq+')'),ok:S.lv[i]>=c.dish}));
-  a.push({t:'🧱 Dining room '+S.rows+'/'+L.rmax+' rows',ok:S.rows>=L.rmax});
-  a.push({t:'🪑 Tables '+tableCount()+'/'+maxTables()+' spots',ok:S.rows>=L.rmax&&tableCount()>=maxTables()});
-  if(c.kit)a.push({t:'🏗️ Kitchen '+S.kit+'/'+c.kit,ok:S.kit>=c.kit});
-  a.push({t:'👨‍🍳 Chefs '+S.chefs+'/'+capChef(L,c.kit),ok:S.kit>=c.kit&&S.chefs>=capChef(L,c.kit)});
-  a.push({t:'🤵 Waiters '+S.waiters+'/'+capWait(L,L.rmax),ok:S.rows>=L.rmax&&S.waiters>=capWait(L,L.rmax)});
-  a.push({t:'🔪 Knives Lv '+S.knife+'/'+c.knife,ok:S.knife>=c.knife},{t:'👟 Training Lv '+S.train+'/'+c.train,ok:S.train>=c.train},{t:'🪧 Sign Lv '+S.sign+'/'+c.sign,ok:S.sign>=c.sign});
-  if(L.mix[2]>0){const ct=ctList(),full=ct.filter(k=>ctSeats(k)>=CT_MAX).length;a.push({t:'🍻 Community table at '+CT_MAX+' seats'+(ct.length?' ('+ct.map(ctSeats).join(', ')+')':nextSlot()==null?" (no free spot: tap a table to remove it, then buy one)":' (buy one)'),ok:ct.length>0&&full===ct.length})}
-  a.push({t:'📱 Wireless Ordering',ok:!!S.tablet});
-  if(L.bar)a.push({t:'🍸 '+L.bar+' stools '+(S.bar||0)+'/'+MAXBAR,ok:S.bar>=MAXBAR});
-  if(L.takeout)a.push({t:'🪟 Take-out windows '+(S.win||0)+'/'+MAXWIN,ok:S.win>=MAXWIN});
+function maxList(){const L=LV(),c=L.caps,a=[],it=(i,n,cur,max,h)=>a.push({i,n,cur:Math.min(cur,max),max,ok:cur>=max,t:i+' '+n+' '+Math.min(cur,max)+'/'+max,h});
+  const spots=L.rmax*L.cols-L.block.filter(b=>b<L.rmax*L.cols).length;
+  MENU.forEach((m,i)=>it(m.icon,m.name+' level',S.lv[i],c.dish,owned(i)?'':'Buy the '+m.eq+' in the Kitchen tab first'));
+  it('🧱','Dining room rows',S.rows,L.rmax);
+  it('🪑','Tables',S.rows>=L.rmax?tableCount():Math.min(tableCount(),spots-1),spots,S.rows<L.rmax?'Expand the dining room to fit them all':'');
+  if(c.kit)it('🏗️','Bigger kitchen',S.kit,c.kit);
+  it('👨‍🍳','Chefs',S.kit>=c.kit?S.chefs:Math.min(S.chefs,capChef(L,c.kit)-1),capChef(L,c.kit),S.kit<c.kit?'Expand the kitchen for more chefs':'');
+  it('🤵','Waiters',S.rows>=L.rmax?S.waiters:Math.min(S.waiters,capWait(L,L.rmax)-1),capWait(L,L.rmax),S.rows<L.rmax?'Expand the dining room for more waiters':'');
+  it('🔪','Sharper knives',S.knife,c.knife);it('👟','Staff training',S.train,c.train);it('🪧','Neon sign',S.sign,c.sign);
+  if(L.mix[2]>0){const ct=ctList();it('🍻','Community table seats',ct.length?Math.min(...ct.map(ctSeats)):0,CT_MAX,ct.length?'':nextSlot()==null?'No free spot: tap a table to remove it, then buy one':'Buy one in the Dining room tab')}
+  it('📱','Wireless ordering',S.tablet?1:0,1);
+  if(L.bar)it('🍸',L.bar+' stools',S.bar||0,MAXBAR);
+  if(L.takeout)it('🪟','Take-out windows',S.win||0,MAXWIN);
   return a}
 const beaten=()=>S.earn>=LV().target&&maxList().every(x=>x.ok);
-$('goalBox').onclick=e=>{if(e.target.closest('button'))return;const a=maxList();
-  $('todoL').innerHTML=(S.earn>=LV().target?'<li>✅ Earn '+money(LV().target)+'</li>':'<li>⬜ Earn '+money(LV().target)+' <b>('+money(S.earn)+' so far)</b></li>')+a.map(x=>'<li>'+(x.ok?'✅ ':'⬜ ')+x.t+'</li>').join('');$('todoO').hidden=false};
+function goalsHTML(){const L=LV(),a=maxList(),mp=Math.min(1,S.earn/L.target),done=a.filter(x=>x.ok).length+(mp>=1?1:0),tot=a.length+1;
+  $('todoH').textContent='🎯 Goals: '+L.name;$('todoS').textContent=(done===tot?'✅ All done! Tap Win to collect':done+' of '+tot+' goals done');$('todoB').style.width=(done/tot*100)+'%';
+  const row=(i,n,v,p,ok,h)=>'<div class="gl'+(ok?' ok':'')+'"><div class="gi">'+(ok?'✅':i)+'</div><div class="gn">'+n+'</div><div class="gv">'+v+'</div><div class="bar"><i style="width:'+(p*100).toFixed(1)+'%"></i></div>'+(h&&!ok?'<div class="gh">'+h+'</div>':'')+'</div>';
+  // unfinished goals first so the list shows what is left
+  const items=a.map(x=>({ok:x.ok,h:row(x.i,x.n,x.max===1?(x.ok?'Done':'Not yet'):x.cur+' / '+x.max,x.cur/x.max,x.ok,x.h)}));
+  items.unshift({ok:mp>=1,h:row('💰','Earn the money target',money(Math.min(S.earn,L.target))+' / '+money(L.target),mp,mp>=1,'Money earned in this restaurant')});
+  $('todoL').innerHTML=items.filter(x=>!x.ok).concat(items.filter(x=>x.ok)).map(x=>x.h).join('')}
+$('goalBox').onclick=e=>{if(e.target.closest('button')&&e.target.id!=='gGoals')return;goalsHTML();$('todoO').hidden=false};
 $('bTodoNo').onclick=()=>$('todoO').hidden=true;
 let winPay=0;
 function showWin(){if(!beaten()||!$('lvlO').hidden)return;const pay=levelPay(S.level),nx=level(S.level+1),rg=regionOf(S.level),last=S.level===rg.end,nrg=regionOf(S.level+1);
@@ -787,7 +808,7 @@ function ui(force){
     e.bd.textContent=e.b.d+(S[e.b.k]>0?' · '+dur(S[e.b.k])+' left':'')+(full?' (max time)':'')}
   const L=LV(),ml=maxList(),md=ml.filter(x=>x.ok).length,mp=Math.min(1,S.earn/L.target),gp=(mp+md/ml.length)/2,won=mp>=1&&md===ml.length;
   const rg=regionOf(S.level);$('gLv').textContent=rg.R.ico+' '+rg.R.name.toUpperCase()+' '+(S.level-rg.start+1)+'/'+(rg.end-rg.start+1)+' · '+L.ico+' '+L.name.toUpperCase()+(S.paid[S.level]?'':' · 🪙 '+levelPay(S.level));
-  $('gDesc').textContent=won?'Level beaten! Tap Win to collect':(mp>=1?'✅ ':'💰 ')+money(S.earn)+' / '+money(L.target)+' · '+(md===ml.length?'✅':'🔧')+' '+md+'/'+ml.length+' maxed · tap for list';
+  $('gDesc').textContent=won?'Level beaten! Tap Win to collect':(mp>=1?'✅ ':'💰 ')+money(S.earn)+' / '+money(L.target)+' · '+(md===ml.length?'✅':'🔧')+' '+md+'/'+ml.length+' maxed';$('gGoals').hidden=won;$('gClaim').hidden=!won;if(!$('todoO').hidden&&!(ui.gt>0&&Date.now()-ui.gt<500)){ui.gt=Date.now();goalsHTML()}
   $('gBar').style.width=(gp*100)+'%';$('gClaim').disabled=!won;
   if(won&&S.seen&&!S.winSeen&&document.querySelectorAll('.ovl:not([hidden])').length===0){S.winSeen=1;showWin()}
   for(const r of rows){const e=r.el,mx=r.max&&r.max();
