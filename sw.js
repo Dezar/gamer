@@ -1,4 +1,4 @@
-const CACHE='arcade-v31';
+const CACHE='arcade-v32';
 const GAMES=['marketacres','brickburst','chompcafe','grandstay','thrillhill','sudsempire','rollingfeast','gridbloom','holdout','lastlight','podhop','ringfort','shardlands','snackstreet','splitlane','sporeline','squadrun','sudoku'];
 const ASSETS=['./','index.html','wallet.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-180.png',...GAMES.map(g=>g+'/index.html'),...GAMES.map(g=>g+'/')];
 // cache:'reload' skips the browser HTTP cache so a new version always gets fresh files

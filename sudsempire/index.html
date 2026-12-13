@@ -334,7 +334,11 @@ function draw(){
   for(let b=0;b<S.bays;b++){const B=bays[b],x=bayX(b)-BAY_W/2;
     if(B.car&&B.car.st==='bay'){cx.fillStyle='#0008';rr(x+4,BAY_BOT-11,BAY_W-8,7,3);cx.fill();cx.fillStyle='#6ee7a0';rr(x+4,BAY_BOT-11,(BAY_W-8)*Math.min(1,B.prog),7,3);cx.fill();
       if(!B.run){const pl=.6+.4*Math.sin(tNow*8);cx.fillStyle='rgba(255,210,63,'+pl+')';rr(x+6,BAY_CY-11,BAY_W-12,22,8);cx.fill();cx.fillStyle='#2a1d00';cx.font='bold 13px system-ui';cx.textAlign='center';cx.fillText('TAP',bayX(b),BAY_CY+5)}}
-    if(b<S.att){cx.font='13px system-ui';cx.textAlign='center';cx.fillText('🧑‍🔧',x+BAY_W-9,BAY_BOT+12)}}
+    if(b<S.att){cx.font='15px system-ui';cx.textAlign='center';
+      // attendant walks up and down beside the car, scrubbing, while it washes; waits at the bay mouth otherwise
+      if(B.run&&B.car){const ph=tNow*2.2+b,ay=BAY_CY+Math.sin(ph)*26,ax=x+BAY_W-6+Math.sin(ph*5)*2;cx.fillText('🧑‍🔧',ax,ay+5);
+        cx.strokeStyle='rgba(160,225,255,.8)';cx.lineWidth=1.5;cx.beginPath();for(let k=0;k<3;k++){cx.moveTo(ax-7,ay-2+k*3);cx.lineTo(ax-16-((tNow*60+k*7)%8),ay-4+k*4)}cx.stroke()}
+      else cx.fillText('🧑‍🔧',x+BAY_W-9,BAY_BOT+12+Math.sin(tNow*3+b)*1.5)}}
   for(const f of tapFx){cx.strokeStyle='rgba(255,255,255,'+f.t+')';cx.lineWidth=2;cx.beginPath();cx.arc(f.x,f.y,18*(1.3-f.t),0,7);cx.stroke()}
 }
 function popAt(lx,ly,txt,vip){if(document.hidden)return;const r=cv.getBoundingClientRect(),p=document.createElement('div');p.className='pop'+(vip?' vip':'');p.textContent=txt;
