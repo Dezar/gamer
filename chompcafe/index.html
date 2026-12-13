@@ -296,16 +296,19 @@ const COST={
   up:(base,l)=>base*2.5*Math.pow(1.15,l-1),
   eq:(rel,f,j)=>j<2?0:Math.round(rel*f*20*Math.pow(1.6,j-2)),
   table:(f,n)=>Math.round(f*(n<10?40*Math.pow(1.7,n-2):40*Math.pow(1.7,8)*Math.pow(1.35,n-10))),
-  waiter:(f,n)=>Math.round(f*90*Math.pow(2.2,n-1)),chef:(f,n)=>Math.round(f*140*Math.pow(2.3,n-1)),
+  waiter:(f,n)=>Math.round(f*90*Math.pow(2.2,n-1)),busser:(f,n)=>Math.round(f*70*Math.pow(2.1,n)),chef:(f,n)=>Math.round(f*140*Math.pow(2.3,n-1)),
   sign:(f,l)=>Math.round(f*100*Math.pow(2,l)),train:(f,l)=>Math.round(f*180*Math.pow(2,l)),knife:(f,l)=>Math.round(f*220*Math.pow(2,l)),
   row:(f,k)=>Math.round(f*350*Math.pow(3,k)),kit:(f,k)=>Math.round(f*600*Math.pow(3,k)),win:(f,k)=>Math.round(f*250*Math.pow(3,k)),
   bar:(f,k)=>Math.round(f*25*Math.pow(1.6,k)),tablet:f=>Math.round(f*300)};
 const capChef=(L,kit)=>Math.min(12,1+Math.floor(L.menu.length/2)+2*kit+Math.floor(L.lvlIndex/6));
+// bussers clear dirty tables from the Burger Stand on; the big walk-around kitchen starts at Casa Mexicana
+const dirtLv=L=>L.lvlIndex>=3,bigKLv=L=>L.lvlIndex>=10;
+const capBus=L=>dirtLv(L)?Math.min(5,1+Math.floor(L.rmax/2)+Math.floor(L.lvlIndex/8)):0;
 const capWait=(L,rows)=>Math.min(10,rows+1+Math.floor(L.lvlIndex/5));
 const targetCache={};
 function targetFor(L){const i=L.lvlIndex;if(targetCache[i])return targetCache[i];const f=L.f,c=L.caps;let t=0,k;
   L.menu.forEach((m,j)=>{t+=COST.eq(m[4],f,j);for(let l=1;l<c.dish;l++)t+=COST.up(m[4]*f,l)});
-  for(k=1;k<capChef(L,c.kit);k++)t+=COST.chef(f,k);for(k=1;k<capWait(L,L.rmax);k++)t+=COST.waiter(f,k);
+  for(k=1;k<capChef(L,c.kit);k++)t+=COST.chef(f,k);for(k=1;k<capWait(L,L.rmax);k++)t+=COST.waiter(f,k);for(k=0;k<capBus(L);k++)t+=COST.busser(f,k);
   const spots=L.rmax*L.cols-L.block.filter(b=>b<L.rmax*L.cols).length;for(k=L.start.length;k<spots;k++)t+=COST.table(f,k);
   for(k=0;k<L.rmax-L.r0;k++)t+=COST.row(f,k);for(k=0;k<c.kit;k++)t+=COST.kit(f,k);
   for(k=0;k<c.knife;k++)t+=COST.knife(f,k);for(k=0;k<c.train;k++)t+=COST.train(f,k);for(k=0;k<c.sign;k++)t+=COST.sign(f,k);
@@ -330,7 +333,7 @@ function dur(s){s=Math.ceil(s);if(s<60)return s+'s';const m=Math.floor(s/60);if(
 
 // ---------- state ----------
 function fresh(lv=0){const L=level(lv),tbl=[];let k=0;for(const z of L.start){while(L.block.includes(k))k++;tbl[k++]=z}
-  return {level:lv,earn:0,tbl,cash:lv?Math.round(level(lv-1).target*.05):0,life:0,served:0,lv:L.menu.map((m,i)=>i<2?1:0),waiters:1,chefs:1,rows:L.r0,kit:0,win:0,bar:0,tablet:0,lvVer:3,paid:[],maxLevel:lv,sign:0,train:0,knife:0,goal:0,happy:0,speed:0,rush:0,rate:0,last:Date.now(),seen:0,mute:0}}
+  return {level:lv,earn:0,tbl,cash:lv?Math.round(level(lv-1).target*.05):0,life:0,served:0,lv:L.menu.map((m,i)=>i<2?1:0),waiters:1,chefs:1,bussers:0,rows:L.r0,kit:0,win:0,bar:0,tablet:0,lvVer:3,paid:[],maxLevel:lv,sign:0,train:0,knife:0,goal:0,happy:0,speed:0,rush:0,rate:0,last:Date.now(),seen:0,mute:0}}
 let S=fresh();
 try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.lv)){
   if(!Array.isArray(v.tbl)){
@@ -370,7 +373,7 @@ const tableSlots=()=>openSlots().filter(k=>S.tbl[k]);
 const nextSlot=()=>openSlots().find(k=>!S.tbl[k]);
 const sizeCost=z=>tableCost(tableCount())*SIZE_MUL[z];
 const maxTables=()=>openSlots().length,MAXWAIT_=()=>capWait(LV(),S.rows),MAXCHEF_=()=>capChef(LV(),S.kit);
-const waiterCost=n=>COST.waiter(LV().f,n);
+const waiterCost=n=>COST.waiter(LV().f,n),busserCost=n=>COST.busser(LV().f,n),hasDirt=()=>dirtLv(LV()),bigK=()=>bigKLv(LV());
 const chefCost=n=>COST.chef(LV().f,n);
 const signCost=l=>COST.sign(LV().f,l);
 const trainCost=l=>COST.train(LV().f,l);
@@ -392,7 +395,10 @@ function ching(){const t=performance.now();if(t-lastChing<120)return;lastChing=t
 // ---------- scene layout (logical units) ----------
 const W=400;let H=330,PASS_Y=96,DOOR={x:24,y:336};
 // the restaurant view grows as you expand: a taller kitchen and more rows of tables
-function geo(){PASS_Y=96+36*S.kit;H=PASS_Y+62+(S.rows-1)*96+76+(S.win||S.bar?40:0);DOOR={x:24,y:H+6};waiters.forEach((w,k)=>w.home={x:150+k*34-(k>=7?7*34-20:0),y:PASS_Y+22+(k>=7?22:0)});chefs.forEach((c,k)=>c.home=chefHome(k))}
+function geo(){PASS_Y=96+36*S.kit+(bigK()?70:0);H=PASS_Y+62+(S.rows-1)*96+76+(S.win||S.bar?40:0);DOOR={x:24,y:H+6};bussers.forEach((b,k)=>b.home=busHome(k));waiters.forEach((w,k)=>w.home={x:150+k*34-(k>=7?7*34-20:0),y:PASS_Y+22+(k>=7?22:0)});chefs.forEach((c,k)=>c.home=chefHome(k))}
+const busHome=k=>({x:W-18,y:PASS_Y+34+k*26});
+// in the big kitchen plates go out through one pass window in the middle, so chefs have to carry them over
+const PASS_X=200,pickX=o=>bigK()?PASS_X:stationX(o.item);
 const chefHome=k=>({x:60+(k%6)*50+(k>=6?25:0),y:S.kit?62+36*S.kit-(k>=6?0:30):66});
 const tablePos=k=>{if(k>=BAR)return {x:112+(k-BAR)*46,y:H-16};if(k>=TO)return {x:W-50-(k-TO)*90,y:H-16};const c=LV().cols;if(c===3)return {x:130+(k%3)*100,y:PASS_Y+62+Math.floor(k/3)*96};return c===4?{x:104+(k%4)*84,y:PASS_Y+62+Math.floor(k/4)*96}:{x:92+(k%5)*68,y:PASS_Y+62+Math.floor(k/5)*96}};
 const SEATS={1:[[-25,2]],2:[[-25,2],[25,2]],4:[[-27,2],[27,2],[0,-25],[0,30]]};
@@ -403,19 +409,20 @@ const stationX=i=>70+i*46;
 const COLS=['#ff6b6b','#4dabf7','#69db7c','#ffd43b','#da77f2','#ff922b','#38d9a9','#f783ac','#a9e34b','#74c0fc'];
 const SKIN=['#f1c27d','#e0ac69','#c68642','#8d5524','#ffdbac'];
 
-let custs=[],orders=[],waiters=[],chefs=[],pops=[],spawnT=1.5,incomeWin=[],winT=0,winAcc=0;
+let custs=[],orders=[],waiters=[],chefs=[],bussers=[],dirt=[],pops=[],spawnT=1.5,incomeWin=[],winT=0,winAcc=0;
 function syncStaff(){
   while(waiters.length<S.waiters){const k=waiters.length;waiters.push({x:150,y:PASS_Y+22,home:{x:150,y:PASS_Y+22},task:null,ph:0,t:0,dish:null});geo()}
+  while(bussers.length<(S.bussers||0)){const h=busHome(bussers.length);bussers.push({x:h.x,y:h.y,home:h,d:null,t:0})}
   while(chefs.length<S.chefs){const k=chefs.length;const h=chefHome(k);chefs.push({x:h.x,y:h.y,home:h,o:null})}
 }
 const isCT=k=>k>=0&&k<TO&&S.tbl[k]<0,ctSeats=k=>-S.tbl[k];
 const hasCT=()=>LV().mix[2]>0,ctList=()=>tableSlots().filter(isCT);
 // which seats of a community table are taken
-const ctTaken=k=>{const t=new Set();for(const c of custs)if(c.table===k&&c.st!=='leave'&&c.seats)c.seats.forEach(x=>t.add(x));return t};
+const ctTaken=k=>{const t=new Set();for(const d of dirt)if(d.k===k&&d.s)d.s.forEach(x=>t.add(x));for(const c of custs)if(c.table===k&&c.st!=='leave'&&c.seats)c.seats.forEach(x=>t.add(x));return t};
 const ctFree=k=>{const t=ctTaken(k),a=[];for(let i=0;i<ctSeats(k);i++)if(!t.has(i))a.push(i);return a};
 // seats along both long sides, 18px apart
 const ctOff=(n,s)=>{const top=Math.ceil(n/2),bot=n-top;return s<top?[(s-(top-1)/2)*18,-21]:[(s-top-(bot-1)/2)*18,25]};
-const tableBusy=k=>custs.some(c=>c.table===k&&c.st!=='leave');
+const tableBusy=k=>custs.some(c=>c.table===k&&c.st!=='leave')||dirt.some(d=>d.k===k);
 const seated=c=>c.st==='order'||c.st==='wait'||c.st==='eat';
 // ---------- walking around furniture ----------
 // The dining room is a grid of 8px cells. Tables, chairs, the bar and decorations are "blocked": people can step
@@ -486,26 +493,36 @@ function tick(dt){
     }
     if(c.st==='walk'){const p=seatPos(c.table,0,c);if(walkTo(c,p.x,p.y,70,dt)){c.st='order';c.items=Array.from({length:c.n},pickItem);c.t=0}}
     else if(c.st==='order'||c.st==='wait')c.t+=dt;
-    else if(c.st==='eat'){c.t-=dt;if(c.t<=0){pay(c);c.st='leave'}}
+    else if(c.st==='eat'){c.t-=dt;if(c.t<=0){pay(c);c.st='leave';if(hasDirt()&&!c.to&&c.table>=0)dirt.push({k:c.table,s:c.seats||null,w:null,t:0})}}
     else if(c.st==='leave'){if(c.table>=0&&!c.up){const p=seatPos(c.table,0,c);c.x=p.x;c.y=p.y;c.up=1}if(walkTo(c,DOOR.x,DOOR.y+10,80,dt))c.gone=1}
   }
   custs=custs.filter(c=>!c.gone);
   // chefs cook queued orders at the matching station
   for(const ch of chefs){
     if(!ch.o){const o=orders.find(o=>o.st==='q');if(o){o.st='cook';ch.o=o;o.chef=ch}}
-    if(ch.o){const o=ch.o;if(moveTo(ch,stationX(o.item),58,120,dt)){o.prog+=dt/ticketTime(o);if(o.prog>=1){o.st='ready';o.prog=1;ch.o=null;o.chef=null;blip(990,.05)}}}
-    else moveTo(ch,ch.home.x,ch.home.y,90,dt);
+    if(ch.o&&ch.o.st==='plate'){const o=ch.o;if(!orders.includes(o)){ch.o=null}else if(moveTo(ch,PASS_X+(chefs.indexOf(ch)%3-1)*14,PASS_Y-20,80,dt)){o.st='ready';ch.o=null;o.chef=null;blip(990,.05)}}
+    else if(ch.o){const o=ch.o;if(!orders.includes(o)){ch.o=null}else if(moveTo(ch,stationX(o.item),58,bigK()?80:120,dt)){o.prog+=dt/ticketTime(o);if(o.prog>=1){o.prog=1;if(bigK()){o.st='plate'}else{o.st='ready';ch.o=null;o.chef=null;blip(990,.05)}}}}
+    else moveTo(ch,ch.home.x,ch.home.y,bigK()?70:90,dt);
   }
+  // bussers clear dirty tables; with none (or all busy) idle waiters do it, slowly
+  dirt=dirt.filter(d=>d.k>=TO?true:S.tbl[d.k]);
+  const cleanAt=d=>{if(d.k>=TO){const p=tablePos(d.k);return {x:p.x,y:p.y+14}}return waitSpot(d.k,d.s?{seats:d.s}:null)};
+  const cleanStep=(e,sp,secs,dt)=>{const d=e.d;if(!dirt.includes(d)){e.d=null;return}const p=cleanAt(d);
+    if(walkTo(e,p.x,p.y,sp,dt)){d.t+=dt/secs;if(d.t>=1){dirt=dirt.filter(x=>x!==d);e.d=null;blip(520,.04)}}};
+  for(const b of bussers){if(!b.d){const d=dirt.find(d=>!d.w);if(d){d.w=b;b.d=d}}
+    if(b.d)cleanStep(b,walkSpeed()*1.05,1.3/(1+.1*S.train),dt);else walkTo(b,b.home.x,b.home.y,walkSpeed()*.7,dt)}
   // waiters: carry ready food first, then take orders
   const sp=walkSpeed();
   for(const w of waiters){
     if(!w.task){
       const o=orders.find(o=>o.st==='ready'&&!o.w);
       if(o){o.w=w;w.task={k:'deliver',o};w.ph=0}
-      else{const c=custs.find(c=>c.st==='order'&&!c.w);if(c){c.w=w;w.task={k:'take',c};w.ph=0}}
+      else{const c=custs.find(c=>c.st==='order'&&!c.w);if(c){c.w=w;w.task={k:'take',c};w.ph=0}
+        else{const d=dirt.find(d=>!d.w);if(d){d.w=w;w.d=d;w.task={k:'clean'}}}}
     }
     const t=w.task;
     if(!t){walkTo(w,w.home.x,w.home.y,sp*.7,dt);continue}
+    if(t.k==='clean'){if(!w.d){w.task=null;continue}cleanStep(w,sp,3.2,dt);if(!w.d)w.task=null;continue}
     if(t.k==='take'){const c=t.c;
       if(w.ph<2&&c.st!=='order'||w.ph===2&&!c.tk){w.task=null;w.tk=0;continue}
       const p=waitSpot(c.table,c);
@@ -513,10 +530,10 @@ function tick(dt){
       else if(w.ph===1){w.t-=dt;if(w.t<=0){
         // with wireless ordering the ticket reaches the kitchen at once; otherwise the waiter walks it over
         if(S.tablet){placeOrder(c);w.task=null}else{c.st='wait';c.tk=1;w.tk=1;w.ph=2}}}
-      else if(w.ph===2&&walkTo(w,stationX(Math.max(...c.items)),PASS_Y+16,sp,dt)){c.tk=0;w.tk=0;placeOrder(c);w.task=null}
+      else if(w.ph===2&&walkTo(w,bigK()?PASS_X:stationX(Math.max(...c.items)),PASS_Y+16,sp,dt)){c.tk=0;w.tk=0;placeOrder(c);w.task=null}
     }else{const o=t.o;
       if(o.st==='done'){w.task=null;w.dish=null;continue}
-      if(w.ph===0&&walkTo(w,stationX(o.item),PASS_Y+16,sp,dt)){w.ph=1;w.dish=o.item;o.st='carry'}
+      if(w.ph===0&&walkTo(w,pickX(o),PASS_Y+16,sp,dt)){w.ph=1;w.dish=o.item;o.st='carry'}
       else if(w.ph===1){const c=o.c,p=waitSpot(c.table,c);if(walkTo(w,p.x,p.y,sp,dt)){serve(o);w.task=null;w.dish=null}}
     }
   }
@@ -547,7 +564,7 @@ $('bAdNo').onclick=()=>$('adO').hidden=true;
 function help(x,y){
   let best=null,bd=30;
   for(const c of custs){if(c.st==='line'||c.st==='leave')continue;let d=Math.hypot(c.x-x,c.y-6-y);if(seated(c)){const p=tablePos(c.table);d=Math.min(d,Math.hypot(p.x-x,p.y-y)-6)}if(d<bd){bd=d;best=c}}
-  if(!best){const k=tableAt(x,y);if(k!=null)editTable(k);return}const c=best;
+  if(!best){const d=dirt.find(d=>{const p=tablePos(d.k);return Math.hypot(p.x-x,(d.k>=TO?p.y-30:p.y)-y)<30});if(d){dirt=dirt.filter(z=>z!==d);if(d.w)d.w.d=null;pops.push({x,y:y-20,t:0,txt:'✨',em:1});blip(880,.05);return}const k=tableAt(x,y);if(k!=null)editTable(k);return}const c=best;
   if(c.st==='order'){if(c.w){c.w.task=null;c.w=null}placeOrder(c);spark(c,'✍️')}
   else if(c.st==='wait'&&c.tk){const w=waiters.find(w=>w.task&&w.task.c===c);if(w){w.task=null;w.tk=0}c.tk=0;placeOrder(c);spark(c,'📝')}
   else if(c.st==='wait'){const o=orders.find(o=>o.c===c);if(!o)return;
@@ -588,7 +605,10 @@ function draw(){
     if(ch.o){const p=ch.o.prog;ctx.strokeStyle='#ffd23f';ctx.lineWidth=3;ctx.beginPath();ctx.arc(ch.x+13,ch.y-14,5,-Math.PI/2,-Math.PI/2+p*Math.PI*2);ctx.stroke()}}
   // pass counter with ready dishes
   ctx.fillStyle='#c98a4b';ctx.fillRect(48,PASS_Y-8,W-48,14);ctx.fillStyle='#e6a868';ctx.fillRect(48,PASS_Y-8,W-48,4);
-  for(const o of orders)if(o.st==='ready')emo(MENU[o.item].icon,stationX(o.item)+(orders.filter(x=>x.st==='ready'&&x.item===o.item).indexOf(o))*7,PASS_Y-6,15);
+  if(bigK()){ctx.fillStyle='#ffe8a3';rr(PASS_X-34,PASS_Y-10,68,18,5);ctx.fill();ctx.fillStyle='#7a4a1f';ctx.font='800 9px Nunito,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('PASS',PASS_X,PASS_Y+13);emo('🛎️',PASS_X+38,PASS_Y-4,12)}
+  if(bigK()){const rd=orders.filter(o=>o.st==='ready');rd.forEach((o,j)=>emo(MENU[o.item].icon,PASS_X-24+(j%7)*8,PASS_Y-4-Math.floor(j/7)*6,14))}
+  else for(const o of orders)if(o.st==='ready')emo(MENU[o.item].icon,stationX(o.item)+(orders.filter(x=>x.st==='ready'&&x.item===o.item).indexOf(o))*7,PASS_Y-6,15);
+  for(const ch of chefs)if(ch.o&&ch.o.st==='plate')emo(MENU[ch.o.item].icon,ch.x+11,ch.y-4,13);
   // door
   ctx.fillStyle='#22324a';ctx.fillRect(4,H-8,40,8);if(adOn()){ctx.fillStyle='#000a';rr(W-92,PASS_Y+6,84,24,8);ctx.fill();emo('📣',W-78,PASS_Y+18,14);emo(MENU[S.ad.i].icon,W-58,PASS_Y+18,15);ctx.fillStyle='#ffd23f';ctx.font='800 11px Nunito,sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(dur(adLeft()),W-46,PASS_Y+18)}ctx.fillStyle='#7a5a3a';ctx.fillRect(0,PASS_Y-8,46,6);
   // tables
@@ -616,6 +636,10 @@ function draw(){
   for(const c of custs)if(c.st==='eat'&&!c.to&&c.table>=BAR){const p=tablePos(c.table);emo(MENU[c.items[0]].icon,p.x,p.y-30,14)}
   for(const c of custs)if(c.st==='eat'&&!c.to&&c.table<TO&&isCT(c.table)){const p=tablePos(c.table);c.items.forEach((it,i)=>{const o=ctOff(ctSeats(c.table),c.seats[i]);emo(MENU[it].icon,p.x+o[0],p.y+o[1]*.3,11)})}
   for(const c of custs)if(c.st==='eat'&&!c.to&&c.table<TO&&!isCT(c.table)){const p=tablePos(c.table);c.items.forEach((it,i)=>{const o=SEATS[S.tbl[c.table]||1][i]||[0,0];emo(MENU[it].icon,p.x+o[0]*.38,p.y+o[1]*.38,c.n>1?12:16)})}
+  // dirty tables
+  for(const d of dirt){const p=tablePos(d.k);let pts;if(d.k>=TO)pts=[{x:p.x,y:p.y-30}];else if(d.s)pts=d.s.map(i=>{const o=ctOff(ctSeats(d.k),i);return {x:p.x+o[0],y:p.y+o[1]*.3}});else pts=[{x:p.x,y:p.y}];
+    for(const q of pts){ctx.fillStyle='#7a5a3a88';ctx.beginPath();ctx.arc(q.x+5,q.y+4,5,0,7);ctx.fill();emo('🍽️',q.x-2,q.y-1,d.k>=TO||d.s?11:15)}
+    if(d.t>0){const q=pts[0];ctx.strokeStyle='#4dabf7';ctx.lineWidth=3;ctx.beginPath();ctx.arc(q.x,q.y-14,6,-Math.PI/2,-Math.PI/2+d.t*Math.PI*2);ctx.stroke()}}
   // customers
   const order=[...custs].sort((a,b)=>a.y-b.y);
   for(const c of order){const sit=seated(c);
@@ -625,6 +649,9 @@ function draw(){
     else if(c.st==='wait'){bubble(b.x,b.y,c.tk?'📝':MENU[c.items[0]].icon,c.t>14?'#ffd6d6':'#fff3cf');if(c.n>1){ctx.fillStyle='#e8590c';ctx.beginPath();ctx.arc(b.x+13,b.y-11,7,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font='800 10px Nunito,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('×'+c.n,b.x+13,b.y-11)}}
     else if(c.st==='line'&&c.pat<8)bubble(c.x+18,c.y-20,'😠','#ffd6d6');
     else if(c.st==='leave'&&c.mad)emo('💢',c.x+10,c.y-20,12)}
+  // bussers
+  for(const b of bussers){person(b.x,b.y,'#1971c2','#c68642',0);if(b.d)emo('🧽',b.x+11,b.y-6,12);else emo('💤',b.x+12,b.y-20,10)}
+  for(const w of waiters)if(w.task&&w.task.k==='clean')emo('🧽',w.x-11,w.y-6,11);
   // waiters
   for(const w of waiters){person(w.x,w.y,'#222','#e0ac69',0);if(!w.task)emo('💤',w.x+12,w.y-20,10);ctx.fillStyle='#fff';ctx.fillRect(w.x-3,w.y-3,6,9);ctx.fillStyle='#e03131';ctx.fillRect(w.x-3,w.y-4,6,2);
     if(w.dish!=null)emo(MENU[w.dish].icon,w.x+11,w.y-6,14);if(w.tk)emo('📝',w.x+11,w.y-6,13)}
@@ -692,6 +719,9 @@ function rowsFor(t){const R=[];
     if(hasBar())R.push({ico:'🍸',badge:()=>S.bar+'/'+MAXBAR,name:()=>LV().bar+' Stools',sub:()=>'A long counter where solo customers sit, so your tables stay free for groups',
       max:()=>S.bar>=MAXBAR,btn:()=>['Add stool',money(barCost())],can:()=>S.bar<MAXBAR&&S.cash>=barCost(),buy:()=>{if(S.bar>=MAXBAR||S.cash<barCost())return;S.cash-=barCost();S.bar++;fit();blip(780,.1);if(S.bar===1)Wallet.toast('🍸 '+LV().bar+' open! Solo customers will sit here')}});
     if(hasTO())R.push(expRow('🪟','Take-out Window','win',()=>MAXWIN,winCost,()=>S.win?S.win+' window'+(S.win>1?'s':'')+' serving grab-and-go customers who never need a table':'Grab-and-go customers order at the window and leave with a bag: no table needed','Take-out window open! Grab-and-go customers are on their way'));
+    if(hasDirt())R.push({ico:'🧽',badge:()=>(S.bussers||0)+'/'+capBus(LV()),name:()=>'Bussers',sub:()=>'Clear dirty tables fast so the next party can sit. Without them your waiters do it, slowly',
+      max:()=>(S.bussers||0)>=capBus(LV()),btn:()=>['Hire',money(busserCost(S.bussers||0))],can:()=>(S.bussers||0)<capBus(LV())&&S.cash>=busserCost(S.bussers||0),
+      buy:()=>{const n=S.bussers||0;if(n>=capBus(LV())||S.cash<busserCost(n))return;S.cash-=busserCost(n);S.bussers=n+1;blip(780,.1);if(!n)Wallet.toast('🧽 Busser hired! Dirty tables get cleared fast')}});
     R.push(staffRow('🤵','Waiters',()=>S.waiters,MAXWAIT_,()=>waiterCost(S.waiters),()=>'Take orders and carry food',()=>{S.waiters++}));
     R.push({ico:'📱',badge:null,name:()=>'Wireless Ordering',sub:()=>S.tablet?'Orders go straight to the kitchen the moment they are taken':'Waiters have to walk every ticket to the kitchen. Tablets send it instantly',
       max:()=>!!S.tablet,btn:()=>['Buy',money(tabletCost())],can:()=>!S.tablet&&S.cash>=tabletCost(),buy:()=>{if(S.tablet||S.cash<tabletCost())return;S.cash-=tabletCost();S.tablet=1;blip(990,.15);Wallet.toast('📱 Wireless ordering! Tickets go straight to the kitchen')}});
@@ -741,6 +771,7 @@ function maxList(){const L=LV(),c=L.caps,a=[],it=(i,n,cur,max,h)=>a.push({i,n,cu
   if(c.kit)it('🏗️','Bigger kitchen',S.kit,c.kit);
   it('👨‍🍳','Chefs',S.kit>=c.kit?S.chefs:Math.min(S.chefs,capChef(L,c.kit)-1),capChef(L,c.kit),S.kit<c.kit?'Expand the kitchen for more chefs':'');
   it('🤵','Waiters',S.rows>=L.rmax?S.waiters:Math.min(S.waiters,capWait(L,L.rmax)-1),capWait(L,L.rmax),S.rows<L.rmax?'Expand the dining room for more waiters':'');
+  if(dirtLv(L))it('🧽','Bussers',S.bussers||0,capBus(L));
   it('🔪','Sharper knives',S.knife,c.knife);it('👟','Staff training',S.train,c.train);it('🪧','Neon sign',S.sign,c.sign);
   if(L.mix[2]>0){const ct=ctList();it('🍻','Community table seats',ct.length?Math.min(...ct.map(ctSeats)):0,CT_MAX,ct.length?'':nextSlot()==null?'No free spot: tap a table to remove it, then buy one':'Buy one in the Dining room tab')}
   it('📱','Wireless ordering',S.tablet?1:0,1);
@@ -773,7 +804,7 @@ $('gClaim').onclick=showWin;
 $('bStay').onclick=()=>{$('lvlO').hidden=true};
 $('bWinAd').onclick=()=>{const n=winPay;if(!n)return;$('bWinAd').disabled=true;Wallet.watchAd(()=>{Wallet.add(n);winPay=0;$('wCoins').textContent='+'+(n*2);$('bWinAd').textContent='✅ Doubled!';blip(1320,.15)})};
 function carry(){return {winSeen:0,seen:1,mute:S.mute,happy:S.happy,speed:S.speed,rush:S.rush,served:S.served,life:S.life,paid:S.paid,maxLevel:S.maxLevel,rate:0}}
-function goLevel(g){S=Object.assign(fresh(g),carry());useLevel();custs=[];orders=[];waiters=[];chefs=[];incomeWin=[];document.querySelectorAll('.ovl').forEach(o=>o.hidden=true);fit();save();setTab('menu');
+function goLevel(g){S=Object.assign(fresh(g),carry());useLevel();custs=[];orders=[];waiters=[];chefs=[];bussers=[];dirt=[];incomeWin=[];document.querySelectorAll('.ovl').forEach(o=>o.hidden=true);fit();save();setTab('menu');
   Wallet.toast('🍽️ Welcome to '+LV().name+'!')}
 $('bNext').onclick=()=>goLevel(S.level+1);
 // ---------- region map ----------
@@ -845,13 +876,15 @@ function ui(force){
   // where the backlog is: tickets for the kitchen, plates for the waiters, tables waiting to order, people at the door
   {const cook=orders.filter(o=>o.st==='q'||o.st==='cook').length,wait=orders.filter(o=>o.st==='q').length,busy=chefs.filter(c=>c.o).length,wbusy=waiters.filter(w=>w.task).length,
     ready=orders.filter(o=>o.st==='ready').length,toOrder=custs.filter(c=>c.st==='order').length,line=custs.filter(c=>c.st==='line').length;
-    const walking=custs.filter(c=>c.tk).length;
+    const walking=custs.filter(c=>c.tk).length,dirty=dirt.length,plate=orders.filter(o=>o.st==='plate').length,bbusy=bussers.filter(b=>b.d).length;
     let tip='';if(wait>=2&&busy>=S.chefs)tip=S.chefs<MAXCHEF_()?'👨‍🍳 Kitchen is backed up: hire another chef or buy Sharper Knives':'👨‍🍳 Kitchen is backed up: expand the kitchen for more chefs';
     else if(walking>=2&&!S.tablet)tip='📝 Waiters are busy walking tickets to the kitchen: buy 📱 Wireless Ordering';
     else if(ready+toOrder>=3)tip='🤵 Waiters can\'t keep up: hire a waiter or train your staff';
+    else if(dirty>=2&&line>=1)tip=(S.bussers||0)<capBus(LV())?'🧽 Dirty tables are keeping people waiting: hire a busser':'🧽 Dirty tables are piling up: train your staff to clean faster';
+    else if(plate>=2&&busy>=S.chefs)tip='🛎️ Chefs spend time carrying plates to the pass: hire another chef';
     else if(line>=3)tip='🚪 People are waiting at the door: add tables'+(LV().mix[2]>0?' (some groups need a table for 4)':'');
     const h=(cls,t)=>'<span'+(cls?' class="hot"':'')+'>'+t+'</span>';
-    const html=(S.tablet?'':h(walking>=2,'📝 '+walking+' tickets walking'))+h(wait>=2,'🧾 '+cook+' in kitchen')+h(0,'👨‍🍳 '+busy+'/'+S.chefs+' cooking')+h(wbusy>=S.waiters&&ready+toOrder>=2,'🤵 '+wbusy+'/'+S.waiters+' serving')+h(ready>=2,'🍽️ '+ready+' ready')+h(toOrder>=2,'✋ '+toOrder+' to order')+h(line>=3,'🚪 '+line+' in line')+(tip?'<span class="tip">'+tip+'</span>':'');
+    const html=(S.tablet?'':h(walking>=2,'📝 '+walking+' tickets walking'))+h(wait>=2,'🧾 '+cook+' in kitchen')+h(0,'👨‍🍳 '+busy+'/'+S.chefs+' cooking')+(bigK()?h(plate>=2,'🛎️ '+plate+' to the pass'):'')+h(wbusy>=S.waiters&&ready+toOrder>=2,'🤵 '+wbusy+'/'+S.waiters+' serving')+h(ready>=2,'🍽️ '+ready+' ready')+h(toOrder>=2,'✋ '+toOrder+' to order')+(hasDirt()?h(dirty>=2,'🧽 '+dirty+' dirty'+(S.bussers?' · '+bbusy+'/'+S.bussers+' bussing':'')):'')+h(line>=3,'🚪 '+line+' in line')+(tip?'<span class="tip">'+tip+'</span>':'');
     if($('flow').innerHTML!==html)$('flow').innerHTML=html}
   const act=BOOSTS.filter(b=>S[b.k]>0);
   $('happy').hidden=!act.length;$('happy').textContent=act.map(b=>b.ico+' '+b.name+' '+dur(S[b.k])).join(' · ');
