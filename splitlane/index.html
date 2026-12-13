@@ -142,10 +142,10 @@ const level=()=>prog.level;
 function genLevel(L){
   // horde lane: zombie packs that get a little bigger and tougher through the wave and from wave to wave
   const ev=[],len=(55+Math.min(L,10)*5)*SPEED;
-  let d=280;
+  let d=10;
   while(d<len){const f=d/len;
-    ev.push({d,t:'pack',c:Math.round(5+L*1.8+f*(5+L*3.5)),hp:(1.6+L*.8)*(1+f*.6)*.5});
-    d+=rnd(170,220)-Math.min(40,L*4);}
+    ev.push({d,t:'pack',c:Math.round(8+L*3+f*(8+L*5)),hp:(1.6+L*.8)*(1+f*.6)*.25});
+    d+=rnd(140,180)-Math.min(30,L*3);}
   ev.push({d:len+120,t:'boss',hp:Math.round(70*L+28*L*L)});
   ev.sort((a,b)=>a.d-b.d);return ev;
 }
@@ -154,7 +154,7 @@ function startLevel(){
   S={earned:0,saveT:0,n:pStart(),px:MID-70,tx:MID-70,dist:0,ev:genLevel(L),ei:0,zs:[],bs:[],drops:[],wall:null,wk:0,fx:[],txt:[],boss:null,
      gun:prog.p.gun,rate:1,fire:0,shot:0,shake:0,kills:0,flash:0,breach:0};
   S.len=S.ev[S.ev.length-1].d;
-  newWall();S.wall.y=-10;
+  S.wall=null;S.wallT=4; // the horde arrives first, supplies follow
   state='run';hud();
 }
 function hud(){$('hLv').textContent=level();$('hSq').textContent=S?S.n:pStart();}
