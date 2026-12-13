@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Market Acres</title>
+<script src="../wallet.js"></script>
+<meta name="claude:search" content="Market Acres is a farm to market tycoon game. Plant crops, raise animals, cook in a farm kitchen, and sell to customers at a market stall you keep expanding. Hit market goals to earn arcade coins.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sunny morning farm, honest work, a market stall that keeps getting busier
+   LAYOUT: cash header, market goal, barn strip, tab bar, then one panel: Field / Animals / Kitchen / Market / Upgrades */
+:root{color-scheme:dark;--bg:#12201a;--panel:#1d3327;--line:#36573f;--ink:#fbf7e8;--dim:#b4c6b4;--acc:#ffc94a;--cash:#8ef0a5;--coin:#ffd23f;--warn:#ff7a6b;--soil:#5b3c24;--soil2:#452c19}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(120% 60% at 50% 0,#28452f,var(--bg));color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;min-height:100vh;-webkit-tap-highlight-color:transparent;padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+.wrap{max-width:560px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 10px 10px;display:flex;flex-direction:column;gap:9px}
+.top{display:flex;align-items:center;gap:8px}
+h1{font:400 26px/1 'Lilita One',Impact,sans-serif;margin:0;color:var(--acc);letter-spacing:.5px}
+.chip{font:400 17px 'Lilita One',sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px;white-space:nowrap}
+.chip.coin{margin-left:auto;color:var(--coin);border-color:#6d5a1a}
+.cashbox{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px 12px}
+#cash{font:400 clamp(30px,9vw,40px)/1.05 'Lilita One',sans-serif;color:var(--cash)}
+#sub{color:var(--dim);font-size:13px}
+#sunT{color:var(--coin);font-weight:800;font-size:13px}
+.cashbox .l{flex:1}
+button{font:800 15px Nunito,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--acc);color:#2a1d00;border-color:var(--acc)}
+button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
+button.ok{background:#2f7a4c;border-color:#4fbf7a}
+.goal{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#3a3217,#22382a);border:1px solid #6d5a1a;border-radius:16px;padding:8px 10px}
+.goal .gt{flex:1}
+.goal .lv{font:400 13px 'Lilita One',sans-serif;color:var(--coin);letter-spacing:.5px}
+.goal .gd{font-weight:800;font-size:15px}
+.bar{height:8px;border-radius:99px;background:#0006;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;width:0;background:var(--coin);border-radius:99px}
+.barn{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;align-items:center;background:#0002;border:1px dashed var(--line);border-radius:14px;padding:5px 6px;min-height:46px}
+.barn::-webkit-scrollbar{display:none}
+.barn .lab{font:400 14px 'Lilita One',sans-serif;color:var(--dim);flex:none;padding:0 4px}
+.barn button{flex:none;min-height:34px;padding:0 9px;border-radius:99px;font-size:14px}
+.barn .empty{color:var(--dim);font-size:13px}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;position:sticky;top:0;z-index:5;background:var(--bg);padding:4px 0;border-radius:0 0 12px 12px}
+.tabs button{padding:0 2px;font-size:12px;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;position:relative;line-height:1.1}
+.tabs button b{font-size:21px;line-height:1.1}
+.tabs button.on{background:var(--acc);color:#2a1d00;border-color:var(--acc)}
+.tabs .bdg{position:absolute;top:-5px;right:-3px;background:var(--warn);color:#fff;border-radius:99px;font-size:12px;min-width:20px;height:20px;line-height:20px;padding:0 5px}
+.tabs .bdg.g{background:#3fae6a}
+.pane{display:flex;flex-direction:column;gap:9px}
+.seeds{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.seeds::-webkit-scrollbar{display:none}
+.seeds button{flex:none;display:flex;flex-direction:column;align-items:center;min-width:70px;padding:4px 8px;font-size:12px;line-height:1.15}
+.seeds button b{font-size:24px}
+.seeds button.on{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc);background:#3b3a1f}
+.seeds button.lock{border-style:dashed}
+.acts{display:flex;gap:6px}.acts button{flex:1}
+.field{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.plot{aspect-ratio:1;border-radius:14px;border:2px solid #6b4a2e;background:repeating-linear-gradient(0deg,var(--soil) 0 9px,var(--soil2) 9px 12px);padding:0;position:relative;overflow:hidden;display:grid;place-items:center}
+.plot .cr{font-size:20px;transition:font-size .3s;line-height:1}
+.plot.s1 .cr{font-size:24px;opacity:.75}
+.plot.s2 .cr{font-size:30px;opacity:.9}
+.plot.rd{border-color:var(--acc);box-shadow:0 0 0 3px #ffc94a44}
+.plot.rd .cr{font-size:38px;animation:bob 1s ease-in-out infinite}
+.plot .pb{position:absolute;left:5px;right:5px;bottom:5px;height:5px;border-radius:9px;background:#0007;overflow:hidden}
+.plot .pb i{display:block;height:100%;width:0;background:var(--cash)}
+.plot .tm{position:absolute;top:3px;left:0;right:0;font-size:11px;color:#fff;text-shadow:0 1px 2px #000}
+.plot.buy{background:#0003;border:2px dashed var(--line);font-size:13px;color:var(--dim);line-height:1.2}
+.plot.buy b{display:block;font-size:24px;color:var(--ink)}
+@keyframes bob{50%{transform:translateY(-3px) scale(1.06)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:9px 10px}
+.an{display:grid;grid-template-columns:64px 1fr;gap:4px 10px}
+.an .ico{grid-row:span 2;width:64px;height:64px;border-radius:50%;border:3px solid var(--line);background:#0003;font-size:32px;display:grid;place-items:center;position:relative;padding:0}
+.an .ico.full{border-color:var(--acc);animation:pulse 1.2s infinite}
+.an .ico .n{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);font:400 13px 'Lilita One',sans-serif;background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 7px;min-width:34px;text-align:center}
+@keyframes pulse{50%{box-shadow:0 0 0 6px #ffc94a33}}
+.hd{display:flex;align-items:baseline;gap:6px}
+.nm{font:400 18px 'Lilita One',sans-serif}
+.ms{font-size:12px;color:var(--dim);margin-left:auto;white-space:nowrap}
+.pbar{position:relative;height:26px;border-radius:10px;background:#0005;overflow:hidden}
+.pbar i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#3fae73,var(--cash))}
+.pbar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 8px;font-weight:800;font-size:14px;text-shadow:0 1px 2px #000}
+.row{grid-column:1/-1;display:flex;gap:6px}.row button{flex:1}
+.locked{opacity:.9;background:#18291f;border-style:dashed}
+.locked .ico{filter:grayscale(1) brightness(.6)}
+.stoves{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.stove{border-radius:14px;background:#0003;border:1px solid var(--line);padding:6px;text-align:center;font-size:12px;color:var(--dim);min-height:82px;display:flex;flex-direction:column;justify-content:center;gap:3px}
+.stove b{font-size:28px;line-height:1;color:var(--ink)}
+.stove .bar i{background:var(--acc)}
+.rc{display:flex;align-items:center;gap:8px}
+.rc .ri{font-size:30px;width:40px;text-align:center;flex:none}
+.rc .rt{flex:1}
+.rc .ing{font-size:13px;color:var(--dim)}
+.rc .ing .no{color:var(--warn)}
+.rc button{flex:none;min-width:84px}
+.stall{text-align:center;background:linear-gradient(#0000 0,#0000 100%);padding:2px 0}
+.awn{height:22px;border-radius:12px 12px 4px 4px;background:repeating-linear-gradient(90deg,#e8584a 0 22px,#fbf7e8 22px 44px);box-shadow:0 3px 0 #0004}
+.stall .sn{font:400 20px 'Lilita One',sans-serif;color:var(--acc);margin-top:6px}
+.stall .si{font-size:13px;color:var(--dim)}
+.cu{display:flex;align-items:center;gap:8px}
+.cu .f{font-size:34px;flex:none;width:44px;text-align:center}
+.cu .o{flex:1}
+.cu .w{display:flex;flex-wrap:wrap;gap:4px}
+.cu .w span{background:#0004;border-radius:99px;padding:1px 8px;font-weight:800;font-size:14px;border:1px solid transparent}
+.cu .w span.have{border-color:#4fbf7a;color:var(--cash)}
+.cu .w span.miss{border-color:#7a4038;color:#ffb3a8}
+.cu .pat{height:5px;border-radius:9px;background:#0006;overflow:hidden;margin-top:5px}
+.cu .pat i{display:block;height:100%;background:var(--acc)}
+.cu button{flex:none;min-width:92px;display:flex;flex-direction:column;justify-content:center;line-height:1.1}
+.cu button small{font-size:13px}
+.wait{color:var(--dim);text-align:center;padding:16px 8px;font-size:14px}
+.up{display:flex;align-items:center;gap:10px}
+.up .ui{font-size:30px;width:40px;text-align:center;flex:none}
+.up .ut{flex:1}.up .ut small{display:block;color:var(--dim);font-size:13px;line-height:1.25}
+.up button{flex:none;min-width:96px}
+.lvl{font:400 13px 'Lilita One',sans-serif;color:var(--coin);margin-left:4px}
+.ovl{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0b130ee8;padding:20px;text-align:center}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;max-width:380px;width:100%;max-height:86vh;overflow:auto}
+.box h2{font:400 30px/1.1 'Lilita One',sans-serif;margin:0 0 8px;color:var(--acc)}
+.box p{margin:0 0 12px;color:var(--dim)}
+.box .big{font:400 34px 'Lilita One',sans-serif;color:var(--cash);margin:4px 0 14px}
+.box .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.how{list-style:none;padding:0;margin:0 0 16px;text-align:left;display:grid;gap:6px}
+.how li{background:#0003;border-radius:12px;padding:7px 11px;font-size:15px}
+.how b{color:var(--acc)}
+.bi{display:flex;align-items:center;gap:8px;text-align:left;padding:6px 0;border-bottom:1px solid #ffffff12}
+.bi .ii{font-size:26px;width:34px;text-align:center}
+.bi .it{flex:1;font-size:14px}.bi .it b{font-size:15px}
+.bi button{min-height:38px;font-size:13px;padding:0 9px}
+.pop{position:fixed;pointer-events:none;font:400 18px 'Lilita One',sans-serif;color:var(--cash);text-shadow:0 1px 3px #000;transition:transform .8s ease-out,opacity .8s;z-index:40}
+.foot{text-align:center;color:var(--dim);font-size:13px}
+.foot button{min-height:34px;font-size:13px;background:none}
+@media (max-width:400px){h1{font-size:21px}.an{grid-template-columns:54px 1fr}.an .ico{width:54px;height:54px;font-size:27px}.tabs button{font-size:11px}.field{gap:5px}}
+@media (prefers-reduced-motion:reduce){.plot.rd .cr,.an .ico.full{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>🌾 Market Acres</h1>
+    <span class="chip coin" id="coins" title="Arcade coins, shared by every game">🪙 0</span>
+  </div>
+  <div class="cashbox">
+    <div class="l"><div id="cash">$0</div><div id="sub">Farm cash</div><div id="sunT" hidden></div></div>
+    <button class="cn" id="bSun" title="Spend arcade coins for a sunny spell">☀️ Sun</button>
+  </div>
+  <div class="goal">
+    <div class="gt">
+      <div class="lv" id="gLv">MARKET GOAL 1 · 🪙 25</div>
+      <div class="gd" id="gDesc">…</div>
+      <div class="bar"><i id="gBar"></i></div>
+    </div>
+    <button class="cn" id="gClaim" disabled>Claim</button>
+  </div>
+  <div class="barn" id="barn"></div>
+  <div class="tabs" id="tabs">
+    <button data-t="field" class="on"><b>🌱</b>Field<span class="bdg g" id="bdField" hidden></span></button>
+    <button data-t="animals"><b>🐔</b>Animals<span class="bdg g" id="bdAn" hidden></span></button>
+    <button data-t="kitchen"><b>🍳</b>Kitchen<span class="bdg g" id="bdKit" hidden></span></button>
+    <button data-t="market"><b>🏪</b>Market<span class="bdg" id="bdMk" hidden></span></button>
+    <button data-t="ups"><b>🔨</b>Upgrade</button>
+  </div>
+  <div class="pane" id="p-field"></div>
+  <div class="pane" id="p-animals" hidden></div>
+  <div class="pane" id="p-kitchen" hidden></div>
+  <div class="pane" id="p-market" hidden></div>
+  <div class="pane" id="p-ups" hidden></div>
+  <div class="foot"><button id="bHow">How to play</button> · <button id="bReset">Start over</button></div>
+</div>
+
+<div class="ovl" id="how" hidden><div class="box">
+  <h2>Market Acres</h2>
+  <p>Grow it, raise it, cook it, sell it.</p>
+  <ul class="how">
+    <li>Pick a seed, then tap an <b>empty plot</b> to plant. Tap a <b>ripe crop</b> to harvest it into your barn.</li>
+    <li>Buy <b>animals</b> for eggs, milk and more. Tap them to collect.</li>
+    <li>Customers visit your <b>market stall</b> and pay extra for full orders. Tap the barn to sell anything at the plain price.</li>
+    <li>Build a <b>kitchen</b> to cook bread, cheese, pies and more, which sell for much more.</li>
+    <li>Finish <b>market goals</b> to earn arcade 🪙 coins. Spend coins on <b>☀️ Sun</b> to make everything grow twice as fast.</li>
+  </ul>
+  <div class="btns"><button class="go" id="bGo">Start farming</button></div>
+</div></div>
+
+<div class="ovl" id="away" hidden><div class="box">
+  <h2>Welcome back!</h2>
+  <p id="awayT">The farm kept working.</p>
+  <div class="big" id="awayN">$0</div>
+  <div class="btns"><button class="go" id="bTake">Nice</button><button class="cn" id="bAd">▶ Watch ad: ×2</button></div>
+</div></div>
+
+<div class="ovl" id="sunO" hidden><div class="box">
+  <h2>☀️ Sunny spell</h2>
+  <p>Crops, animals and the kitchen all work twice as fast for 5 minutes. Buy again to add time (up to 30 minutes).</p>
+  <div class="btns"><button class="cn" id="bSunBuy">🪙 40 · Start</button><button id="bSunNo">Not now</button></div>
+</div></div>
+
+<div class="ovl" id="barnO" hidden><div class="box">
+  <h2>🏚️ Barn</h2>
+  <p>Sell here at the plain price. Market customers pay 60% more for a full order.</p>
+  <div id="barnList"></div>
+  <div class="btns" style="margin-top:12px"><button id="bBarnX">Close</button></div>
+</div></div>
+
+<div class="ovl" id="resetO" hidden><div class="box">
+  <h2>Start over?</h2>
+  <p>This wipes your farm and cash. Arcade coins and claimed goals stay paid.</p>
+  <div class="btns"><button class="go" id="bResetYes" style="background:var(--warn);border-color:var(--warn)">Wipe farm</button><button id="bResetNo">Keep farming</button></div>
+</div></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+
+// ---------- content ----------
+// id, name, icon, seconds to grow, seed cost, price, cost to unlock
+const CROPS=[
+  ['wheat','Wheat','🌾',8,1,3,0],
+  ['carrot','Carrot','🥕',20,4,11,60],
+  ['corn','Corn','🌽',45,12,32,500],
+  ['tomato','Tomato','🍅',90,35,90,3000],
+  ['strawberry','Strawberry','🍓',180,90,240,15000],
+  ['pumpkin','Pumpkin','🎃',360,260,700,70000],
+  ['melon','Melon','🍉',600,800,2400,350000]
+].map(a=>({id:a[0],name:a[1],icon:a[2],t:a[3],seed:a[4],price:a[5],unl:a[6]}));
+// id, name, icon, product id, product name, product icon, seconds per product, product price, first animal cost
+const ANIMALS=[
+  ['chicken','Chickens','🐔','egg','Egg','🥚',15,8,120],
+  ['cow','Cows','🐄','milk','Milk','🥛',40,45,1500],
+  ['sheep','Sheep','🐑','wool','Wool','🧶',60,150,9000],
+  ['bee','Beehives','🐝','honey','Honey','🍯',90,600,45000],
+  ['pig','Truffle Pigs','🐖','truffle','Truffle','🍄',120,2500,250000]
+].map(a=>({id:a[0],name:a[1],icon:a[2],prod:a[3],c0:a[8],t:a[6]}));
+const ANIM_MAX=10, PEN_HOLD=4; // a pen holds 4 products per animal before it stops
+// id, name, icon, ingredients, seconds, price
+const RECIPES=[
+  ['bread','Bread','🍞',{wheat:3,egg:1},30,45],
+  ['popcorn','Popcorn','🍿',{corn:3},40,140],
+  ['cheese','Cheese','🧀',{milk:2},60,140],
+  ['salad','Salad','🥗',{tomato:2,carrot:2},60,290],
+  ['scarf','Scarf','🧣',{wool:3},90,620],
+  ['jam','Jam','🫙',{strawberry:3},90,1000],
+  ['pie','Pumpkin Pie','🥧',{pumpkin:1,wheat:2,egg:2},120,1100],
+  ['cake','Honey Cake','🍰',{honey:1,wheat:2,egg:2,milk:1},150,1100],
+  ['smoothie','Melon Smoothie','🥤',{melon:1,milk:1,honey:1},120,4400],
+  ['pasta','Truffle Pasta','🍝',{truffle:1,wheat:3,milk:1},180,4200]
+].map(a=>({id:a[0],name:a[1],icon:a[2],ing:a[3],t:a[4],price:a[5]}));
+const ITEMS={};
+CROPS.forEach(c=>ITEMS[c.id]={name:c.name,icon:c.icon,price:c.price});
+ANIMALS.forEach((a,i)=>{const s=[['Egg','🥚',8],['Milk','🥛',45],['Wool','🧶',150],['Honey','🍯',600],['Truffle','🍄',2500]][i];ITEMS[a.prod]={name:s[0],icon:s[1],price:s[2]}});
+RECIPES.forEach(r=>ITEMS[r.id]={name:r.name,icon:r.icon,price:r.price});
+const ORDER=[...CROPS.map(c=>c.id),...ANIMALS.map(a=>a.prod),...RECIPES.map(r=>r.id)];
+
+const KITCHEN_COST=3000, STOVE_COST=[0,20000,150000];
+const PLOT_START=4, PLOT_MAX=16, plotCost=n=>Math.round(25*Math.pow(1.9,n-PLOT_START));
+const UPS=[
+  {id:'spr',name:'Sprinklers',icon:'💦',d:'Crops grow 25% faster',max:5,c:l=>250*Math.pow(6,l)},
+  {id:'ctr',name:'Bigger counter',icon:'🧺',d:'Room for one more customer',max:4,c:l=>150*Math.pow(7,l)},
+  {id:'sign',name:'Signboard',icon:'🪧',d:'Customers show up 20% more often',max:5,c:l=>100*Math.pow(5,l)},
+  {id:'awn',name:'Striped awning',icon:'⛱️',d:'Everything sells for 20% more',max:60,c:l=>400*Math.pow(2.4,l)},
+  {id:'cashier',name:'Hire a cashier',icon:'💁',d:'Serves full orders at the stall for you',max:1,c:()=>2500},
+  {id:'hand',name:'Hire a farmhand',icon:'🧑‍🌾',d:'Harvests, replants and collects from animals for you',max:1,c:()=>12000}
+];
+const OFFLINE_CAP=4*3600, SUN_COST=40, SUN_T=300, SUN_MAX=1800, MARKET_X=1.6;
+const KEY='marketacres.v1';
+const FACES=['👵','👴','👩','👨','🧑','👧','👦','🧔','👱','🧓'];
+
+// Market goals: the only way this game pays arcade coins. Claimed one at a time.
+const GOALS=[
+  {t:'harv',k:'wheat',n:10},{t:'serve',n:3},{t:'plots',n:5},{t:'unl',k:'carrot'},{t:'earn',n:500},
+  {t:'own',k:'chicken',n:1},{t:'up',k:'ctr',n:1},{t:'unl',k:'corn'},{t:'serve',n:25},{t:'own',k:'chicken',n:5},
+  {t:'plots',n:8},{t:'kitchen'},{t:'make',k:'bread',n:5},{t:'own',k:'cow',n:1},{t:'up',k:'cashier',n:1},
+  {t:'unl',k:'tomato'},{t:'earn',n:5e4},{t:'make',k:'cheese',n:5},{t:'up',k:'awn',n:3},{t:'serve',n:150},
+  {t:'up',k:'hand',n:1},{t:'own',k:'sheep',n:1},{t:'unl',k:'strawberry'},{t:'plots',n:12},{t:'make',k:'jam',n:5},
+  {t:'earn',n:1e6},{t:'own',k:'bee',n:1},{t:'unl',k:'pumpkin'},{t:'make',k:'pie',n:5},{t:'plots',n:16},
+  {t:'serve',n:600},{t:'unl',k:'melon'},{t:'own',k:'pig',n:1},{t:'make',k:'pasta',n:5},{t:'earn',n:5e7}
+];
+function goal(i){
+  if(i<GOALS.length)return GOALS[i];
+  const j=i-GOALS.length; // endless: alternate customers served and lifetime cash
+  return j%2?{t:'earn',n:5e7*Math.pow(4,(j+1)/2)}:{t:'serve',n:600+300*(j/2+1)};
+}
+const goalPay=i=>Math.min(25+5*i,100);
+
+const F=['','K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc'];
+function fmt(n){if(!isFinite(n))return '∞';if(n<1000)return n<100&&n%1?n.toFixed(2).replace(/\.?0+$/,''):Math.floor(n).toLocaleString();
+  const e=Math.min(Math.floor(Math.log10(n)/3),F.length-1);return (n/Math.pow(1000,e)).toFixed(2).replace(/\.?0+$/,'')+F[e]}
+const money=n=>'$'+fmt(n);
+function dur(s){s=Math.ceil(s);if(s<60)return s+'s';const m=Math.floor(s/60);if(m<60)return m+'m'+(s%60?' '+(s%60)+'s':'');return Math.floor(m/60)+'h '+(m%60)+'m'}
+const cropOf=id=>CROPS.find(c=>c.id===id), animOf=id=>ANIMALS.find(a=>a.id===id), recOf=id=>RECIPES.find(r=>r.id===id);
+
+// ---------- state ----------
+function fresh(){return {cash:20,life:0,plots:Array.from({length:PLOT_START},()=>({c:null,p:0})),unl:{wheat:1},sel:'wheat',
+  an:Object.fromEntries(ANIMALS.map(a=>[a.id,{n:0,p:0,st:0}])),up:Object.fromEntries(UPS.map(u=>[u.id,0])),
+  kit:0,stoves:[null],inv:{},cust:[],nextC:4,cid:1,served:0,harv:{},made:{},goal:0,sun:0,last:Date.now(),seen:0,tab:'field'}}
+let S=fresh();
+try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.plots)){const f=fresh(),d=fresh();S=Object.assign(f,v);
+  S.an=Object.assign(d.an,v.an||{});S.up=Object.assign(d.up,v.up||{});S.inv=v.inv||{};S.harv=v.harv||{};S.made=v.made||{};S.unl=Object.assign({wheat:1},v.unl||{});
+  if(!Array.isArray(S.stoves)||!S.stoves.length)S.stoves=[null];if(!Array.isArray(S.cust))S.cust=[]}}catch(e){}
+function save(){S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+const sunX=()=>S.sun>0?2:1;
+const growX=()=>Math.pow(1.25,S.up.spr)*sunX();
+const priceX=()=>1+.2*S.up.awn;
+const slots=()=>2+S.up.ctr;
+const arriveT=()=>12*Math.pow(.8,S.up.sign);
+const have=k=>S.inv[k]||0;
+const addInv=(k,n)=>{S.inv[k]=have(k)+n};
+const animCost=a=>Math.round(a.c0*Math.pow(1.35,S.an[a.id].n));
+function earn(x){S.cash+=x;S.life+=x}
+// goods a customer could reasonably ask for right now
+function available(){const out=[];
+  CROPS.forEach(c=>{if(S.unl[c.id])out.push(c.id)});
+  ANIMALS.forEach(a=>{if(S.an[a.id].n)out.push(a.prod)});
+  if(S.kit)RECIPES.forEach(r=>{if(Object.keys(r.ing).every(k=>out.includes(k)))out.push(r.id)});
+  return out}
+const canMake=r=>Object.entries(r.ing).every(([k,n])=>have(k)>=n);
+const orderBase=c=>Object.entries(c.w).reduce((s,[k,q])=>s+ITEMS[k].price*q,0);
+const orderPay=c=>Math.round(orderBase(c)*MARKET_X*priceX());
+const canServe=c=>Object.entries(c.w).every(([k,q])=>have(k)>=q);
+
+// ---------- actions ----------
+function plant(i,id,quiet){const pl=S.plots[i],c=cropOf(id);if(pl.c||!c||!S.unl[id]||S.cash<c.seed)return false;
+  S.cash-=c.seed;pl.c=id;pl.p=0;if(!quiet)blip(520,.05);return true}
+function harvest(i,quiet){const pl=S.plots[i];if(!pl.c||pl.p<1)return false;addInv(pl.c,1);S.harv[pl.c]=(S.harv[pl.c]||0)+1;
+  if(!quiet){pop(document.querySelector('[data-plot="'+i+'"]'),'+1 '+ITEMS[pl.c].icon);blip(700,.06)}pl.c=null;pl.p=0;return true}
+function collect(a,quiet){const s=S.an[a.id];if(!s.st)return false;addInv(a.prod,s.st);if(!quiet){pop(document.querySelector('[data-an="'+a.id+'"]'),'+'+s.st+' '+ITEMS[a.prod].icon);blip(640,.06)}s.st=0;return true}
+function serve(ci,quiet){const c=S.cust[ci];if(!c||!canServe(c))return false;
+  for(const [k,q] of Object.entries(c.w))S.inv[k]-=q;
+  const pay=orderPay(c);earn(pay);S.served++;S.cust.splice(ci,1);
+  if(!quiet){blip(880,.1);pop($('cash'),'+'+money(pay))}return true}
+function cook(r){const free=S.stoves.findIndex(x=>!x);if(free<0||!canMake(r))return false;
+  for(const [k,n] of Object.entries(r.ing))S.inv[k]-=n;S.stoves[free]={r:r.id,p:0};blip(600,.06);return true}
+function newCustomer(){const av=available();if(!av.length)return;
+  // newer, pricier goods show up a bit more often than plain wheat
+  const pick=()=>{const w=av.map((k,i)=>1+i*.35);let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<av.length;i++){r-=w[i];if(r<0)return av[i]}return av[av.length-1]};
+  const nk=Math.min(av.length,Math.random()<.55?1:Math.random()<.75?2:3),w={};
+  let guard=0;while(Object.keys(w).length<nk&&guard++<30){const k=pick();if(w[k])continue;const p=ITEMS[k].price;
+    w[k]=p<20?2+Math.floor(Math.random()*4):p<300?1+Math.floor(Math.random()*3):1+Math.floor(Math.random()*2)}
+  const pat=50+20*nk;S.cust.push({id:S.cid++,f:FACES[Math.floor(Math.random()*FACES.length)],w,pat,pat0:pat})}
+
+// ---------- simulation ----------
+let cashierT=0;
+function step(dt,quiet){
+  if(S.sun>0)S.sun=Math.max(0,S.sun-dt);
+  const g=growX();
+  S.plots.forEach((pl,i)=>{if(pl.c&&pl.p<1)pl.p=Math.min(1,pl.p+dt*g/cropOf(pl.c).t)});
+  ANIMALS.forEach(a=>{const s=S.an[a.id];if(!s.n)return;const cap=s.n*PEN_HOLD;if(s.st>=cap){s.p=0;return}
+    s.p+=dt*sunX()/a.t;if(s.p>=1){const k=Math.floor(s.p);s.p-=k;s.st=Math.min(cap,s.st+k*s.n)}});
+  S.stoves.forEach((st,i)=>{if(!st)return;const r=recOf(st.r);st.p+=dt*sunX()/r.t;
+    if(st.p>=1){addInv(r.id,1);S.made[r.id]=(S.made[r.id]||0)+1;S.stoves[i]=null;if(!quiet){blip(760,.08);Wallet.toast(r.icon+' '+r.name+' is ready')}}});
+  if(S.up.hand){S.plots.forEach((pl,i)=>{if(pl.c&&pl.p>=1){const c=pl.c;harvest(i,true);plant(i,c,true)}});ANIMALS.forEach(a=>collect(a,true))}
+  // customers
+  for(let i=S.cust.length-1;i>=0;i--){S.cust[i].pat-=dt;if(S.cust[i].pat<=0)S.cust.splice(i,1)}
+  S.nextC-=dt;if(S.nextC<=0){S.nextC=arriveT()*(.7+Math.random()*.6);if(S.cust.length<slots())newCustomer()}
+  if(S.up.cashier){cashierT-=dt;if(cashierT<=0){const ci=S.cust.findIndex(canServe);if(ci>=0){serve(ci,true);cashierT=2}}}
+}
+
+// ---------- offline ----------
+let awayCash=0;
+(function(){let dt=Math.min(OFFLINE_CAP,Math.max(0,(Date.now()-S.last)/1000));
+  if(dt>30){const c0=S.life,inv0=Object.values(S.inv).reduce((a,b)=>a+b,0);while(dt>0){const d=Math.min(1,dt);step(d,true);dt-=d}
+    awayCash=S.life-c0;const gained=Object.values(S.inv).reduce((a,b)=>a+b,0)-inv0;
+    if(awayCash>0||gained>0){$('awayN').textContent=awayCash>0?money(awayCash):'+'+gained+' goods';$('bAd').hidden=!(awayCash>0);
+      $('awayT').textContent='The farm kept working for '+dur(Math.min(OFFLINE_CAP,(Date.now()-S.last)/1000))+'. '+(gained>0?'Your barn has '+gained+' more goods. ':'')+(awayCash>0?'Your cashier sold:':'');$('away').hidden=false}}})();
+$('bTake').onclick=()=>{awayCash=0;$('away').hidden=true;save()};
+$('bAd').onclick=()=>{const n=awayCash;Wallet.watchAd(()=>{earn(n);awayCash=0;$('away').hidden=true;save();ui(true)})};
+
+// ---------- panels ----------
+// Each panel is rebuilt only when its layout changes (sig), then live numbers are filled in by fill().
+const P={};
+P.field={
+  sig:()=>[S.plots.length,S.sel,CROPS.map(c=>S.unl[c.id]?1:0).join('')].join('|'),
+  html(){let h='<div class="seeds">';let shown=false;
+    CROPS.forEach(c=>{if(S.unl[c.id])h+=`<button data-a="sel" data-k="${c.id}" class="${S.sel===c.id?'on':''}"><b>${c.icon}</b>${c.name}<span>seed $${fmt(c.seed)} · ${dur(c.t)}</span></button>`;
+      else if(!shown){shown=true;h+=`<button data-a="unl" data-k="${c.id}" class="lock" id="unlBtn"><b>🔒${c.icon}</b>Unlock ${c.name}<span>${money(c.unl)}</span></button>`}});
+    h+='</div><div class="acts"><button class="go" data-a="plantall" id="bPlantAll">Plant all</button><button class="ok" data-a="harvall" id="bHarvAll">Harvest all</button></div><div class="field">';
+    S.plots.forEach((p,i)=>h+=`<button class="plot" data-a="plot" data-plot="${i}"><span class="tm"></span><span class="cr"></span><span class="pb"><i></i></span></button>`);
+    if(S.plots.length<PLOT_MAX)h+=`<button class="plot buy" data-a="buyplot" id="bPlot"><span><b>＋</b><span id="plotC"></span></span></button>`;
+    return h+'</div>'},
+  fill(el){const g=growX();let empty=0,ready=0;
+    el.querySelectorAll('[data-plot]').forEach(b=>{const pl=S.plots[+b.dataset.plot];const c=pl.c&&cropOf(pl.c);
+      const st=!c?'':pl.p>=1?'rd':pl.p>.5?'s2':pl.p>.2?'s1':'';b.className='plot '+st;
+      b.querySelector('.cr').textContent=!c?'':pl.p<.2?'🌱':c.icon;
+      b.querySelector('.pb').style.display=c&&pl.p<1?'':'none';b.querySelector('.pb i').style.width=(pl.p*100)+'%';
+      b.querySelector('.tm').textContent=c&&pl.p<1?dur((1-pl.p)*c.t/g):'';
+      b.setAttribute('aria-label',!c?'Empty plot, tap to plant '+cropOf(S.sel).name:pl.p>=1?'Harvest '+c.name:c.name+' growing');
+      if(!c)empty++;else if(pl.p>=1)ready++});
+    const c=cropOf(S.sel);const n=Math.min(empty,Math.floor(S.cash/c.seed));
+    const pa=$('bPlantAll');if(pa){pa.textContent=empty?'Plant '+(n||empty)+' '+c.icon+' · '+money((n||empty)*c.seed):'Plant all';pa.disabled=!n}
+    const ha=$('bHarvAll');if(ha){ha.textContent='Harvest all'+(ready?' ('+ready+')':'');ha.disabled=!ready}
+    const bp=$('bPlot');if(bp){$('plotC').textContent=money(plotCost(S.plots.length));bp.disabled=S.cash<plotCost(S.plots.length)}
+    const ub=$('unlBtn');if(ub)ub.disabled=S.cash<cropOf(ub.dataset.k).unl}
+};
+P.animals={
+  sig:()=>ANIMALS.map(a=>S.an[a.id].n).join(','),
+  html(){let h='',shownLocked=false;
+    ANIMALS.forEach(a=>{const s=S.an[a.id],it=ITEMS[a.prod];if(!s.n){if(shownLocked)return;shownLocked=true}
+      h+=`<div class="card an ${s.n?'':'locked'}"><button class="ico" data-a="collect" data-an="${a.id}" aria-label="Collect ${it.name}">${a.icon}<span class="n">${s.n}/${ANIM_MAX}</span></button>
+      <div class="hd"><span class="nm">${a.name}</span><span class="ms">${it.icon} ${it.name} · ${money(it.price)} · every ${dur(a.t)}</span></div>
+      <div class="pbar"><i></i><span><b class="pv"></b><b class="pt"></b></span></div>
+      <div class="row">${s.n<ANIM_MAX?`<button class="go" data-a="buyan" data-k="${a.id}">${s.n?'Buy 1 more':'Buy first '+a.name.replace(/s$/,'').toLowerCase()} · <span class="bc"></span></button>`:'<button disabled>Pen is full</button>'}<button class="ok cl" data-a="collect" data-an="${a.id}">Collect</button></div></div>`});
+    return h},
+  fill(el){el.querySelectorAll('.an').forEach((d,idx)=>{const a=ANIMALS[idx],s=S.an[a.id],it=ITEMS[a.prod],cap=s.n*PEN_HOLD,full=s.n&&s.st>=cap;
+    d.querySelector('.ico').classList.toggle('full',!!full);
+    d.querySelector('.pbar i').style.width=(s.n?(full?100:s.p*100):0)+'%';
+    d.querySelector('.pv').textContent=s.n?it.icon+' '+s.st+' / '+cap+' waiting':'Not yet';
+    d.querySelector('.pt').textContent=s.n?(full?'pen full!':dur((1-s.p)*a.t/sunX())):'';
+    const b=d.querySelector('[data-a="buyan"]');if(b){const c=animCost(a);b.querySelector('.bc').textContent=money(c);b.disabled=S.cash<c}
+    const cl=d.querySelector('.cl');cl.disabled=!s.st;cl.textContent=s.st?'Collect '+s.st:'Collect'})}
+};
+P.kitchen={
+  sig:()=>[S.kit,S.stoves.length,available().join(',')].join('|'),
+  html(){if(!S.kit)return `<div class="card" style="text-align:center"><div style="font-size:48px">🍳</div><div class="nm">Farm kitchen</div>
+      <p style="color:var(--dim);margin:4px 0 10px">Cook your crops and animal goods into bread, cheese, pies and more. Cooked food sells for a lot more than the raw goods.</p>
+      <button class="go" data-a="buildkit" id="bKit">Build kitchen · ${money(KITCHEN_COST)}</button></div>`;
+    let h='<div class="stoves">';
+    for(let i=0;i<3;i++)h+=i<S.stoves.length?`<div class="stove" data-st="${i}"><b></b><span class="sl"></span><div class="bar"><i></i></div></div>`
+      :i===S.stoves.length?`<button class="stove" data-a="buystove" id="bStove"><b>➕</b>Add a stove<span>${money(STOVE_COST[i])}</span></button>`:'<div class="stove" style="opacity:.4"><b>🔒</b>Stove</div>';
+    h+='</div>';const av=available();
+    RECIPES.forEach(r=>{if(!av.includes(r.id))return;
+      h+=`<div class="card rc" data-rc="${r.id}"><div class="ri">${r.icon}</div><div class="rt"><div class="nm" style="font-size:16px">${r.name} <span class="ms">${money(r.price)} · ${dur(r.t)}</span></div><div class="ing"></div></div><button class="go" data-a="cook" data-k="${r.id}">Cook</button></div>`});
+    const next=RECIPES.find(r=>!av.includes(r.id));
+    if(next)h+=`<div class="wait">Next recipe: ${next.icon} ${next.name} needs ${Object.keys(next.ing).map(k=>ITEMS[k].icon).join(' ')}</div>`;
+    return h},
+  fill(el){const bk=$('bKit');if(bk)bk.disabled=S.cash<KITCHEN_COST;if(!S.kit)return;
+    const bs=$('bStove');if(bs)bs.disabled=S.cash<STOVE_COST[S.stoves.length];
+    el.querySelectorAll('[data-st]').forEach(d=>{const st=S.stoves[+d.dataset.st];const r=st&&recOf(st.r);
+      d.querySelector('b').textContent=r?r.icon:'🔥';d.querySelector('.sl').textContent=r?dur((1-st.p)*r.t/sunX()):'Free';
+      d.querySelector('.bar i').style.width=(r?st.p*100:0)+'%'});
+    const free=S.stoves.some(x=>!x);
+    el.querySelectorAll('[data-rc]').forEach(d=>{const r=recOf(d.dataset.rc);
+      d.querySelector('.ing').innerHTML=Object.entries(r.ing).map(([k,n])=>`<span class="${have(k)>=n?'':'no'}">${ITEMS[k].icon} ${have(k)}/${n}</span>`).join(' · ');
+      const b=d.querySelector('button');b.disabled=!free||!canMake(r);b.textContent=!free?'Stoves busy':'Cook'})}
+};
+P.market={
+  sig:()=>S.cust.map(c=>c.id).join(',')+'|'+S.up.cashier,
+  html(){let h=`<div class="stall"><div class="awn"></div><div class="sn">Your market stall</div><div class="si" id="stallInfo"></div></div>`;
+    if(!S.cust.length)h+='<div class="wait">No customers right now. Someone new will stop by soon.</div>';
+    S.cust.forEach((c,i)=>{h+=`<div class="card cu" data-cu="${c.id}"><div class="f">${c.f}</div><div class="o"><div class="w">${Object.entries(c.w).map(([k,q])=>`<span data-k="${k}">${ITEMS[k].icon} ×${q}</span>`).join('')}</div><div class="pat"><i></i></div></div>
+      <button class="go" data-a="serve" data-k="${c.id}">Sell<small></small></button></div>`});
+    return h},
+  fill(el){$('stallInfo').textContent=slots()+' customer spots · someone new about every '+dur(arriveT())+(S.up.cashier?' · 💁 cashier on duty':'');
+    el.querySelectorAll('[data-cu]').forEach(d=>{const c=S.cust.find(x=>x.id==d.dataset.cu);if(!c)return;
+      d.querySelectorAll('.w span').forEach(s=>{const ok=have(s.dataset.k)>=c.w[s.dataset.k];s.className=ok?'have':'miss';s.title='You have '+have(s.dataset.k)});
+      d.querySelector('.pat i').style.width=Math.max(0,c.pat/c.pat0*100)+'%';
+      const b=d.querySelector('button');b.disabled=!canServe(c);b.querySelector('small').textContent=money(orderPay(c))})}
+};
+P.ups={
+  sig:()=>UPS.map(u=>S.up[u.id]).join(','),
+  html(){return UPS.map(u=>{const l=S.up[u.id],mx=l>=u.max;
+    return `<div class="card up"><div class="ui">${u.icon}</div><div class="ut"><span class="nm" style="font-size:16px">${u.name}</span>${u.max>1?`<span class="lvl">LV ${l}${u.max<60?'/'+u.max:''}</span>`:''}<small>${u.d}${u.id==='awn'&&l?' (now +'+(l*20)+'%)':''}</small></div>
+      <button class="go" data-a="up" data-k="${u.id}" ${mx?'disabled':''}>${mx?(u.max>1?'Max':'Hired'):money(u.c(l))}</button></div>`}).join('')},
+  fill(el){el.querySelectorAll('[data-a="up"]').forEach(b=>{const u=UPS.find(x=>x.id===b.dataset.k),l=S.up[u.id];b.disabled=l>=u.max||S.cash<u.c(l)})}
+};
+const sigs={};
+
+// ---------- input ----------
+document.querySelector('.wrap').addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,k=b.dataset.k;
+  switch(a){
+    case 'sel':S.sel=k;break;
+    case 'unl':{const c=cropOf(k);if(S.cash<c.unl)return;S.cash-=c.unl;S.unl[k]=1;S.sel=k;Wallet.toast(c.icon+' '+c.name+' seeds unlocked!');blip(880,.12);break}
+    case 'plot':{const i=+b.dataset.plot,pl=S.plots[i];if(!pl.c){if(!plant(i,S.sel)&&S.cash<cropOf(S.sel).seed)Wallet.toast('Not enough cash for '+cropOf(S.sel).name+' seeds')}else if(pl.p>=1)harvest(i);break}
+    case 'plantall':{let n=0;S.plots.forEach((p,i)=>{if(plant(i,S.sel,true))n++});if(n)blip(520,.08);break}
+    case 'harvall':{let n=0;S.plots.forEach((p,i)=>{if(p.c&&p.p>=1){harvest(i,true);n++}});if(n){blip(700,.1);pop(b,'+'+n+' crops')}break}
+    case 'buyplot':{const c=plotCost(S.plots.length);if(S.cash<c||S.plots.length>=PLOT_MAX)return;S.cash-=c;S.plots.push({c:null,p:0});blip(780,.1);break}
+    case 'collect':collect(animOf(b.dataset.an));break;
+    case 'buyan':{const an=animOf(k),c=animCost(an),s=S.an[k];if(S.cash<c||s.n>=ANIM_MAX)return;S.cash-=c;if(!s.n)Wallet.toast(an.icon+' Your first '+an.name.replace(/s$/,'').toLowerCase()+' moved in!');s.n++;blip(780,.1);break}
+    case 'buildkit':if(S.cash<KITCHEN_COST)return;S.cash-=KITCHEN_COST;S.kit=1;Wallet.toast('🍳 Kitchen built! Start cooking.');blip(880,.12);break;
+    case 'buystove':{const c=STOVE_COST[S.stoves.length];if(!c||S.cash<c)return;S.cash-=c;S.stoves.push(null);blip(780,.1);break}
+    case 'cook':cook(recOf(k));break;
+    case 'serve':serve(S.cust.findIndex(c=>c.id==k));break;
+    case 'up':{const u=UPS.find(x=>x.id===k),l=S.up[k];if(l>=u.max||S.cash<u.c(l))return;S.cash-=u.c(l);S.up[k]++;
+      Wallet.toast(u.icon+' '+u.name+(u.max>1?' level '+S.up[k]:'')+'!');blip(880,.12);break}
+    default:return}
+  save();ui(true)});
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;ui(true)});
+
+// barn
+$('barn').addEventListener('click',()=>{$('barnO').hidden=false;barnList()});
+$('bBarnX').onclick=()=>$('barnO').hidden=true;
+function barnList(){const ks=ORDER.filter(k=>have(k)>0);
+  $('barnList').innerHTML=ks.length?ks.map(k=>{const it=ITEMS[k],p=it.price*priceX();return `<div class="bi"><div class="ii">${it.icon}</div><div class="it"><b>${it.name} ×${have(k)}</b><br>${money(p)} each</div>
+    <button data-s="1" data-k="${k}">Sell 1</button><button class="go" data-s="all" data-k="${k}">All · ${money(p*have(k))}</button></div>`}).join(''):'<p>Your barn is empty. Harvest some crops!</p>'}
+$('barnList').addEventListener('click',ev=>{const b=ev.target.closest('[data-s]');if(!b)return;const k=b.dataset.k,n=b.dataset.s==='all'?have(k):Math.min(1,have(k));if(!n)return;
+  S.inv[k]-=n;earn(ITEMS[k].price*priceX()*n);blip(820,.07);save();barnList();ui(true)});
+
+// goals
+function goalInfo(i){const g=goal(i);
+  switch(g.t){
+    case 'harv':{const c=cropOf(g.k);return {d:'Harvest '+g.n+' '+c.name+' '+c.icon,p:(S.harv[g.k]||0)/g.n}}
+    case 'serve':return {d:'Serve '+g.n+' market customers',p:S.served/g.n};
+    case 'plots':return {d:'Farm '+g.n+' plots of land',p:S.plots.length/g.n};
+    case 'unl':{const c=cropOf(g.k);return {d:'Unlock '+c.name+' seeds '+c.icon,p:S.unl[g.k]?1:Math.min(.99,S.cash/c.unl)}}
+    case 'earn':return {d:'Earn '+money(g.n)+' in total',p:S.life/g.n};
+    case 'own':{const a=animOf(g.k);return {d:g.n===1?'Get your first '+a.name.replace(/s$/,'').toLowerCase()+' '+a.icon:'Own '+g.n+' '+a.name.toLowerCase()+' '+a.icon,p:S.an[g.k].n/g.n}}
+    case 'up':{const u=UPS.find(x=>x.id===g.k);return {d:u.max===1?u.name+' '+u.icon:u.name+' level '+g.n+' '+u.icon,p:S.up[g.k]/g.n}}
+    case 'kitchen':return {d:'Build the farm kitchen 🍳',p:S.kit?1:Math.min(.99,S.cash/KITCHEN_COST)};
+    case 'make':{const r=recOf(g.k);return {d:'Cook '+g.n+' '+r.name+' '+r.icon,p:(S.made[g.k]||0)/g.n}}
+  }}
+$('gClaim').onclick=()=>{if(goalInfo(S.goal).p<1)return;Wallet.award(goalPay(S.goal),'market goal '+(S.goal+1));S.goal++;blip(990,.15);save();ui(true)};
+
+// sunny spell
+$('bSun').onclick=()=>{$('sunO').hidden=false;ui(true)};
+$('bSunNo').onclick=()=>$('sunO').hidden=true;
+$('bSunBuy').onclick=()=>{if(S.sun+SUN_T>SUN_MAX+1)return;if(!Wallet.spend(SUN_COST))return;S.sun+=SUN_T;
+  Wallet.toast('☀️ Sunny spell! Everything ×2  ·  '+Math.floor(Wallet.coins)+' coins left');$('sunO').hidden=true;save();ui(true)};
+
+// misc
+$('bHow').onclick=()=>$('how').hidden=false;$('bGo').onclick=()=>{$('how').hidden=true;S.seen=1;save()};
+if(!S.seen&&$('away').hidden)$('how').hidden=false;
+$('bReset').onclick=()=>$('resetO').hidden=false;$('bResetNo').onclick=()=>$('resetO').hidden=true;
+// the goal ladder carries on after a reset, so goals already paid can't be claimed twice
+$('bResetYes').onclick=()=>{const g=S.goal;S=fresh();S.goal=g;S.seen=1;$('resetO').hidden=true;for(const k in sigs)delete sigs[k];save();ui(true)};
+
+let AC=null;function blip(f,d){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(.06,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+function pop(el,txt){if(!el||document.hidden)return;const r=el.getBoundingClientRect();const p=document.createElement('div');p.className='pop';p.textContent=txt;
+  p.style.left=(r.left+r.width/2-24)+'px';p.style.top=(r.top)+'px';document.body.appendChild(p);
+  requestAnimationFrame(()=>{p.style.transform='translateY(-40px)';p.style.opacity='0'});setTimeout(()=>p.remove(),850)}
+
+// ---------- draw ----------
+let lastUI=0;
+function ui(force){
+  const now=performance.now();if(!force&&now-lastUI<120)return;lastUI=now;
+  $('cash').textContent=money(S.cash);
+  $('sunT').hidden=!(S.sun>0);if(S.sun>0)$('sunT').textContent='☀️ Sunny spell ×2 · '+dur(S.sun)+' left';
+  $('coins').textContent='🪙 '+Math.floor(Wallet.coins);
+  const gi=goalInfo(S.goal),gp=Math.min(1,gi.p);
+  $('gLv').textContent='MARKET GOAL '+(S.goal+1)+' · 🪙 '+goalPay(S.goal);$('gDesc').textContent=gi.d;
+  $('gBar').style.width=(gp*100)+'%';$('gClaim').disabled=gp<1;$('gClaim').classList.toggle('go',gp>=1);
+  $('bSun').disabled=Wallet.coins<SUN_COST&&!(S.sun>0);
+  $('bSunBuy').disabled=Wallet.coins<SUN_COST||S.sun+SUN_T>SUN_MAX+1;
+  // barn strip
+  const ks=ORDER.filter(k=>have(k)>0),bsig=ks.map(k=>k+have(k)).join();
+  if(sigs.barn!==bsig){sigs.barn=bsig;$('barn').innerHTML='<span class="lab">🏚️ Barn</span>'+(ks.length?ks.map(k=>`<button>${ITEMS[k].icon} ${have(k)}</button>`).join(''):'<span class="empty">empty · tap to sell goods</span>')}
+  // tab badges
+  const ready=S.plots.filter(p=>p.c&&p.p>=1).length,pens=ANIMALS.reduce((a,x)=>a+S.an[x.id].st,0),serv=S.cust.filter(canServe).length;
+  const bd=(id,n)=>{$(id).hidden=!n;$(id).textContent=n};
+  bd('bdField',S.up.hand?0:ready);bd('bdAn',S.up.hand?0:pens);bd('bdKit',S.kit?S.stoves.filter(x=>!x).length&&RECIPES.some(canMake)?'!':0:0);
+  $('bdMk').hidden=!S.cust.length;$('bdMk').textContent=S.cust.length;$('bdMk').className='bdg'+(serv?' g':'');
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tab));
+  for(const t in P){const el=$('p-'+t);el.hidden=t!==S.tab;if(t!==S.tab)continue;
+    const s=P[t].sig();if(sigs[t]!==s){sigs[t]=s;el.innerHTML=P[t].html()}P[t].fill(el)}
+}
+Wallet.onChange(()=>ui(true));
+let prev=performance.now(),saveT=0;
+function frame(t){const dt=Math.min(1,(t-prev)/1000);prev=t;step(dt);ui();saveT+=dt;if(saveT>5){saveT=0;save()}requestAnimationFrame(frame)}
+// background tabs pause rAF: catch up with a timer so the farm keeps going while the tab is open but hidden
+setInterval(()=>{const t=performance.now();if(t-prev>900){let d=Math.min(OFFLINE_CAP,(t-prev)/1000);prev=t;while(d>0){const x=Math.min(1,d);step(x,true);d-=x}save()}},1000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+window.addEventListener('pagehide',save);
+ui(true);requestAnimationFrame(frame);
+window.__S=()=>S; // for testing
+</script>
+<a href="../" aria-label="Arcade home" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:2147483647;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font:16px/30px system-ui;text-align:center;text-decoration:none">⌂</a>
+</body>
+</html>
