@@ -251,15 +251,62 @@ function resize(){const w=cv.clientWidth||Math.min(540,innerWidth-20);DPR=Math.m
   cv.style.height=(TS*VR)+'px';cv.width=Math.round(w*DPR);cv.height=Math.round(TS*VR*DPR);cx.setTransform(DPR,0,0,DPR,0,0)}
 window.addEventListener('resize',resize);
 
-// guests are drawn as little walkers; the real count is S.guests
+// ---------- guests ----------
+// Each walker is a stand-in for a share of S.guests. They pick an attraction, walk to it, wait in its line,
+// board when the ride starts a new run, ride it, then wander off and pick another.
 const COLORS=['#ff7eb6','#7fd3ff','#ffd23f','#6ee7a0','#c59bff','#ff9f5a','#fff'];
-const walkers=[];
+const walkers=[],Q={},R={},FX=[];   // Q: line per plot, R: riders per plot, FX: splashes
 function syncWalkers(){const want=Math.max(0,Math.min(70,Math.floor(S.guests)||0));
-  while(walkers.length<want){const p=randSpot();walkers.push({x:p.x,y:S.rows*TS,tx:p.x,ty:p.y,c:COLORS[walkers.length%COLORS.length],s:18+Math.random()*16,w:Math.random()*2})}
-  walkers.length=want}
-function randSpot(){return {x:(Math.random()*W)*TS,y:(Math.random()*S.rows)*TS}}
+  while(walkers.length<want){const x=(.2+Math.random()*(W-.4))*TS;const g={x,y:S.rows*TS-2,c:COLORS[walkers.length%COLORS.length],s:22+Math.random()*16,w:Math.random()*6,st:'walk',b:-1};pickTarget(g);walkers.push(g)}
+  while(walkers.length>want)walkers.pop().dead=1}
+function randSpot(){return {x:(.15+Math.random()*(W-.3))*TS,y:(.2+Math.random()*(S.rows-.4))*TS}}
+const attractions=()=>S.tiles.map((t,i)=>t&&ITEMS[t.k].k!=='d'?i:-1).filter(i=>i>=0);
+function pickTarget(g){g.b=-1;g.st='walk';const a=attractions();
+  if(a.length&&Math.random()<.8){const i=a[Math.floor(Math.random()*a.length)];g.b=i;const p=lineSpot(i,(Q[i]||[]).length);g.tx=p.x;g.ty=p.y}
+  else{const p=randSpot();g.tx=p.x;g.ty=p.y}}
+// the line runs along the bottom edge of the plot, then up its right side
+function lineSpot(i,k){const x0=(i%W)*TS,y0=((i/W)|0)*TS,step=TS*.13;
+  if(k<6)return {x:x0+TS*.12+k*step,y:y0+TS*.93};return {x:x0+TS*.9,y:y0+TS*.88-(k-5)*step}}
+function tidy(i){Q[i]=(Q[i]||[]).filter(g=>!g.dead&&g.st==='queue'&&g.b===i);R[i]=(R[i]||[]).filter(g=>!g.dead&&g.st==='ride'&&g.b===i)}
+// a ride finished a run: riders get off, the front of the line gets on
+function onCycle(i){const t=S.tiles[i];if(!t)return;tidy(i);const it=ITEMS[t.k];
+  const cx0=(i%W)*TS+TS/2,cy0=((i/W)|0)*TS+TS/2;
+  for(const g of R[i]){g.x=cx0+(Math.random()-.5)*TS*.5;g.y=cy0+TS*.3;g.st='walk';g.b=-1;const p=randSpot();g.tx=p.x;g.ty=p.y;g.after=1}
+  R[i]=[];const n=Math.min(it.k==='f'?2:8,Math.max(1,Math.round(seats(t)*(it.k==='r'?C.fillR:C.fillF))));
+  const on=Q[i].splice(0,n);on.forEach(g=>{g.st='ride';g.rt=it.k==='f'?1.6:0});R[i]=on;
+  if(it.k==='f'&&on.length)t.serve=.4;
+  if(t.k===IX.flume)for(let k=0;k<10;k++)FX.push({x:cx0,y:cy0+TS*.25,vx:(Math.random()-.5)*TS*1.4,vy:-TS*(1+Math.random()),a:.8});
+  Q[i].forEach(g=>g.moved=1)}
+function stepWalkers(dt){
+  for(const g of walkers){const t=g.b>=0?S.tiles[g.b]:null;
+    if(g.b>=0&&(!t||ITEMS[t.k].k==='d')){pickTarget(g);continue}   // their ride was sold
+    if(g.st==='ride'){if(ITEMS[t.k].k==='f'){g.rt-=dt;if(g.rt<=0){g.st='walk';g.b=-1;const p=randSpot();g.tx=p.x;g.ty=p.y}}continue}
+    if(g.st==='queue'){const k=Q[g.b].indexOf(g);const p=lineSpot(g.b,Math.max(0,k));g.tx=p.x;g.ty=p.y}
+    const dx=g.tx-g.x,dy=g.ty-g.y,d=Math.hypot(dx,dy);
+    if(d<1.5){if(g.st==='walk'){if(g.b>=0){(Q[g.b]=Q[g.b]||[]).push(g);g.st='queue'}else pickTarget(g)}}
+    else{const v=Math.min(d,g.s*dt*(TS/60));g.x+=dx/d*v;g.y+=dy/d*v;g.w+=dt*9}}}
+function drawGuest(x,y,c,w,r){r=r||Math.max(2.5,TS*.055);const hop=Math.abs(Math.sin(w))*1.5;
+  cx.fillStyle=c;cx.beginPath();cx.arc(x,y-hop,r,0,7);cx.fill();cx.strokeStyle='#0008';cx.lineWidth=1;cx.stroke();
+  cx.fillStyle='#ffe2c4';cx.beginPath();cx.arc(x,y-hop-r*1.3,r*.7,0,7);cx.fill()}
 const pops=[];   // floating "+$" text
 let bubble=null,bubbleT=6;
+
+// ---------- how each ride moves ----------
+// returns how to draw the ride's picture, and where its riders sit
+function rideMotion(id,now,p,ph,on){const T=now/1000,o={dx:0,dy:0,rot:0,piv:0,seat:null};
+  if(!on)return o;
+  switch(id){
+    case 'carousel':o.dy=Math.sin(T*4+ph)*TS*.03;o.seat=(k,n)=>{const a=T*1.6+k*6.283/n;return [Math.cos(a)*TS*.33,Math.sin(a)*TS*.12+TS*.16]};break;
+    case 'cups':o.rot=T*2.2;o.seat=(k,n)=>{const a=T*3.5+k*6.283/n;return [Math.cos(a)*TS*.3,Math.sin(a)*TS*.3]};break;
+    case 'bumper':o.dx=Math.sin(T*2.7+ph)*TS*.13;o.dy=Math.cos(T*1.9+ph)*TS*.07;o.rot=Math.sin(T*2.7+ph)*.25;o.seat=(k,n)=>[o.dx+(k-(n-1)/2)*TS*.09,o.dy-TS*.1];break;
+    case 'wheel':o.rot=T*.6;o.seat=(k,n)=>{const a=o.rot+k*6.283/Math.max(n,4);return [Math.cos(a)*TS*.27,Math.sin(a)*TS*.27-TS*.03]};break;
+    case 'ship':o.rot=Math.sin(T*1.9+ph)*.65;o.piv=-TS*.38;o.seat=(k,n)=>{const lx=(k-(n-1)/2)*TS*.08,ly=TS*.42;return [lx*Math.cos(o.rot)-ly*Math.sin(o.rot),lx*Math.sin(o.rot)+ly*Math.cos(o.rot)-TS*.38-TS*.06]};break;
+    case 'flume':o.dy=-Math.abs(Math.sin(p*Math.PI))*TS*.14;o.dx=Math.sin(p*6.283)*TS*.1;o.seat=(k,n)=>[o.dx+(k-(n-1)/2)*TS*.08,o.dy-TS*.08];break;
+    case 'coaster':o.seat=(k,n)=>{const a=p*6.283*2-k*.32;return [Math.cos(a)*TS*.4,Math.sin(a)*TS*.3]};break;
+    case 'tower':{const h=p<.75?p/.75:1-Math.pow((p-.75)/.25,2);o.seat=(k,n)=>[(k%2?1:-1)*TS*.14,TS*.3-h*TS*.6];break}
+    case 'rocket':o.rot=Math.sin(T*2+ph)*.2;o.seat=(k,n)=>{const a=T*2.4+k*6.283/n;return [Math.cos(a)*TS*.38,Math.sin(a)*TS*.2]};o.dy=Math.sin(T*2.4)*TS*.04;break;
+  }
+  return o}
 
 function draw(dt,now){
   if(VR!==visRows())resize();
@@ -275,23 +322,36 @@ function draw(dt,now){
     cx.fillStyle=ok?'#ff7eb6':'#ffffff22';rr(10,y+TS*.18,w-20,TS*.64,TS*.3);cx.fill();
     cx.fillStyle=ok?'#3a0020':'#dfe';cx.font=`400 ${Math.round(TS*.3)}px 'Lilita One',sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
     cx.fillText('🔒 Buy this row of land · '+money(c),w/2,y+TS/2+1)}
-  // buildings
+  stepWalkers(dt);
+  // guests walking and waiting in line go under the rides
   cx.textAlign='center';cx.textBaseline='middle';
-  S.tiles.forEach((t,i)=>{if(!t)return;const it=ITEMS[t.k],x=(i%W)*TS+TS/2,y=((i/W)|0)*TS+TS/2;
+  for(const g of walkers)if(g.st!=='ride')drawGuest(g.x,g.y,g.c,g.st==='queue'?0:g.w);
+  const T=now/1000,EM=`${Math.round(TS*.56)}px system-ui,'Apple Color Emoji','Segoe UI Emoji',sans-serif`;
+  S.tiles.forEach((t,i)=>{if(!t)return;const it=ITEMS[t.k],x=(i%W)*TS+TS/2,y=((i/W)|0)*TS+TS/2,ph=i*1.7;
     if(it.k!=='d'){ // run progress ring
-      cx.strokeStyle='#0004';cx.lineWidth=3;cx.beginPath();cx.arc(x,y,TS*.42,0,7);cx.stroke();
+      cx.strokeStyle='#0004';cx.lineWidth=3;cx.beginPath();cx.arc(x,y,TS*.44,0,7);cx.stroke();
       const fill=it.k==='r'?C.fillR:C.fillF;cx.strokeStyle=fill>0?(it.k==='r'?'#ffd23f':'#ff9f5a'):'#ff6b6b';
-      cx.beginPath();cx.arc(x,y,TS*.42,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,t.p));cx.stroke()}
-    const bob=it.k==='r'&&C.fillR>0?Math.sin(now/300+i)*TS*.03:0;
-    cx.font=`${Math.round(TS*.56)}px system-ui,'Apple Color Emoji','Segoe UI Emoji',sans-serif`;cx.fillText(it.icon,x,y+bob+2);
+      cx.beginPath();cx.arc(x,y,TS*.44,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,t.p));cx.stroke()}
+    const riders=(R[i]||[]).filter(g=>!g.dead&&g.st==='ride'&&g.b===i);
+    cx.font=EM;
+    if(it.k==='r'){const m=rideMotion(it.id,now,t.p,ph,C.fillR>0);
+      if(it.id==='coaster'){ // track loop under the coaster
+        cx.strokeStyle='#ffffff55';cx.lineWidth=2;cx.beginPath();cx.ellipse(x,y,TS*.4,TS*.3,0,0,7);cx.stroke()}
+      cx.save();cx.translate(x+m.dx,y+m.dy+m.piv);cx.rotate(m.rot);cx.fillText(it.icon,0,-m.piv+2);cx.restore();
+      if(m.seat)riders.forEach((g,k)=>{const s=m.seat(k,riders.length);drawGuest(x+s[0],y+s[1],g.c,0,Math.max(2,TS*.045))})}
+    else if(it.k==='f'){const b=t.serve>0?Math.sin(t.serve/.4*Math.PI)*TS*.08:0;if(t.serve>0)t.serve-=dt;
+      cx.fillText(it.icon,x,y+2-b);
+      riders.forEach((g,k)=>drawGuest(x+(k?1:-1)*TS*.3,y+TS*.22,g.c,0))}
+    else{ // decor sways, bobs or splashes
+      if(it.id==='fountain'){cx.fillText(it.icon,x,y+2);cx.fillStyle='#bfe9ff';
+        for(let k=0;k<6;k++){const q=(T*1.2+k/6)%1,a=k*1.047;cx.globalAlpha=1-q;cx.beginPath();cx.arc(x+Math.cos(a)*q*TS*.3,y-TS*.18-Math.sin(q*Math.PI)*TS*.2+q*TS*.2,2,0,7);cx.fill()}cx.globalAlpha=1}
+      else{const sw=it.id==='balloons'?0:Math.sin(T*1.3+ph)*(it.id==='bigtop'?.03:.09),by=it.id==='balloons'?Math.sin(T*2+ph)*TS*.05:0;
+        cx.save();cx.translate(x,y+TS*.28+by);cx.rotate(sw);cx.fillText(it.icon,0,-TS*.28+2);cx.restore()}}
     if(t.l>1){cx.fillStyle='#000a';rr(x+TS*.1,y+TS*.18,TS*.36,TS*.26,6);cx.fill();cx.fillStyle='#ffd23f';
       cx.font=`400 ${Math.round(TS*.2)}px 'Lilita One',sans-serif`;cx.fillText(t.l,x+TS*.28,y+TS*.31+1)}});
-  // walkers
-  for(const g of walkers){const dx=g.tx-g.x,dy=g.ty-g.y,d=Math.hypot(dx,dy);
-    if(d<2){const p=randSpot();g.tx=p.x;g.ty=p.y}else{g.x+=dx/d*g.s*dt;g.y+=dy/d*g.s*dt}
-    g.w+=dt*8;const r=Math.max(2.5,TS*.055);
-    cx.fillStyle=g.c;cx.beginPath();cx.arc(g.x,g.y+Math.sin(g.w)*1,r,0,7);cx.fill();
-    cx.fillStyle='#ffe2c4';cx.beginPath();cx.arc(g.x,g.y-r*1.3,r*.7,0,7);cx.fill()}
+  // splashes from the log flume
+  cx.fillStyle='#bfe9ff';for(let k=FX.length-1;k>=0;k--){const f=FX[k];f.a-=dt;if(f.a<=0){FX.splice(k,1);continue}
+    f.vy+=TS*3*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;cx.globalAlpha=Math.min(1,f.a*2);cx.beginPath();cx.arc(f.x,f.y,2.2,0,7);cx.fill()}cx.globalAlpha=1;
   // bonus bubble
   if(bubble){const x=(bubble.i%W)*TS+TS/2,y=((bubble.i/W)|0)*TS+TS*.15+Math.sin(now/200)*3;
     cx.fillStyle='#fff';cx.beginPath();cx.arc(x,y,TS*.24,0,7);cx.fill();cx.font=`${Math.round(TS*.3)}px system-ui,sans-serif`;cx.fillText('💰',x,y+1)}
@@ -395,7 +455,7 @@ $('bHow').onclick=()=>$('how').hidden=false;$('bGo').onclick=()=>{$('how').hidde
 if(!S.seen&&!awayCash)$('how').hidden=false;
 $('bReset').onclick=()=>$('resetO').hidden=false;$('bResetNo').onclick=()=>$('resetO').hidden=true;
 // after a reset the goal ladder continues where it was, so already-paid goals can't be claimed twice
-$('bResetYes').onclick=()=>{const g=S.goal;S=fresh();S.goal=g;S.seen=1;walkers.length=0;$('resetO').hidden=true;calc();save();ui(true)};
+$('bResetYes').onclick=()=>{const g=S.goal;S=fresh();S.goal=g;S.seen=1;walkers.forEach(g=>g.dead=1);walkers.length=0;$('resetO').hidden=true;calc();save();ui(true)};
 
 let AC=null;function blip(f,d){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(.06,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
 
@@ -407,7 +467,7 @@ function tick(dt,show){
   S.guests+=(C.target-S.guests)*Math.min(1,dt*.15);
   S.tiles.forEach((t,i)=>{if(!t)return;const it=ITEMS[t.k];if(it.k==='d')return;
     const fill=it.k==='r'?C.fillR:C.fillF;if(fill<=0)return;
-    t.p+=dt/it.t;if(t.p>=1){const k=Math.floor(t.p);t.p-=k;const x=gain(runGain(t,i)*k);
+    t.p+=dt/it.t;if(t.p>=1){const k=Math.floor(t.p);t.p-=k;const x=gain(runGain(t,i)*k);if(show)onCycle(i);
       if(show&&pops.length<24)pops.push({x:(i%W)*TS+TS/2,y:((i/W)|0)*TS+TS*.25,s:'+'+money(x),a:1,c:'#6ee7a0'})}});
   if(show){bubbleT-=dt;
     if(bubble&&bubbleT<-6){bubble=null;bubbleT=8+Math.random()*6}
