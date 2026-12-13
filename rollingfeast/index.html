@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rolling Feast</title>
+<script src="../wallet.js"></script>
+<meta name="claude:search" content="Rolling Feast is a food truck tour tycoon game. Serve the line of hungry customers before they lose patience, spend your takings on truck upgrades and better recipes, and drive from city to city unlocking new dishes. Reaching a new city pays arcade coins.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cheerful road trip, lunch-rush hustle; tap fast, upgrade, hit the road
+   LAYOUT: header chips, city goal strip, street scene with the queue, kitchen buttons; shop and map are overlays between days */
+:root{color-scheme:dark;--bg:#14182c;--panel:#232a48;--line:#3a4270;--ink:#fff8ec;--dim:#b7b8d6;--acc:#ff8a3d;--cash:#6ee7a0;--coin:#ffd23f;--warn:#ff6b6b;--sky1:#ffb86b;--sky2:#6f5bd3}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 60% at 50% 0,#2a2752,var(--bg));color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+.wrap{max-width:560px;min-height:100%;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 10px calc(44px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.top{display:flex;align-items:center;gap:6px}
+h1{font:400 24px/1 'Lilita One',Impact,sans-serif;margin:0;color:var(--acc);letter-spacing:.5px;white-space:nowrap}
+.chip{font:400 16px 'Lilita One',sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 11px;white-space:nowrap}
+.chip.cash{margin-left:auto;color:var(--cash)}
+.chip.coin{color:var(--coin);border-color:#6d5a1a}
+button{font:800 15px Nunito,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--acc);color:#2a1300;border-color:var(--acc)}
+button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
+.city{background:linear-gradient(90deg,#3a2a17,#2a2546);border:1px solid #6d4a1a;border-radius:16px;padding:7px 10px}
+.city .r1{display:flex;align-items:baseline;gap:8px}
+.city .nm{font:400 19px 'Lilita One',sans-serif}
+.city .dy{color:var(--dim);font-size:13px;margin-left:auto;white-space:nowrap}
+.city .r2{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin-top:2px}
+.city .r2 b{color:var(--coin)}
+.bar{height:8px;border-radius:99px;background:#0006;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;width:0;background:var(--coin);border-radius:99px;transition:width .3s}
+/* street scene */
+.scene{position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(180deg,var(--sky2) 0,var(--sky1) 62%,#55506e 62%,#3d3a52 100%);height:230px;flex:none}
+.scene .sky{position:absolute;left:0;right:0;top:8px;display:flex;justify-content:space-around;font-size:22px;opacity:.85;pointer-events:none}
+.scene .skyline{position:absolute;left:0;right:0;top:calc(62% - 34px);height:34px;display:flex;align-items:flex-end;gap:3px;padding:0 6px;opacity:.55;pointer-events:none}
+.scene .skyline i{flex:1;background:#2b2450;border-radius:3px 3px 0 0}
+.truck{position:absolute;right:6px;top:22px;width:118px;height:110px;pointer-events:none}
+.truck .body{position:absolute;inset:22px 0 16px 0;background:linear-gradient(180deg,#ff8a3d,#e0602a);border-radius:14px 22px 8px 8px;border:3px solid #2a1300}
+.truck .win{position:absolute;left:12px;top:40px;width:62px;height:34px;background:#ffe9b8;border:3px solid #2a1300;border-radius:6px;display:grid;place-items:center;font-size:22px}
+.truck .aw{position:absolute;left:6px;top:28px;width:76px;height:14px;background:repeating-linear-gradient(90deg,#fff 0 10px,#ff4d6d 10px 20px);border:2px solid #2a1300;border-radius:4px 4px 8px 8px}
+.truck .sign{position:absolute;left:0;right:0;top:-2px;text-align:center;font:400 12px 'Lilita One',sans-serif;color:#2a1300;background:var(--coin);border:2px solid #2a1300;border-radius:8px;margin:0 10px;white-space:nowrap;overflow:hidden}
+.truck .wh{position:absolute;bottom:0;width:30px;height:30px;border-radius:50%;background:#222;border:5px solid #555}
+.truck .wh.a{left:14px}.truck .wh.b{right:14px}
+.truck.lvl1 .body{background:linear-gradient(180deg,#4fb3ff,#2a7ed0)}
+.truck.lvl2 .body{background:linear-gradient(180deg,#b27bff,#7a45d6)}
+.truck.lvl3 .body{background:linear-gradient(180deg,#ffd23f,#e3a40c)}
+.queue{position:absolute;left:6px;right:128px;bottom:8px;top:44px;display:flex;flex-direction:row-reverse;justify-content:flex-start;align-items:flex-end;gap:4px}
+.cust{position:relative;flex:0 1 62px;display:flex;flex-direction:column;align-items:center;transition:transform .25s,opacity .25s}
+.cust.in{animation:walkin .35s ease-out}
+.cust.out{opacity:0;transform:translateY(-24px)}
+.cust.sad{opacity:0;transform:translateX(-60px)}
+@keyframes walkin{from{transform:translateX(-80px);opacity:0}}
+.cust .bub{background:#fff;color:#222;border-radius:12px;padding:3px 4px;display:flex;flex-wrap:wrap;justify-content:center;gap:1px;min-width:40px;max-width:62px;font-size:19px;line-height:1.15;position:relative;box-shadow:0 2px 6px #0005}
+.cust .bub:after{content:'';position:absolute;bottom:-6px;left:50%;margin-left:-6px;border:6px solid transparent;border-top-color:#fff;border-bottom:0}
+.cust .bub span.done{opacity:.25;filter:grayscale(1)}
+.cust .face{font-size:34px;line-height:1;margin-top:8px}
+.cust .pat{width:46px;height:6px;border-radius:9px;background:#0007;overflow:hidden;margin-top:3px}
+.cust .pat i{display:block;height:100%;background:var(--cash)}
+.cust .fav{position:absolute;top:-8px;right:-2px;font-size:13px}
+.pop{position:fixed;pointer-events:none;font:400 18px 'Lilita One',sans-serif;color:var(--cash);text-shadow:0 1px 3px #000;transition:transform .8s ease-out,opacity .8s;z-index:40;white-space:nowrap}
+.pop.bad{color:var(--warn)}
+.timer{position:absolute;left:8px;top:8px;font:400 18px 'Lilita One',sans-serif;background:#0008;border-radius:999px;padding:2px 10px}
+.timer.low{color:var(--warn)}
+.fest{position:absolute;left:8px;top:38px;font-size:12px;font-weight:800;background:#ffd23fdd;color:#2a1d00;border-radius:99px;padding:1px 8px}
+.msg{position:absolute;left:0;right:128px;top:10px;text-align:center;font-weight:800;font-size:14px;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;transition:opacity .4s}
+/* kitchen */
+.kitchen{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.dish{position:relative;min-height:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:4px 2px 10px;border-radius:16px;background:var(--panel)}
+.dish .ic{font-size:34px;line-height:1}
+.dish .pr{font-size:12px;color:var(--dim)}
+.dish .st{position:absolute;left:8px;right:8px;bottom:6px;height:6px;border-radius:9px;background:#0007;overflow:hidden}
+.dish .st i{display:block;height:100%;background:var(--acc)}
+.dish .ct{position:absolute;top:3px;right:6px;font:400 14px 'Lilita One',sans-serif;color:var(--acc)}
+.dish.want{border-color:var(--acc);box-shadow:0 0 0 2px #ff8a3d55 inset}
+.dish.empty .ic{opacity:.4}
+.dish.fv .pr{color:var(--coin)}
+.dish:active:not(:disabled){transform:scale(.95)}
+.dish.lock{border-style:dashed;opacity:.5}
+.stats{display:flex;justify-content:space-around;color:var(--dim);font-size:13px}
+.stats b{color:var(--ink)}
+/* overlays */
+.ovl{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0b0d1ee8;padding:16px;overflow:auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;max-width:400px;width:100%;text-align:center;max-height:calc(100vh - 32px);overflow:auto}
+.card h2{font:400 30px/1.1 'Lilita One',sans-serif;margin:0 0 6px;color:var(--acc)}
+.card p{margin:0 0 12px;color:var(--dim)}
+.card .big{font:400 34px 'Lilita One',sans-serif;color:var(--cash);margin:2px 0 10px}
+.card .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.how{list-style:none;padding:0;margin:0 0 14px;text-align:left;display:grid;gap:6px}
+.how li{background:#0003;border-radius:12px;padding:7px 11px;font-size:15px}
+.how b{color:var(--acc)}
+.sum{display:grid;grid-template-columns:1fr auto;gap:4px 12px;text-align:left;background:#0003;border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.sum b{text-align:right}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1}
+.tabs button.on{background:var(--acc);color:#2a1300;border-color:var(--acc)}
+.shop{display:grid;gap:6px;text-align:left;margin-bottom:12px}
+.up{display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:8px;background:#0003;border-radius:12px;padding:6px 8px}
+.up .i{font-size:28px;text-align:center}
+.up .t{font-weight:800}
+.up .d{font-size:12px;color:var(--dim)}
+.up .pips{font-size:10px;letter-spacing:1px;color:var(--acc)}
+.up button{min-width:84px}
+.map{display:flex;flex-direction:column;gap:4px;text-align:left;margin-bottom:12px}
+.stop{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:#0003;font-size:14px}
+.stop .dot{width:22px;text-align:center}
+.stop.here{background:#ff8a3d33;border:1px solid var(--acc)}
+.stop.next{border:1px dashed var(--coin)}
+.stop.future{opacity:.55}
+.stop .rw{margin-left:auto;color:var(--coin);font-weight:800;white-space:nowrap}
+.foot{text-align:center;color:var(--dim);font-size:13px}
+.foot button{min-height:34px;font-size:13px;background:none}
+.ctrl{display:flex;gap:8px}
+.ctrl button{flex:1}
+@media (max-width:380px){h1{font-size:19px}.chip{font-size:14px;padding:4px 8px}.cust .bub{font-size:16px}.cust .face{font-size:28px}.truck{width:100px}.queue{right:108px}.msg{right:108px}}
+@media (min-height:760px){.scene{height:270px}}
+@media (prefers-reduced-motion:reduce){.cust.in{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>🚚 Rolling Feast</h1>
+    <span class="chip cash" id="cash">$0</span>
+    <span class="chip coin" id="coins" title="Arcade coins, shared by every game">🪙 0</span>
+  </div>
+  <div class="city">
+    <div class="r1"><span class="nm" id="cName">Harbor Town</span><span class="dy" id="cDay">Day 1</span></div>
+    <div class="bar"><i id="cBar"></i></div>
+    <div class="r2"><span id="cGoal">$0 / $300 to unlock the road</span><span id="cFav">Loves 🌮</span></div>
+  </div>
+  <div class="scene" id="scene">
+    <div class="sky" id="sky">☁️ ☁️</div>
+    <div class="skyline" id="skyline"></div>
+    <div class="truck" id="truck"><div class="body"></div><div class="sign" id="tSign">ROLLING FEAST</div><div class="aw"></div><div class="win" id="tWin">🧑‍🍳</div><div class="wh a"></div><div class="wh b"></div></div>
+    <div class="timer" id="timer">60</div>
+    <div class="fest" id="festTag" hidden>🎪 Festival</div>
+    <div class="msg" id="msg"></div>
+    <div class="queue" id="queue"></div>
+  </div>
+  <div class="kitchen" id="kitchen"></div>
+  <div class="stats"><span>Served <b id="sServed">0</b></span><span>Walked off <b id="sLost">0</b></span><span>Today <b id="sToday">$0</b></span></div>
+  <div class="ctrl"><button id="bPause">⏸ Pause</button></div>
+  <div class="foot"><button id="bHow">How to play</button> · <button id="bReset">Start over</button></div>
+</div>
+
+<div class="ovl" id="how" hidden><div class="card">
+  <h2>Rolling Feast</h2>
+  <p>Take your food truck on a cross-country tour.</p>
+  <ul class="how">
+    <li>Customers line up with an order. <b>Tap a dish</b> to hand it to the next person who wants it.</li>
+    <li>Each dish has a few <b>ready portions</b>. They cook back up over time, so don't waste taps.</li>
+    <li>Fast service means <b>bigger tips</b>. Wait too long and they walk off.</li>
+    <li>Between days, <b>upgrade the truck</b> and recipes. Hit the city's sales goal to <b>drive to the next city</b> and unlock a new dish.</li>
+    <li>Every new city you reach pays arcade 🪙 coins.</li>
+  </ul>
+  <div class="btns"><button class="go" id="bGo">Let's roll</button></div>
+</div></div>
+
+<div class="ovl" id="dayO" hidden><div class="card">
+  <h2 id="dTitle">Day done!</h2>
+  <div class="sum" id="dSum"></div>
+  <div id="dGoal"></div>
+  <div class="btns" id="dBtns"></div>
+</div></div>
+
+<div class="ovl" id="shopO" hidden><div class="card">
+  <h2>Truck stop</h2>
+  <p id="shCash">$0 to spend</p>
+  <div class="tabs"><button data-t="truck" class="on">🚚 Truck</button><button data-t="menu">🍽️ Recipes</button><button data-t="map">🗺️ Map</button></div>
+  <div class="shop" id="shList"></div>
+  <div class="btns"><button class="go" id="bStart">Open for business ▶</button><button class="cn" id="bFest">🎪 Festival · 🪙 30</button></div>
+  <p id="festNote" style="font-size:12px;margin:8px 0 0">Festival: next day has 50% more customers and double tips.</p>
+</div></div>
+
+<div class="ovl" id="driveO" hidden><div class="card">
+  <h2>On the road!</h2>
+  <div style="font-size:48px;margin:6px 0" id="drIcon">🚚💨</div>
+  <p id="drText">Next stop…</p>
+  <div class="btns"><button class="go" id="bArrive">Open in town</button></div>
+</div></div>
+
+<div class="ovl" id="resetO" hidden><div class="card">
+  <h2>Start over?</h2>
+  <p>This wipes your truck, recipes and cash and sends you back to the first city. Arcade coins already paid stay yours, and cities you already reached won't pay again.</p>
+  <div class="btns"><button class="go" id="bResetYes" style="background:var(--warn);border-color:var(--warn)">Wipe tour</button><button id="bResetNo">Keep playing</button></div>
+</div></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const KEY='rollingfeast.v1';
+const DAY_LEN=60;
+// id, icon, name, base price
+const DISH=[
+  ['taco','🌮','Tacos',5],['soda','🥤','Soda',3],['dog','🌭','Hot dog',6],['fries','🍟','Fries',4],
+  ['burger','🍔','Burger',9],['cone','🍦','Ice cream',7],['noodle','🍜','Noodles',11],['pizza','🍕','Pizza',10]
+].map(a=>({id:a[0],icon:a[1],name:a[2],p:a[3]}));
+// cities on the tour; each one adds a dish (index into DISH) and has a local favorite
+const CITIES=[
+  {n:'Harbor Town',sky:'☁️ 🐦 ☁️',add:[0,1],fav:0},
+  {n:'Cactus Flats',sky:'☀️ 🌵',add:[2],fav:1},
+  {n:'Pine Ridge',sky:'🌲 ☁️ 🌲',add:[3],fav:2},
+  {n:'Sunny Pier',sky:'☀️ 🌊 🦀',add:[4],fav:3},
+  {n:'Maple Falls',sky:'🍁 ☁️ 🍁',add:[5],fav:5},
+  {n:'River City',sky:'🌉 ☁️',add:[6],fav:4},
+  {n:'Snowcap',sky:'❄️ 🏔️ ❄️',add:[7],fav:6},
+  {n:'Neon Bay',sky:'🌙 ✨ 🌃',add:[],fav:7}
+];
+const cityOf=i=>{const c=CITIES[i%CITIES.length],lap=Math.floor(i/CITIES.length);return {...c,name:c.n+(lap?' · Tour '+(lap+1):'')}};
+const cityGoal=i=>Math.round(300*Math.pow(2.35,i)/10)*10;
+const cityMult=i=>Math.pow(1.38,i);           // bigger cities, bigger appetites
+const cityPay=i=>Math.min(50+25*i,250);       // arcade coins for reaching city i (i>=1)
+const dishesAt=c=>{const s=[];for(let i=0;i<=Math.min(c,CITIES.length-1);i++)s.push(...CITIES[i].add);return s};
+// truck upgrades: key, icon, name, what it does, base cost, max level
+const UPS=[
+  ['grill','🔥','Bigger grill','Portions cook back faster',60,8],
+  ['fridge','🧊','Fridge space','+1 ready portion of every dish',50,6],
+  ['window','🪟','Wider window','Room for one more in line',150,2],
+  ['sign','💡','Flashy sign','More customers stop by',80,8],
+  ['bench','🪑','Comfy benches','Customers wait longer',70,6],
+  ['tip','🫙','Tip jar','Bigger tips for fast service',60,6]
+].map(a=>({k:a[0],icon:a[1],name:a[2],d:a[3],c:a[4],max:a[5]}));
+const upCost=(u,l)=>Math.round(u.c*Math.pow(1.75,l));
+const REC_MAX=8;
+const recCost=(d,l)=>Math.round(d.p*14*Math.pow(1.7,l));
+const FEST_COST=30;
+const FACES=['🧑','👩','👨','🧓','👧','🧔','👱‍♀️','👵','👦','👩‍🦰','🧑‍🦱','👨‍🦳','🤠','🧑‍🎤','👷'];
+
+function fresh(){return {cash:0,city:0,day:1,cityEarn:0,paidTo:0,up:{grill:0,fridge:0,window:0,sign:0,bench:0,tip:0},rec:{},seen:0,fest:0,served:0,best:0}}
+let S;try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
+if(!S||typeof S!=='object')S=fresh();else{const f=fresh();for(const k in f)if(S[k]===undefined)S[k]=f[k];for(const k in f.up)if(typeof S.up[k]!=='number')S.up[k]=0}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+const F=['','K','M','B','T','Qa','Qi'];
+function fmt(n){if(!isFinite(n))return '∞';if(n<10000)return Math.floor(n).toLocaleString();let e=Math.min(Math.floor(Math.log10(n)/3),F.length-1);return (n/Math.pow(1000,e)).toFixed(n/Math.pow(1000,e)<100?1:0).replace(/\.0$/,'')+F[e]}
+const money=n=>'$'+fmt(n);
+let AC=null;function blip(f,d,type){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.type=type||'triangle';g.gain.setValueAtTime(.06,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+function pop(el,text,bad){const r=el.getBoundingClientRect();const p=document.createElement('div');p.className='pop'+(bad?' bad':'');p.textContent=text;
+  p.style.left=(r.left+r.width/2-24)+'px';p.style.top=(r.top-4)+'px';document.body.appendChild(p);
+  requestAnimationFrame(()=>{p.style.transform='translateY(-40px)';p.style.opacity='0'});setTimeout(()=>p.remove(),850)}
+let msgT=0;function say(t){const m=$('msg');m.textContent=t;m.style.opacity='1';clearTimeout(msgT);msgT=setTimeout(()=>m.style.opacity='0',1400)}
+
+// ---------- derived stats ----------
+const U=k=>S.up[k]||0;
+const cap=()=>3+U('fridge');
+const cookRate=()=>0.32*(1+0.28*U('grill'));          // portions per second, per dish
+const slots=()=>3+U('window');
+const arriveGap=()=>3.1/(1+0.18*U('sign'))*Math.pow(0.96,Math.min(S.city,12))/(D.fest?1.5:1);
+const patience=()=>Math.max(9,16-0.6*Math.min(S.city,10))+2.5*U('bench');
+const tipRate=()=>(0.12+0.09*U('tip'))*(D.fest?2:1);
+const recLvl=d=>S.rec[d.id]||0;
+function price(di){const d=DISH[di],c=cityOf(S.city);return d.p*(1+0.25*recLvl(d))*cityMult(S.city)*(c.fav===di?1.5:1)}
+function maxItems(){return S.city>=5?3:S.city>=2?2:1}
+
+// ---------- day state ----------
+let D=null;   // the running day
+let running=false,paused=false;
+const menu=()=>dishesAt(S.city);
+function newDay(real){
+  D={t:DAY_LEN,next:1,stock:{},cust:[],served:0,lost:0,earn:0,tips:0,fest:real&&S.fest>0};
+  if(real&&S.fest>0){S.fest=0;save()}
+  menu().forEach(i=>D.stock[i]=cap());
+  $('timer').textContent=DAY_LEN;
+  $('queue').innerHTML='';
+}
+function spawn(){
+  if(D.cust.length>=slots()){D.lost++;say('Line full! A customer walked past');return}
+  const m=menu(),n=1+Math.floor(Math.random()*maxItems()*(0.6+Math.random()*0.5));
+  const items=[];const fav=cityOf(S.city).fav;
+  for(let k=0;k<Math.max(1,Math.min(n,maxItems()));k++){
+    // the local favorite shows up more often, when you sell it
+    const di=(m.includes(fav)&&Math.random()<.3)?fav:m[Math.floor(Math.random()*m.length)];items.push({d:di,ok:0})}
+  const pt=patience()*(0.9+0.2*Math.random())+items.length*2.5;
+  const c={items,pt,left:pt,el:document.createElement('div')};
+  c.el.className='cust in';
+  c.el.innerHTML='<div class="bub">'+items.map(it=>'<span>'+DISH[it.d].icon+'</span>').join('')+'</div><div class="face">'+FACES[Math.floor(Math.random()*FACES.length)]+'</div><div class="pat"><i></i></div>';
+  c.bar=c.el.querySelector('.pat i');c.spans=[...c.el.querySelectorAll('.bub span')];
+  D.cust.push(c);$('queue').appendChild(c.el);blip(520,.05,'sine');
+}
+function leave(c,happy){
+  const i=D.cust.indexOf(c);if(i>=0)D.cust.splice(i,1);
+  c.el.classList.remove('in');c.el.classList.add(happy?'out':'sad');setTimeout(()=>c.el.remove(),260);
+}
+function serve(di){
+  if(!running||paused)return;
+  const btn=els[di];
+  const c=D.cust.find(c=>c.items.some(it=>it.d===di&&!it.ok));
+  if(!c){say('Nobody ordered '+DISH[di].icon+' yet');blip(180,.08,'square');return}
+  if(D.stock[di]<1){say(DISH[di].icon+' still cooking…');blip(200,.08,'square');return}
+  D.stock[di]-=1;
+  const k=c.items.findIndex(it=>it.d===di&&!it.ok);c.items[k].ok=1;c.spans[k].classList.add('done');
+  blip(700+80*c.items.filter(i=>i.ok).length,.06);
+  if(c.items.every(it=>it.ok)){
+    const base=c.items.reduce((s,it)=>s+price(it.d),0),frac=Math.max(0,c.left/c.pt);
+    const tip=base*tipRate()*frac*2,tot=base+tip;
+    S.cash+=tot;S.cityEarn+=tot;D.earn+=tot;D.tips+=tip;D.served++;S.served++;
+    pop(c.el,'+'+money(tot)+(frac>.6?' ⭐':''));blip(990,.12);leave(c,true);
+  }
+  ui();
+}
+function tick(dt){
+  if(!running||paused)return;
+  D.t-=dt;
+  const m=menu(),rate=cookRate(),cp=cap();
+  m.forEach(i=>{D.stock[i]=Math.min(cp,D.stock[i]+rate*dt)});
+  if(D.t>4){D.next-=dt;if(D.next<=0){spawn();D.next=arriveGap()*(0.6+Math.random()*0.8)}}
+  for(const c of [...D.cust]){c.left-=dt;if(c.left<=0){D.lost++;pop(c.el,'😤',true);blip(150,.2,'sawtooth');leave(c,false)}}
+  if(D.t<=0)endDay();
+}
+
+// ---------- kitchen ----------
+let els=[];
+function buildKitchen(){
+  const k=$('kitchen');k.innerHTML='';els=[];
+  const m=menu();
+  DISH.forEach((d,i)=>{
+    const b=document.createElement('button');b.className='dish';
+    if(!m.includes(i)){
+      const at=CITIES.findIndex(c=>c.add.includes(i));
+      b.classList.add('lock');b.disabled=true;b.innerHTML='<span class="ic">🔒</span><span class="pr">'+(CITIES[at]?CITIES[at].n:'')+'</span>';k.appendChild(b);els[i]=b;return}
+    b.innerHTML='<span class="ct"></span><span class="ic">'+d.icon+'</span><span class="pr"></span><span class="st"><i></i></span>';
+    b.setAttribute('aria-label',d.name);
+    b.addEventListener('pointerdown',e=>{e.preventDefault();serve(i)});
+    b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();serve(i)}});
+    b.ct=b.querySelector('.ct');b.pr=b.querySelector('.pr');b.st=b.querySelector('.st i');
+    k.appendChild(b);els[i]=b;
+  });
+  const sl=$('skyline');if(!sl.children.length)for(let i=0;i<16;i++){const x=document.createElement('i');x.style.height=(30+Math.random()*70)+'%';sl.appendChild(x)}
+}
+
+// ---------- UI ----------
+function ui(){
+  $('cash').textContent=money(S.cash);$('coins').textContent='🪙 '+Math.floor(Wallet.coins);
+  const c=cityOf(S.city),g=cityGoal(S.city);
+  $('cName').textContent='📍 '+c.name;$('cDay').textContent='Day '+S.day;
+  $('cBar').style.width=Math.min(100,S.cityEarn/g*100)+'%';
+  $('cGoal').textContent=S.cityEarn>=g?'Road open! Drive on after today':money(S.cityEarn)+' / '+money(g)+' to open the road';
+  $('cFav').innerHTML='Loves '+DISH[c.fav].icon+(menu().includes(c.fav)?' <b>×1.5</b>':'');
+  $('sky').textContent=c.sky;
+  const tl=U('grill')+U('fridge')+U('window')+U('sign')+U('bench')+U('tip');
+  $('truck').className='truck'+(tl>=24?' lvl3':tl>=14?' lvl2':tl>=6?' lvl1':'');
+  if(D){
+    $('timer').textContent=Math.ceil(Math.max(0,D.t));$('timer').classList.toggle('low',D.t<10);
+    $('festTag').hidden=!D.fest;
+    $('sServed').textContent=D.served;$('sLost').textContent=D.lost;$('sToday').textContent=money(D.earn);
+    const want=new Set();D.cust.forEach(cu=>cu.items.forEach(it=>{if(!it.ok)want.add(it.d)}));
+    menu().forEach(i=>{const b=els[i];if(!b||!b.st)return;const s=D.stock[i]||0;
+      b.ct.textContent=Math.floor(s);b.st.style.width=((s%1)*100||(s>=cap()?100:0))+'%';
+      b.classList.toggle('empty',s<1);b.classList.toggle('want',want.has(i)&&s>=1);
+      b.pr.textContent=money(price(i));b.classList.toggle('fv',c.fav===i)});
+    for(const cu of D.cust){const f=Math.max(0,cu.left/cu.pt);cu.bar.style.width=f*100+'%';cu.bar.style.background=f>.5?'var(--cash)':f>.25?'var(--coin)':'var(--warn)'}
+  }
+}
+Wallet.onChange(()=>{$('coins').textContent='🪙 '+Math.floor(Wallet.coins);if(!$('shopO').hidden)renderShop()});
+
+// ---------- day flow ----------
+function startDay(){
+  closeAll();buildKitchen();newDay(true);running=true;paused=false;$('bPause').textContent='⏸ Pause';
+  say(D.fest?'🎪 Festival day! Crowds and tips are up':'Open for business!');ui();
+}
+function endDay(){
+  running=false;
+  D.cust.forEach(c=>c.el.classList.add('out'));setTimeout(()=>{$('queue').innerHTML=''},300);D.cust=[];
+  if(D.earn>S.best)S.best=D.earn;
+  const g=cityGoal(S.city),done=S.cityEarn>=g;
+  $('dTitle').textContent='Day '+S.day+' done!';
+  $('dSum').innerHTML='<span>Customers served</span><b>'+D.served+'</b><span>Walked off</span><b>'+D.lost+'</b><span>Tips</span><b>'+money(D.tips)+'</b><span>Takings</span><b style="color:var(--cash)">'+money(D.earn)+'</b>';
+  S.day++;save();
+  const nx=cityOf(S.city+1);
+  $('dGoal').innerHTML=done
+    ?'<p>🎉 '+cityOf(S.city).name+' goal reached! The road to <b style="color:var(--ink)">'+nx.name+'</b> is open. Arriving pays <b style="color:var(--coin)">🪙 '+cityPay(S.city+1)+'</b>.</p>'
+    :'<p>'+money(g-S.cityEarn)+' more in '+cityOf(S.city).name+' to open the road.</p>';
+  const bt=$('dBtns');bt.innerHTML='';
+  if(done){const b=document.createElement('button');b.className='cn';b.textContent='🚚 Drive to '+nx.name;b.onclick=drive;bt.appendChild(b)}
+  const s=document.createElement('button');s.className=done?'':'go';s.textContent=done?'Stay a day':'🛠️ Truck stop';s.onclick=()=>openShop('truck');bt.appendChild(s);
+  $('dayO').hidden=false;blip(660,.2);
+}
+function drive(){
+  if(S.cityEarn<cityGoal(S.city))return;
+  S.city++;S.day=1;S.cityEarn=0;newDay();
+  const c=cityOf(S.city),nd=S.city<CITIES.length?CITIES[S.city].add:[];
+  // pay each city once, even after a restart
+  let paid=0;if(S.city>S.paidTo){S.paidTo=S.city;paid=cityPay(S.city)}
+  save();
+  if(paid)Wallet.award(paid,'arrived in '+c.n);
+  $('drText').innerHTML='Welcome to <b style="color:var(--ink)">'+c.name+'</b>!'+(nd.length?'<br>New on the menu: '+nd.map(i=>DISH[i].icon+' '+DISH[i].name).join(', ')+'.':'')+'<br>Locals love '+DISH[c.fav].icon+' (pays ×1.5). Prices here are higher, and so is the goal.';
+  $('drIcon').textContent=c.sky.split(' ')[0]+' 🚚💨';
+  closeAll();$('driveO').hidden=false;blip(880,.15);setTimeout(()=>blip(1180,.2),150);
+  buildKitchen();ui();
+}
+
+// ---------- shop ----------
+let tab='truck';
+function openShop(t){tab=t||tab;closeAll();$('shopO').hidden=false;renderShop()}
+function row(icon,title,desc,pips,label,dis,fn){
+  const r=document.createElement('div');r.className='up';
+  r.innerHTML='<div class="i">'+icon+'</div><div><div class="t">'+title+'</div><div class="d">'+desc+'</div><div class="pips">'+pips+'</div></div>';
+  const b=document.createElement('button');b.className=dis?'':'go';b.textContent=label;b.disabled=dis;b.onclick=fn;r.appendChild(b);return r}
+const pipStr=(l,m)=>'●'.repeat(l)+'○'.repeat(m-l);
+function renderShop(){
+  $('shCash').textContent=money(S.cash)+' to spend';
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  const L=$('shList');L.innerHTML='';
+  if(tab==='truck')UPS.forEach(u=>{const l=U(u.k),mx=l>=u.max,c=upCost(u,l);
+    L.appendChild(row(u.icon,u.name,u.d,pipStr(l,u.max),mx?'Maxed':money(c),mx||S.cash<c,()=>{if(S.cash<c||U(u.k)>=u.max)return;S.cash-=c;S.up[u.k]++;save();blip(880,.1);renderShop();ui()}))});
+  else if(tab==='menu'){menu().forEach(i=>{const d=DISH[i],l=recLvl(d),mx=l>=REC_MAX,c=recCost(d,l);
+      L.appendChild(row(d.icon,d.name+' recipe','Sells for '+money(price(i))+(mx?'':' → '+money(price(i)*(1+0.25*(l+1))/(1+0.25*l))),pipStr(l,REC_MAX),mx?'Maxed':money(c),mx||S.cash<c,()=>{if(S.cash<c||recLvl(d)>=REC_MAX)return;S.cash-=c;S.rec[d.id]=l+1;save();blip(880,.1);renderShop();ui()}))});
+    const lk=DISH.map((d,i)=>i).filter(i=>!menu().includes(i));
+    if(lk.length){const p=document.createElement('p');p.style.cssText='font-size:13px;margin:4px 0 0';p.textContent='More dishes unlock as you reach new cities: '+lk.map(i=>DISH[i].icon).join(' ');L.appendChild(p)}}
+  else{const m=document.createElement('div');m.className='map';
+    const from=Math.max(0,S.city-2);
+    for(let i=from;i<from+7;i++){const c=cityOf(i),s=document.createElement('div');
+      s.className='stop'+(i===S.city?' here':i===S.city+1?' next':i>S.city?' future':'');
+      s.innerHTML='<span class="dot">'+(i<S.city?'✅':i===S.city?'🚚':'📍')+'</span><span>'+c.name+'</span><span class="rw">'+(i===S.city?money(S.cityEarn)+' / '+money(cityGoal(i)):i>S.city?(i>S.paidTo?'🪙 '+cityPay(i):'visited'):'')+'</span>';m.appendChild(s)}
+    L.appendChild(m)}
+  $('bFest').disabled=S.fest>0||Wallet.coins<FEST_COST;$('bFest').textContent=S.fest>0?'🎪 Festival booked':'🎪 Festival · 🪙 '+FEST_COST;
+}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;renderShop()});
+$('bFest').onclick=()=>{if(S.fest>0)return;if(!Wallet.spend(FEST_COST))return;S.fest=1;save();Wallet.toast('🎪 Festival booked for your next day  ·  '+Math.floor(Wallet.coins)+' coins left');renderShop()};
+$('bStart').onclick=startDay;
+$('bArrive').onclick=()=>openShop('truck');
+
+// ---------- misc controls ----------
+function closeAll(){document.querySelectorAll('.ovl').forEach(o=>o.hidden=true)}
+function setPause(p){if(!running)return;paused=p;$('bPause').textContent=p?'▶ Resume':'⏸ Pause';if(p)say('Paused')}
+$('bPause').onclick=()=>{if(running)setPause(!paused);else openShop()};
+$('bHow').onclick=()=>{setPause(true);closeAll();$('how').hidden=false};
+$('bGo').onclick=()=>{S.seen=1;save();closeAll();if(running)setPause(false);else openShop('truck')};
+$('bReset').onclick=()=>{setPause(true);$('resetO').hidden=false};
+$('bResetNo').onclick=()=>{$('resetO').hidden=true;if(!running)openShop()};
+$('bResetYes').onclick=()=>{const p=S.paidTo;S=fresh();S.paidTo=p;S.seen=1;running=false;D=null;save();closeAll();buildKitchen();openShop('truck');ui()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){setPause(true);save()}});
+window.addEventListener('pagehide',save);
+
+let prev=performance.now();
+function frame(t){const dt=Math.min(.1,(t-prev)/1000)*(window.__speed||1);prev=t;if(running&&!paused){tick(dt);ui()}requestAnimationFrame(frame)}
+buildKitchen();newDay();ui();
+if(!S.seen)$('how').hidden=false;else openShop('truck');
+requestAnimationFrame(frame);
+window.__S=()=>S;window.__D=()=>D; // for testing
+</script>
+<a href="../" aria-label="Arcade home" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:2147483647;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font:16px/30px system-ui;text-align:center;text-decoration:none">⌂</a>
+</body>
+</html>
