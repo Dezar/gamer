@@ -96,7 +96,7 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
     <div class="seg" id="mult">
       <button data-m="1" class="on">×1</button><button data-m="10">×10</button><button data-m="100">×100</button><button data-m="max">Max</button>
     </div>
-    <button id="bRush" class="cn" title="Spend arcade coins for double cash">⚡ Rush</button>
+    <button id="bRush" class="cn" title="Watch an ad or spend arcade coins for double cash">⚡ Rush</button>
   </div>
   <div class="list" id="list"></div>
   <div class="foot"><button id="bHow">How to play</button> · <button id="bReset">Start over</button></div>
@@ -124,7 +124,7 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
 <div class="ovl" id="rushO" hidden><div class="card">
   <h2>⚡ Rush hour</h2>
   <p>Double all cash for 5 minutes. Buy again to add more time (up to 30 minutes).</p>
-  <div class="btns"><button class="cn" id="bRushBuy">🪙 40 · Start</button><button id="bRushNo">Not now</button></div>
+  <div class="btns"><button class="go" id="bRushAd">▶ Watch ad · Start</button><button class="cn" id="bRushBuy">🪙 40 · Start</button><button id="bRushNo">Not now</button></div>
 </div></div>
 
 <div class="ovl" id="resetO" hidden><div class="card">
@@ -239,6 +239,7 @@ $('bRush').onclick=()=>{$('rushO').hidden=false;ui(true)};
 $('bRushNo').onclick=()=>$('rushO').hidden=true;
 $('bRushBuy').onclick=()=>{if(S.rush+RUSH_T>RUSH_MAX+1)return;if(!Wallet.spend(RUSH_COST))return;S.rush+=RUSH_T;
   Wallet.toast('⚡ Rush hour! Double cash  ·  '+Math.floor(Wallet.coins)+' coins left');$('rushO').hidden=true;save();ui(true)};
+$('bRushAd').onclick=()=>{if(S.rush+RUSH_T>RUSH_MAX+1)return;Wallet.watchAd(()=>{if(S.rush+RUSH_T>RUSH_MAX+1)return;S.rush+=RUSH_T;Wallet.toast('⚡ Rush hour! Double cash');$('rushO').hidden=true;save();ui(true)})};
 
 // ---------- misc ----------
 $('bHow').onclick=()=>$('how').hidden=false;$('bGo').onclick=()=>{$('how').hidden=true;S.seen=1;save()};
@@ -276,7 +277,7 @@ function ui(force){
   const gi=goalInfo(S.goal),gp=Math.min(1,gi.p);
   $('gLv').textContent='STREET GOAL '+(S.goal+1)+' · 🪙 '+goalPay(S.goal);$('gDesc').textContent=gi.d;
   $('gBar').style.width=(gp*100)+'%';$('gClaim').disabled=gp<1;$('gClaim').classList.toggle('go',gp>=1);
-  $('bRush').disabled=Wallet.coins<RUSH_COST&&!(S.rush>0);
+  $('bRushAd').disabled=S.rush+RUSH_T>RUSH_MAX+1;
   $('bRushBuy').disabled=Wallet.coins<RUSH_COST||S.rush+RUSH_T>RUSH_MAX+1;
   let shownLocked=false;
   BIZ.forEach((b,i)=>{const e=els[i],own=S.own[i];

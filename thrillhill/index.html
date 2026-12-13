@@ -99,7 +99,7 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
   </div>
   <div class="tools">
     <button id="bBooth">🎟️ Prices</button>
-    <button id="bRush" class="cn" title="Spend arcade coins for double cash">🎆 Fireworks</button>
+    <button id="bRush" class="cn" title="Watch an ad or spend arcade coins for double cash">🎆 Fireworks</button>
   </div>
   <canvas id="park" aria-label="Your park. Tap a plot to build or upgrade."></canvas>
   <div class="hint" id="hint">Tap an empty plot to build. Tap 💰 bubbles for bonus cash.</div>
@@ -134,7 +134,7 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
 <div class="ovl" id="rushO" hidden><div class="card">
   <h2>🎆 Fireworks</h2>
   <p>A nightly show doubles all cash for 5 minutes. Buy again to add more time (up to 30 minutes).</p>
-  <div class="btns"><button class="cn" id="bRushBuy">🪙 40 · Start</button><button id="bRushNo">Not now</button></div>
+  <div class="btns"><button class="go" id="bRushAd">▶ Watch ad · Start</button><button class="cn" id="bRushBuy">🪙 40 · Start</button><button id="bRushNo">Not now</button></div>
 </div></div>
 
 <div class="ovl" id="resetO" hidden><div class="card">
@@ -388,6 +388,7 @@ $('bRush').onclick=()=>{$('rushO').hidden=false;ui(true)};
 $('bRushNo').onclick=()=>$('rushO').hidden=true;
 $('bRushBuy').onclick=()=>{if(S.rush+RUSH_T>RUSH_MAX+1)return;if(!Wallet.spend(RUSH_COST))return;S.rush+=RUSH_T;
   Wallet.toast('🎆 Fireworks! Double cash  ·  '+Math.floor(Wallet.coins)+' coins left');$('rushO').hidden=true;save();ui(true)};
+$('bRushAd').onclick=()=>{if(S.rush+RUSH_T>RUSH_MAX+1)return;Wallet.watchAd(()=>{if(S.rush+RUSH_T>RUSH_MAX+1)return;S.rush+=RUSH_T;Wallet.toast('🎆 Fireworks! Double cash');$('rushO').hidden=true;save();ui(true)})};
 
 // ---------- misc ----------
 $('bHow').onclick=()=>$('how').hidden=false;$('bGo').onclick=()=>{$('how').hidden=true;S.seen=1;save()};
@@ -425,7 +426,7 @@ function ui(force){
   const gi=goalInfo(S.goal),gp=Math.min(1,gi.p);
   $('gLv').textContent='PARK GOAL '+(S.goal+1)+' · 🪙 '+goalPay(S.goal);$('gDesc').textContent=gi.d;
   $('gBar').style.width=(gp*100)+'%';$('gClaim').disabled=gp<1;$('gClaim').classList.toggle('go',gp>=1);
-  $('bRush').disabled=Wallet.coins<RUSH_COST&&!(S.rush>0);
+  $('bRushAd').disabled=S.rush+RUSH_T>RUSH_MAX+1;
   $('bRushBuy').disabled=Wallet.coins<RUSH_COST||S.rush+RUSH_T>RUSH_MAX+1;
   $('bBooth').textContent='🎟️ Prices ×'+fmt(boothMult());
   $('hint').hidden=C.count>3;

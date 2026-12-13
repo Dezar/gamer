@@ -142,7 +142,7 @@ button.ok{background:#2f7a4c;border-color:#4fbf7a}
   </div>
   <div class="cashbox">
     <div class="l"><div id="cash">$0</div><div id="sub">Farm cash</div><div id="sunT" hidden></div></div>
-    <button class="cn" id="bSun" title="Spend arcade coins for a sunny spell">☀️ Sun</button>
+    <button class="cn" id="bSun" title="Watch an ad or spend arcade coins for a sunny spell">☀️ Sun</button>
   </div>
   <div class="goal">
     <div class="gt">
@@ -191,7 +191,7 @@ button.ok{background:#2f7a4c;border-color:#4fbf7a}
 <div class="ovl" id="sunO" hidden><div class="box">
   <h2>☀️ Sunny spell</h2>
   <p>Crops, animals and the kitchen all work twice as fast for 5 minutes. Buy again to add time (up to 30 minutes).</p>
-  <div class="btns"><button class="cn" id="bSunBuy">🪙 40 · Start</button><button id="bSunNo">Not now</button></div>
+  <div class="btns"><button class="go" id="bSunAd">▶ Watch ad · Start</button><button class="cn" id="bSunBuy">🪙 40 · Start</button><button id="bSunNo">Not now</button></div>
 </div></div>
 
 <div class="ovl" id="barnO" hidden><div class="box">
@@ -504,6 +504,7 @@ $('bSun').onclick=()=>{$('sunO').hidden=false;ui(true)};
 $('bSunNo').onclick=()=>$('sunO').hidden=true;
 $('bSunBuy').onclick=()=>{if(S.sun+SUN_T>SUN_MAX+1)return;if(!Wallet.spend(SUN_COST))return;S.sun+=SUN_T;
   Wallet.toast('☀️ Sunny spell! Everything ×2  ·  '+Math.floor(Wallet.coins)+' coins left');$('sunO').hidden=true;save();ui(true)};
+$('bSunAd').onclick=()=>{if(S.sun+SUN_T>SUN_MAX+1)return;Wallet.watchAd(()=>{if(S.sun+SUN_T>SUN_MAX+1)return;S.sun+=SUN_T;Wallet.toast('☀️ Sunny spell! Everything ×2');$('sunO').hidden=true;save();ui(true)})};
 
 // misc
 $('bHow').onclick=()=>$('how').hidden=false;$('bGo').onclick=()=>{$('how').hidden=true;S.seen=1;save()};
@@ -527,7 +528,7 @@ function ui(force){
   const gi=goalInfo(S.goal),gp=Math.min(1,gi.p);
   $('gLv').textContent='MARKET GOAL '+(S.goal+1)+' · 🪙 '+goalPay(S.goal);$('gDesc').textContent=gi.d;
   $('gBar').style.width=(gp*100)+'%';$('gClaim').disabled=gp<1;$('gClaim').classList.toggle('go',gp>=1);
-  $('bSun').disabled=Wallet.coins<SUN_COST&&!(S.sun>0);
+  $('bSunAd').disabled=S.sun+SUN_T>SUN_MAX+1;
   $('bSunBuy').disabled=Wallet.coins<SUN_COST||S.sun+SUN_T>SUN_MAX+1;
   // barn strip
   const ks=ORDER.filter(k=>have(k)>0),bsig=ks.map(k=>k+have(k)).join();

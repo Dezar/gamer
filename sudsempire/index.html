@@ -101,7 +101,7 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
   <div class="lot"><canvas id="cv" width="360" height="250" aria-label="Your car wash lot. Tap a bay to wash the car in it."></canvas><div class="hint" id="hint">Tap a bay to wash the car 🧽</div></div>
   <div class="tabs">
     <div class="seg" id="tabs"><button data-t="wash" class="on">🚿 Wash</button><button data-t="menu">🧾 Menu</button><button data-t="emp">🌎 Empire</button></div>
-    <button id="bPromo" class="cn" title="Spend arcade coins for double cash">☀️ Promo</button>
+    <button id="bPromo" class="cn" title="Watch an ad or spend arcade coins for double cash">☀️ Promo</button>
   </div>
   <div class="amt" id="amtRow" hidden>Level up by <div class="seg" id="amt"><button data-m="1" class="on">×1</button><button data-m="10">×10</button><button data-m="max">Max</button></div></div>
   <div class="list" id="lWash"></div>
@@ -133,7 +133,7 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
 <div class="ovl" id="promoO" hidden><div class="card">
   <h2>☀️ Sunny Saturday</h2>
   <p>Everyone wants a clean car. Double all cash for 5 minutes. Buy again to add more time (up to 30 minutes).</p>
-  <div class="btns"><button class="cn" id="bPromoBuy">🪙 40 · Start</button><button id="bPromoNo">Not now</button></div>
+  <div class="btns"><button class="go" id="bPromoAd">▶ Watch ad · Start</button><button class="cn" id="bPromoBuy">🪙 40 · Start</button><button id="bPromoNo">Not now</button></div>
 </div></div>
 
 <div class="ovl" id="resetO" hidden><div class="card">
@@ -390,6 +390,7 @@ $('bPromo').onclick=()=>{$('promoO').hidden=false;ui(true)};
 $('bPromoNo').onclick=()=>$('promoO').hidden=true;
 $('bPromoBuy').onclick=()=>{if(S.promo+PROMO_T>PROMO_MAX+1)return;if(!Wallet.spend(PROMO_COST))return;S.promo+=PROMO_T;
   Wallet.toast('☀️ Sunny Saturday! Double cash  ·  '+Math.floor(Wallet.coins)+' coins left');$('promoO').hidden=true;save();ui(true)};
+$('bPromoAd').onclick=()=>{if(S.promo+PROMO_T>PROMO_MAX+1)return;Wallet.watchAd(()=>{if(S.promo+PROMO_T>PROMO_MAX+1)return;S.promo+=PROMO_T;Wallet.toast('☀️ Sunny Saturday! Double cash');$('promoO').hidden=true;save();ui(true)})};
 
 // ---------- misc ----------
 $('bHow').onclick=()=>$('how').hidden=false;$('bGo').onclick=()=>{$('how').hidden=true;S.seen=1;save()};
@@ -416,7 +417,7 @@ function ui(force){
   const gi=goalInfo(S.goal),gp=Math.min(1,gi.p);
   $('gLv').textContent='EMPIRE GOAL '+(S.goal+1)+' · 🪙 '+goalPay(S.goal);$('gDesc').textContent=gi.d;
   $('gBar').style.width=(gp*100)+'%';$('gClaim').disabled=gp<1;$('gClaim').classList.toggle('go',gp>=1);
-  $('bPromo').disabled=Wallet.coins<PROMO_COST&&!(S.promo>0);
+  $('bPromoAd').disabled=S.promo+PROMO_T>PROMO_MAX+1;
   $('bPromoBuy').disabled=Wallet.coins<PROMO_COST||S.promo+PROMO_T>PROMO_MAX+1;
   if(tab==='wash'){
     const bm=S.bays>=MAX_BAYS;set(iBay,{lv:S.bays+'/'+MAX_BAYS,sb:bm?'Every bay is built':'Wash more cars at once',b1:bm?'Max':'Add bay',b2:bm?'':money(BAY_COST[S.bays]),dis:!bm&&S.cash<BAY_COST[S.bays],done:bm});

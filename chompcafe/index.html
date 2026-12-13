@@ -121,7 +121,7 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
 <div class="ovl" id="happyO" hidden><div class="card">
   <h2>🎉 Happy Hour</h2>
   <p>Every customer pays double for 2 minutes. Buy again to add more time (up to 10 minutes).</p>
-  <div class="btns"><button class="cn" id="bHappyBuy">🪙 30 · Start</button><button id="bHappyNo">Not now</button></div>
+  <div class="btns"><button class="go" id="bHappyAd">▶ Watch ad · Start</button><button class="cn" id="bHappyBuy">🪙 30 · Start</button><button id="bHappyNo">Not now</button></div>
 </div></div>
 
 <div class="ovl" id="resetO" hidden><div class="card">
@@ -427,6 +427,7 @@ $('bHappy').onclick=()=>{$('happyO').hidden=false;ui()};
 $('bHappyNo').onclick=()=>$('happyO').hidden=true;
 $('bHappyBuy').onclick=()=>{if(S.happy+HAPPY_T>HAPPY_MAX+1)return;if(!Wallet.spend(HAPPY_COST))return;S.happy+=HAPPY_T;
   Wallet.toast('🎉 Happy Hour! Double prices  ·  '+Math.floor(Wallet.coins)+' coins left');$('happyO').hidden=true;save();ui()};
+$('bHappyAd').onclick=()=>{if(S.happy+HAPPY_T>HAPPY_MAX+1)return;Wallet.watchAd(()=>{if(S.happy+HAPPY_T>HAPPY_MAX+1)return;S.happy+=HAPPY_T;Wallet.toast('🎉 Happy Hour! Double prices');$('happyO').hidden=true;save();ui(true)})};
 
 // ---------- offline earnings ----------
 let awayCash=0;
@@ -455,7 +456,7 @@ function ui(force){
   $('rate').textContent=money(S.rate)+' / sec · '+fmt(S.served)+' served';
   $('happy').hidden=!(S.happy>0);$('happy').textContent='🎉 Happy Hour: 2× prices · '+dur(S.happy);
   $('coins').textContent='🪙 '+Math.floor(Wallet.coins);
-  $('bHappy').disabled=Wallet.coins<HAPPY_COST&&!(S.happy>0);
+  $('bHappyAd').disabled=S.happy+HAPPY_T>HAPPY_MAX+1;
   $('bHappyBuy').disabled=Wallet.coins<HAPPY_COST||S.happy+HAPPY_T>HAPPY_MAX+1;
   const gi=goalInfo(S.goal),gp=Math.min(1,gi.p);
   $('gLv').textContent='GOAL '+(S.goal+1)+' · 🪙 '+goalPay(S.goal);$('gDesc').textContent=gi.d;

@@ -144,7 +144,7 @@ h3{font:400 18px 'Lilita One',sans-serif;margin:4px 0 0;color:var(--acc)}
 </div>
 
 <div class="lobby"><div class="in">
-  <div class="lh"><b>🛎️ Lobby</b><span id="lTip">Tap a guest to check them in</span><button class="cn bus" id="bBus" title="Spend arcade coins on a tour bus">🚌 Tour bus</button></div>
+  <div class="lh"><b>🛎️ Lobby</b><span id="lTip">Tap a guest to check them in</span><button class="cn bus" id="bBus" title="Watch an ad or spend arcade coins on a tour bus">🚌 Tour bus</button></div>
   <div class="q" id="queue"></div>
 </div></div>
 
@@ -178,7 +178,7 @@ h3{font:400 18px 'Lilita One',sans-serif;margin:4px 0 0;color:var(--acc)}
 <div class="ovl" id="busO" hidden><div class="card">
   <h2>🚌 Tour bus</h2>
   <p>For 5 minutes, guests arrive twice as fast and every stay pays double. Buy again to add time (up to 30 minutes).</p>
-  <div class="btns"><button class="cn" id="bBusBuy">🪙 40 · Send it</button><button id="bBusNo">Not now</button></div>
+  <div class="btns"><button class="go" id="bBusAd">▶ Watch ad · Send it</button><button class="cn" id="bBusBuy">🪙 40 · Send it</button><button id="bBusNo">Not now</button></div>
 </div></div>
 
 <div class="ovl" id="resetO" hidden><div class="card">
@@ -339,6 +339,7 @@ $('bBus').onclick=()=>{$('busO').hidden=false;ui(true)};
 $('bBusNo').onclick=()=>$('busO').hidden=true;
 $('bBusBuy').onclick=()=>{if(S.bus+BUS_T>BUS_MAX+1)return;if(!Wallet.spend(BUS_COST))return;S.bus+=BUS_T;
   Wallet.toast('🚌 Tour bus arriving! Double guests and pay  ·  '+Math.floor(Wallet.coins)+' coins left');$('busO').hidden=true;save();ui(true)};
+$('bBusAd').onclick=()=>{if(S.bus+BUS_T>BUS_MAX+1)return;Wallet.watchAd(()=>{if(S.bus+BUS_T>BUS_MAX+1)return;S.bus+=BUS_T;Wallet.toast('🚌 Tour bus arriving! Double guests and pay');$('busO').hidden=true;save();ui(true)})};
 
 // ---------- misc ----------
 $('bHow').onclick=()=>$('how').hidden=false;$('bGo').onclick=()=>{$('how').hidden=true;S.seen=1;save()};
@@ -406,7 +407,7 @@ function ui(force){
     b.classList.toggle('ok',bestRoom(g)>=0)});
   $('lTip').textContent=S.desk?'Receptionist on duty':'Tap a guest to check them in';
   $('ground').querySelectorAll('span').forEach((s,i)=>s.classList.toggle('on',!!S.am[i]));
-  $('bBus').disabled=Wallet.coins<BUS_COST&&!busOn();$('bBusBuy').disabled=Wallet.coins<BUS_COST||S.bus+BUS_T>BUS_MAX+1;
+  $('bBusAd').disabled=S.bus+BUS_T>BUS_MAX+1;$('bBusBuy').disabled=Wallet.coins<BUS_COST||S.bus+BUS_T>BUS_MAX+1;
   // staff
   deskC.nm.textContent=S.desk?'Receptionist · level '+S.desk:'Receptionist';
   deskC.ds.textContent=S.desk?'Checks in a guest every '+DESK_T[S.desk]+'s'+(S.desk<DESK_COST.length?'. Next: every '+DESK_T[S.desk+1]+'s':''):'Checks guests in for you, even while you are away';
