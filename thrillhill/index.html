@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Thrill Hill</title>
+<script src="../wallet.js"></script>
+<meta name="claude:search" content="Thrill Hill is a theme park builder tycoon. Place rides, snack stands and decorations on your land, upgrade them, buy more land, and attract more guests who pay for tickets. Finish park goals to earn arcade coins.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sunny, cheerful fairground; a park that visibly fills up as you build
+   LAYOUT: cash header, park goal, tools row, then the park map; tapping a plot opens a bottom sheet */
+:root{color-scheme:dark;--bg:#13202a;--panel:#1f3340;--line:#36566a;--ink:#f6fbff;--dim:#a9c2cf;--acc:#ff7eb6;--cash:#6ee7a0;--coin:#ffd23f;--warn:#ff6b6b;--sky:#7fd3ff}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(120% 60% at 50% 0,#23465a,var(--bg));color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;min-height:100vh;-webkit-tap-highlight-color:transparent;padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+.wrap{max-width:560px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 10px 10px;display:flex;flex-direction:column;gap:10px}
+.top{display:flex;align-items:center;gap:8px}
+h1{font:400 26px/1 'Lilita One',Impact,sans-serif;margin:0;color:var(--acc);letter-spacing:.5px}
+.chip{font:400 17px 'Lilita One',sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px;white-space:nowrap}
+.chip.coin{margin-left:auto;color:var(--coin);border-color:#6d5a1a}
+.cashbox{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 10px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px 14px}
+#cash{font:400 clamp(30px,9vw,42px)/1.05 'Lilita One',sans-serif;color:var(--cash)}
+#rate{color:var(--dim);font-size:14px}
+.gst{grid-row:span 2;text-align:right}
+#guests{font:400 24px/1 'Lilita One',sans-serif;color:var(--sky)}
+#fill{font-size:12px;color:var(--dim);max-width:150px}
+#rush{grid-column:1/-1;color:var(--coin);font-weight:800}
+button{font:800 15px Nunito,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--acc);color:#3a0020;border-color:var(--acc)}
+button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
+.goal{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#3a2f17,#1f3340);border:1px solid #6d5a1a;border-radius:16px;padding:8px 10px}
+.goal .gt{flex:1}
+.goal .lv{font:400 13px 'Lilita One',sans-serif;color:var(--coin);letter-spacing:.5px}
+.goal .gd{font-weight:800;font-size:15px}
+.bar{height:8px;border-radius:99px;background:#0006;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;width:0;background:var(--coin);border-radius:99px}
+.tools{display:flex;gap:6px}
+.tools button{flex:1;padding:0 8px;font-size:14px}
+#park{display:block;width:100%;border-radius:18px;border:2px solid var(--line);touch-action:manipulation;cursor:pointer;background:#2e6b3a}
+.hint{text-align:center;color:var(--dim);font-size:13px;margin-top:-4px}
+.ovl{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0a141be8;padding:20px;text-align:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;max-width:360px;width:100%}
+.card h2{font:400 32px/1.1 'Lilita One',sans-serif;margin:0 0 8px;color:var(--acc)}
+.card p{margin:0 0 12px;color:var(--dim)}
+.card .big{font:400 34px 'Lilita One',sans-serif;color:var(--cash);margin:4px 0 14px}
+.card .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.how{list-style:none;padding:0;margin:0 0 16px;text-align:left;display:grid;gap:6px}
+.how li{background:#0003;border-radius:12px;padding:7px 11px;font-size:15px}
+.how b{color:var(--acc)}
+/* bottom sheet */
+.shade{position:fixed;inset:0;z-index:45;background:#0007}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:46;max-width:560px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;padding:12px 12px calc(14px + env(safe-area-inset-bottom));max-height:72vh;display:flex;flex-direction:column;gap:8px;box-shadow:0 -8px 30px #0008}
+.sheet .sh{display:flex;align-items:center;gap:8px}
+.sheet .sh h3{font:400 22px/1.1 'Lilita One',sans-serif;margin:0;flex:1}
+.sheet .x{min-height:36px;min-width:36px;padding:0;border-radius:50%}
+.tabs{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tabs button{flex:1;border:0;border-radius:0;min-height:40px}
+.tabs button.on{background:var(--acc);color:#3a0020}
+.items{overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+.it{display:flex;align-items:center;gap:10px;background:#0003;border:1px solid var(--line);border-radius:14px;padding:6px 8px}
+.it .ic{font-size:32px;width:44px;text-align:center;flex:none}
+.it .tx{flex:1}
+.it .nm{font:400 17px 'Lilita One',sans-serif}
+.it .st{font-size:12.5px;color:var(--dim)}
+.it button{flex:none;min-width:92px}
+.it.lock{opacity:.55}
+.info{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;background:#0003;border-radius:14px;padding:10px 12px;font-size:14.5px}
+.info b{color:var(--dim);font-weight:600}
+.acts{display:flex;gap:8px}
+.acts button{flex:1}
+.acts .sell{flex:none;background:none;color:var(--warn);border-color:#6b3a3a}
+.foot{text-align:center;color:var(--dim);font-size:13px}
+.foot button{min-height:34px;font-size:13px;background:none}
+@media (max-width:400px){h1{font-size:21px}.tools button{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>🎡 Thrill Hill</h1>
+    <span class="chip coin" id="coins" title="Arcade coins, shared by every game">🪙 0</span>
+  </div>
+  <div class="cashbox">
+    <div id="cash">$0</div>
+    <div class="gst"><div id="guests">👥 0</div><div id="fill"></div></div>
+    <div id="rate">$0 / sec</div>
+    <div id="rush" hidden></div>
+  </div>
+  <div class="goal">
+    <div class="gt">
+      <div class="lv" id="gLv">PARK GOAL 1 · 🪙 25</div>
+      <div class="gd" id="gDesc">…</div>
+      <div class="bar"><i id="gBar"></i></div>
+    </div>
+    <button class="cn" id="gClaim" disabled>Claim</button>
+  </div>
+  <div class="tools">
+    <button id="bBooth">🎟️ Prices</button>
+    <button id="bRush" class="cn" title="Spend arcade coins for double cash">🎆 Fireworks</button>
+  </div>
+  <canvas id="park" aria-label="Your park. Tap a plot to build or upgrade."></canvas>
+  <div class="hint" id="hint">Tap an empty plot to build. Tap 💰 bubbles for bonus cash.</div>
+  <div class="foot"><button id="bHow">How to play</button> · <button id="bReset">Start over</button></div>
+</div>
+
+<div class="shade" id="shade" hidden></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="shT">
+  <div class="sh"><h3 id="shT">Build</h3><button class="x" id="shX" aria-label="Close">✕</button></div>
+  <div id="shBody" style="display:flex;flex-direction:column;gap:8px;min-height:0"></div>
+</div>
+
+<div class="ovl" id="how" hidden><div class="card">
+  <h2>Thrill Hill</h2>
+  <p>Turn an empty field into the busiest park in town.</p>
+  <ul class="how">
+    <li>Tap a plot to build <b>rides</b> and <b>snack stands</b>. Guests pay every time a ride runs.</li>
+    <li><b>Decorations</b> bring in more guests and raise the price of rides right next to them.</li>
+    <li>Not enough guests? Rides run half empty. Too many? Build more rides. <b>Upgrade</b> anything you've built and <b>buy land</b> to grow.</li>
+    <li>Finish <b>park goals</b> for arcade 🪙 coins. Spend coins on <b>🎆 Fireworks</b> for double cash.</li>
+  </ul>
+  <div class="btns"><button class="go" id="bGo">Open the gates</button></div>
+</div></div>
+
+<div class="ovl" id="away" hidden><div class="card">
+  <h2>Welcome back!</h2>
+  <p id="awayT">The park stayed open while you were away.</p>
+  <div class="big" id="awayN">$0</div>
+  <div class="btns"><button class="go" id="bTake">Collect</button><button class="cn" id="bAd">▶ Watch ad: ×2</button></div>
+</div></div>
+
+<div class="ovl" id="rushO" hidden><div class="card">
+  <h2>🎆 Fireworks</h2>
+  <p>A nightly show doubles all cash for 5 minutes. Buy again to add more time (up to 30 minutes).</p>
+  <div class="btns"><button class="cn" id="bRushBuy">🪙 40 · Start</button><button id="bRushNo">Not now</button></div>
+</div></div>
+
+<div class="ovl" id="resetO" hidden><div class="card">
+  <h2>Start over?</h2>
+  <p>This wipes your park and cash. Arcade coins and claimed goals stay paid.</p>
+  <div class="btns"><button class="go" id="bResetYes" style="background:var(--warn);border-color:var(--warn)">Wipe park</button><button id="bResetNo">Keep playing</button></div>
+</div></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const W=6,H=10;                       // park is 6 plots wide, 10 rows of land
+const START_ROWS=3;
+const LAND=[400,3e3,25e3,200e3,1.6e6,13e6,100e6];   // price of row 4, 5, … 10
+const OFFLINE_CAP=3*3600,RUSH_COST=40,RUSH_T=300,RUSH_MAX=1800;
+const KEY='thrillhill.v1';
+
+// kind r=ride, f=food, d=decor. cost, appeal (pulls guests), seats, seconds per run, price per seat, decor bonus to neighbours
+const ITEMS=[
+  ['carousel','Carousel','🎠','r',25,4,6,5,1],
+  ['cups','Spinning Cups','☕','r',150,5,8,6,3],
+  ['bumper','Bumper Cars','🚗','r',900,6,10,8,10],
+  ['wheel','Big Wheel','🎡','r',6e3,10,16,12,45],
+  ['ship','Swing Ship','⛵','r',40e3,9,14,9,140],
+  ['flume','Log Flume','🛶','r',280e3,8,12,10,700],
+  ['coaster','Roller Coaster','🎢','r',2e6,12,20,14,3500],
+  ['tower','Drop Tower','🗼','r',15e6,8,12,8,15e3],
+  ['rocket','Rocket Ride','🚀','r',120e6,10,16,12,120e3],
+  ['popcorn','Popcorn Cart','🍿','f',60,2,4,4,1],
+  ['soda','Soda Stand','🥤','f',450,3,5,5,5],
+  ['burger','Burger Hut','🍔','f',5e3,5,6,6,40],
+  ['icecream','Ice Cream Parlor','🍦','f',50e3,8,6,5,300],
+  ['candy','Candy Castle','🍭','f',700e3,12,8,6,2500],
+  ['tree','Tree','🌳','d',20,2,0,0,0,.10],
+  ['flowers','Flower Bed','🌷','d',300,4,0,0,0,.20],
+  ['fountain','Fountain','⛲','d',4e3,8,0,0,0,.35],
+  ['balloons','Balloon Arch','🎈','d',60e3,14,0,0,0,.60],
+  ['bigtop','Circus Tent','🎪','d',3e6,24,0,0,0,1.0]
+].map(a=>({id:a[0],name:a[1],icon:a[2],k:a[3],c:a[4],a:a[5],cap:a[6],t:a[7],p:a[8],bon:a[9]||0}));
+const IX=Object.fromEntries(ITEMS.map((it,i)=>[it.id,i]));
+const MAXL=10;
+
+// Park goals: the only way this game pays arcade coins. Claimed by tapping, one at a time.
+const GOALS=[
+  {t:'build',i:'carousel'},{t:'guests',n:8},{t:'build',i:'popcorn'},{t:'build',i:'tree'},{t:'earn',n:500},
+  {t:'build',i:'cups'},{t:'land',n:4},{t:'lvl',n:3},{t:'guests',n:30},{t:'build',i:'soda'},
+  {t:'booth',n:1},{t:'build',i:'bumper'},{t:'earn',n:25e3},{t:'build',i:'flowers'},{t:'land',n:5},
+  {t:'guests',n:100},{t:'build',i:'wheel'},{t:'build',i:'burger'},{t:'lvl',n:5},{t:'build',i:'fountain'},
+  {t:'earn',n:1e6},{t:'land',n:6},{t:'build',i:'ship'},{t:'guests',n:300},{t:'booth',n:3},
+  {t:'build',i:'icecream'},{t:'build',i:'flume'},{t:'build',i:'balloons'},{t:'land',n:7},{t:'lvl',n:8},
+  {t:'earn',n:1e8},{t:'build',i:'coaster'},{t:'guests',n:700},{t:'build',i:'candy'},{t:'land',n:8},
+  {t:'build',i:'tower'},{t:'build',i:'bigtop'},{t:'land',n:9},{t:'booth',n:6},{t:'build',i:'rocket'},
+  {t:'land',n:10},{t:'lvl',n:10},{t:'earn',n:1e11}
+];
+function goal(i){
+  if(i<GOALS.length)return GOALS[i];
+  // endless: lifetime cash targets (guest counts top out once every plot is built)
+  return {t:'earn',n:1e11*Math.pow(10,i-GOALS.length+1)};
+}
+const goalPay=i=>Math.min(25+5*i,100);
+
+const F=['','K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc'];
+function fmt(n){if(!isFinite(n))return '∞';if(n<1000)return n<100&&n%1?n.toFixed(2).replace(/\.?0+$/,''):Math.floor(n).toLocaleString();
+  const e=Math.min(Math.floor(Math.log10(n)/3),F.length-1);return (n/Math.pow(1000,e)).toFixed(2).replace(/\.?0+$/,'')+F[e]}
+const money=n=>'$'+fmt(n);
+function dur(s){s=Math.ceil(s);if(s<60)return s+'s';const m=Math.floor(s/60);if(m<60)return m+'m '+(s%60)+'s';return Math.floor(m/60)+'h '+(m%60)+'m'}
+
+// ---------- state ----------
+function fresh(){return {cash:50,life:0,rows:START_ROWS,tiles:Array(W*H).fill(null),booth:0,guests:0,goal:0,rush:0,last:Date.now(),seen:0}}
+let S=fresh();
+try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.tiles)){S=Object.assign(fresh(),v);
+  S.tiles=Array.from({length:W*H},(_,i)=>{const t=v.tiles[i];return t&&ITEMS[t.k]?{k:t.k,l:Math.min(MAXL,Math.max(1,t.l|0)),p:+t.p||0,spent:+t.spent||ITEMS[t.k].c}:null});
+  S.rows=Math.min(H,Math.max(START_ROWS,S.rows|0))}}catch(e){}
+function save(){S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+// ---------- economy ----------
+const boothMult=()=>Math.pow(1.25,S.booth);
+const boothCost=()=>1e3*Math.pow(5,S.booth);
+const mult=()=>S.rush>0?2:1;
+const upCost=t=>ITEMS[t.k].c*1.6*Math.pow(1.9,t.l-1);
+const seats=t=>ITEMS[t.k].cap*Math.pow(1.15,t.l-1);
+const price=t=>ITEMS[t.k].p*Math.pow(1.3,t.l-1);
+const appeal=t=>ITEMS[t.k].a*Math.pow(1.15,t.l-1);
+const decoBon=t=>ITEMS[t.k].bon*(1+.5*(t.l-1));
+function neighbourBonus(idx){const x=idx%W,y=(idx/W)|0;let b=0;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;
+    if(nx<0||ny<0||nx>=W||ny>=S.rows)continue;const t=S.tiles[ny*W+nx];if(t&&ITEMS[t.k].k==='d')b+=decoBon(t)}
+  return b}
+let C={target:3,capR:0,capF:0,fillR:0,fillF:0,rate:0,count:0};
+// recompute park totals (cheap: 60 plots)
+function calc(){let ap=3,cr=0,cf=0,n=0;
+  S.tiles.forEach(t=>{if(!t)return;n++;ap+=appeal(t);const k=ITEMS[t.k].k;if(k==='r')cr+=seats(t);else if(k==='f')cf+=seats(t)});
+  C.target=ap;C.capR=cr;C.capF=cf;C.count=n;
+  C.fillR=cr?Math.min(1,S.guests/cr):0;C.fillF=cf?Math.min(1,S.guests/cf):0;
+  let r=0;S.tiles.forEach((t,i)=>{if(t&&ITEMS[t.k].k!=='d')r+=runGain(t,i)/ITEMS[t.k].t});C.rate=r}
+function runGain(t,i){const it=ITEMS[t.k];const fill=it.k==='r'?C.fillR:C.fillF;
+  return seats(t)*fill*price(t)*boothMult()*(1+neighbourBonus(i))}
+function gain(x){x*=mult();S.cash+=x;S.life+=x;return x}
+
+// ---------- offline earnings ----------
+let awayCash=0;
+(function(){calc();S.guests=Math.min(S.guests,C.target);calc();
+  const dt=Math.min(OFFLINE_CAP,Math.max(0,(Date.now()-S.last)/1000));
+  if(dt>30&&C.rate>0){awayCash=C.rate*dt;$('awayN').textContent=money(awayCash);
+    $('awayT').textContent='The park stayed open for '+dur(dt)+(dt>=OFFLINE_CAP?' (3 hour max)':'')+' while you were away.';$('away').hidden=false}})();
+$('bTake').onclick=()=>{S.cash+=awayCash;S.life+=awayCash;awayCash=0;$('away').hidden=true;save();ui(true)};
+$('bAd').onclick=()=>{const n=awayCash;Wallet.watchAd(()=>{S.cash+=n*2;S.life+=n*2;awayCash=0;$('away').hidden=true;save();ui(true)})};
+
+// ---------- canvas ----------
+const cv=$('park'),cx=cv.getContext('2d');let TS=60,DPR=1;
+// the map shows your land plus the next row for sale, so it grows as the park does
+let VR=0;const visRows=()=>Math.min(H,S.rows+1);
+function resize(){const w=cv.clientWidth||Math.min(540,innerWidth-20);DPR=Math.min(3,window.devicePixelRatio||1);TS=w/W;VR=visRows();
+  cv.style.height=(TS*VR)+'px';cv.width=Math.round(w*DPR);cv.height=Math.round(TS*VR*DPR);cx.setTransform(DPR,0,0,DPR,0,0)}
+window.addEventListener('resize',resize);
+
+// guests are drawn as little walkers; the real count is S.guests
+const COLORS=['#ff7eb6','#7fd3ff','#ffd23f','#6ee7a0','#c59bff','#ff9f5a','#fff'];
+const walkers=[];
+function syncWalkers(){const want=Math.max(0,Math.min(70,Math.floor(S.guests)||0));
+  while(walkers.length<want){const p=randSpot();walkers.push({x:p.x,y:S.rows*TS,tx:p.x,ty:p.y,c:COLORS[walkers.length%COLORS.length],s:18+Math.random()*16,w:Math.random()*2})}
+  walkers.length=want}
+function randSpot(){return {x:(Math.random()*W)*TS,y:(Math.random()*S.rows)*TS}}
+const pops=[];   // floating "+$" text
+let bubble=null,bubbleT=6;
+
+function draw(dt,now){
+  if(VR!==visRows())resize();
+  const w=W*TS;cx.clearRect(0,0,w,VR*TS);
+  for(let y=0;y<VR;y++)for(let x=0;x<W;x++){
+    const own=y<S.rows;cx.fillStyle=own?((x+y)%2?'#3f8f4a':'#46994f'):(y===S.rows?'#3a4a3c':'#2b3530');
+    cx.fillRect(x*TS,y*TS,TS,TS)}
+  // paths between rows of land
+  cx.fillStyle='#d9c48a55';for(let y=1;y<S.rows;y++)cx.fillRect(0,y*TS-2,w,4);
+  // locked land
+  if(S.rows<H){const y=S.rows*TS;cx.fillStyle='#0005';cx.fillRect(0,y,w,TS);
+    const c=LAND[S.rows-START_ROWS],ok=S.cash>=c;
+    cx.fillStyle=ok?'#ff7eb6':'#ffffff22';rr(10,y+TS*.18,w-20,TS*.64,TS*.3);cx.fill();
+    cx.fillStyle=ok?'#3a0020':'#dfe';cx.font=`400 ${Math.round(TS*.3)}px 'Lilita One',sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
+    cx.fillText('🔒 Buy this row of land · '+money(c),w/2,y+TS/2+1)}
+  // buildings
+  cx.textAlign='center';cx.textBaseline='middle';
+  S.tiles.forEach((t,i)=>{if(!t)return;const it=ITEMS[t.k],x=(i%W)*TS+TS/2,y=((i/W)|0)*TS+TS/2;
+    if(it.k!=='d'){ // run progress ring
+      cx.strokeStyle='#0004';cx.lineWidth=3;cx.beginPath();cx.arc(x,y,TS*.42,0,7);cx.stroke();
+      const fill=it.k==='r'?C.fillR:C.fillF;cx.strokeStyle=fill>0?(it.k==='r'?'#ffd23f':'#ff9f5a'):'#ff6b6b';
+      cx.beginPath();cx.arc(x,y,TS*.42,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,t.p));cx.stroke()}
+    const bob=it.k==='r'&&C.fillR>0?Math.sin(now/300+i)*TS*.03:0;
+    cx.font=`${Math.round(TS*.56)}px system-ui,'Apple Color Emoji','Segoe UI Emoji',sans-serif`;cx.fillText(it.icon,x,y+bob+2);
+    if(t.l>1){cx.fillStyle='#000a';rr(x+TS*.1,y+TS*.18,TS*.36,TS*.26,6);cx.fill();cx.fillStyle='#ffd23f';
+      cx.font=`400 ${Math.round(TS*.2)}px 'Lilita One',sans-serif`;cx.fillText(t.l,x+TS*.28,y+TS*.31+1)}});
+  // walkers
+  for(const g of walkers){const dx=g.tx-g.x,dy=g.ty-g.y,d=Math.hypot(dx,dy);
+    if(d<2){const p=randSpot();g.tx=p.x;g.ty=p.y}else{g.x+=dx/d*g.s*dt;g.y+=dy/d*g.s*dt}
+    g.w+=dt*8;const r=Math.max(2.5,TS*.055);
+    cx.fillStyle=g.c;cx.beginPath();cx.arc(g.x,g.y+Math.sin(g.w)*1,r,0,7);cx.fill();
+    cx.fillStyle='#ffe2c4';cx.beginPath();cx.arc(g.x,g.y-r*1.3,r*.7,0,7);cx.fill()}
+  // bonus bubble
+  if(bubble){const x=(bubble.i%W)*TS+TS/2,y=((bubble.i/W)|0)*TS+TS*.15+Math.sin(now/200)*3;
+    cx.fillStyle='#fff';cx.beginPath();cx.arc(x,y,TS*.24,0,7);cx.fill();cx.font=`${Math.round(TS*.3)}px system-ui,sans-serif`;cx.fillText('💰',x,y+1)}
+  // pops
+  cx.font=`400 ${Math.round(TS*.24)}px 'Lilita One',sans-serif`;
+  for(let k=pops.length-1;k>=0;k--){const p=pops[k];p.a-=dt;p.y-=dt*30;if(p.a<=0){pops.splice(k,1);continue}
+    cx.globalAlpha=Math.min(1,p.a);cx.fillStyle='#000';cx.fillText(p.s,p.x+1,p.y+1);cx.fillStyle=p.c;cx.fillText(p.s,p.x,p.y);cx.globalAlpha=1}
+}
+function rr(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()}
+
+cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect();const px=e.clientX-r.left,py=e.clientY-r.top;
+  const x=Math.floor(px/TS),y=Math.floor(py/TS);if(x<0||y<0||x>=W||y>=H)return;const i=y*W+x;
+  if(bubble){const bx=(bubble.i%W)*TS+TS/2,by=((bubble.i/W)|0)*TS+TS*.15;if(Math.hypot(px-bx,py-by)<TS*.45){takeBubble();return}}
+  if(y>=S.rows){if(y===S.rows)openLand();return}
+  open(i)});
+
+function takeBubble(){const i=bubble.i;bubble=null;bubbleT=6+Math.random()*6;
+  const x=gain(Math.max(5,C.rate*12));pops.push({x:(i%W)*TS+TS/2,y:((i/W)|0)*TS,s:'+'+money(x),a:1.4,c:'#ffd23f'});blip(1050,.12);ui(true)}
+
+// ---------- bottom sheet ----------
+let sheetI=-1,tab='r';
+function closeSheet(){$('sheet').hidden=true;$('shade').hidden=true;sheetI=-1}
+$('shX').onclick=closeSheet;$('shade').onclick=closeSheet;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+function open(i){sheetI=i;$('sheet').hidden=false;$('shade').hidden=false;renderSheet()}
+function openLand(){sheetI=-2;$('sheet').hidden=false;$('shade').hidden=false;renderSheet()}
+function stat(it){if(it.k==='d')return '⭐ +'+it.a+' guests · +'+Math.round(it.bon*100)+'% price for rides next to it';
+  return '🎟️ '+money(it.p)+' × '+it.cap+' seats every '+it.t+'s · ⭐ +'+it.a+' guests'}
+function renderSheet(){const b=$('shBody');b.innerHTML='';
+  if(sheetI===-2){const c=LAND[S.rows-START_ROWS];$('shT').textContent='🔒 More land';
+    b.innerHTML=`<div class="info"><b>Adds</b><span>${W} new plots (row ${S.rows+1} of ${H})</span><b>Price</b><span>${money(c)}</span></div>
+    <div class="acts"><button class="go" id="bLand" ${S.cash<c?'disabled':''}>Buy land · ${money(c)}</button></div>`;
+    $('bLand').onclick=()=>{if(S.cash<c)return;S.cash-=c;S.rows++;Wallet.toast('🌱 New land! '+W+' more plots to build on');blip(880,.15);save();closeSheet();ui(true)};return}
+  const t=S.tiles[sheetI];
+  if(!t){$('shT').textContent='Build here';
+    const tb=document.createElement('div');tb.className='tabs';
+    [['r','🎢 Rides'],['f','🍿 Snacks'],['d','🌳 Decor']].forEach(([k,l])=>{const x=document.createElement('button');x.textContent=l;x.className=tab===k?'on':'';
+      x.onclick=()=>{tab=k;renderSheet()};tb.appendChild(x)});b.appendChild(tb);
+    const list=document.createElement('div');list.className='items';
+    const nb=neighbourBonus(sheetI);
+    let shownLocked=0;
+    ITEMS.forEach((it,k)=>{if(it.k!==tab)return;
+      // show everything you can almost afford, plus one teaser beyond that
+      const far=it.c>Math.max(S.cash,S.life*.02,100)*20;if(far&&shownLocked++)return;
+      const d=document.createElement('div');d.className='it'+(far?' lock':'');
+      d.innerHTML=`<div class="ic">${it.icon}</div><div class="tx"><div class="nm">${it.name}</div><div class="st">${stat(it)}${nb&&it.k!=='d'?' · 🌷 +'+Math.round(nb*100)+'% here':''}</div></div><button class="go">${money(it.c)}</button>`;
+      const btn=d.querySelector('button');btn.disabled=S.cash<it.c;btn.onclick=()=>build(k);list.appendChild(d)});
+    b.appendChild(list);return}
+  const it=ITEMS[t.k];$('shT').textContent=it.icon+' '+it.name+' · level '+t.l;
+  calc();let rows='';
+  if(it.k==='d'){rows=`<b>Pulls in</b><span>⭐ ${fmt(appeal(t))} guests</span><b>Bonus</b><span>+${Math.round(decoBon(t)*100)}% price for rides and snacks next to it</span>`}
+  else{const fill=it.k==='r'?C.fillR:C.fillF,nb=neighbourBonus(sheetI);
+    rows=`<b>Riders</b><span>${fmt(seats(t)*fill)} of ${fmt(seats(t))} seats${fill<1?' (needs more guests)':''}</span>
+    <b>Ticket</b><span>${money(price(t)*boothMult()*(1+nb))}${nb?' (decor +'+Math.round(nb*100)+'%)':''}</span>
+    <b>Earns</b><span>${money(runGain(t,sheetI)*mult()/it.t)} / sec</span><b>Pulls in</b><span>⭐ ${fmt(appeal(t))} guests</span>`}
+  b.innerHTML=`<div class="info">${rows}</div><div class="acts"></div>`;
+  const acts=b.querySelector('.acts');
+  const up=document.createElement('button');up.className='go';
+  if(t.l>=MAXL){up.textContent='Max level';up.disabled=true}
+  else{const c=upCost(t);up.textContent='⬆ Level '+(t.l+1)+' · '+money(c);up.disabled=S.cash<c;
+    up.title=it.k==='d'?'More guests and a bigger bonus':'More seats, higher ticket, more guests';
+    up.onclick=()=>{const c=upCost(t);if(S.cash<c)return;S.cash-=c;t.spent+=c;t.l++;blip(760+t.l*30,.1);calc();save();renderSheet();ui(true)}}
+  const sell=document.createElement('button');sell.className='sell';sell.textContent='Sell · '+money(t.spent*.5);
+  sell.onclick=()=>{if(sell.dataset.sure){S.cash+=t.spent*.5;S.tiles[sheetI]=null;blip(300,.12);calc();save();closeSheet();ui(true)}
+    else{sell.dataset.sure=1;sell.textContent='Tap again to sell'}};
+  acts.appendChild(up);acts.appendChild(sell)}
+function build(k){const it=ITEMS[k];if(S.cash<it.c||S.tiles[sheetI])return;S.cash-=it.c;
+  S.tiles[sheetI]={k,l:1,p:0,spent:it.c};blip(700,.12);
+  const i=sheetI;pops.push({x:(i%W)*TS+TS/2,y:((i/W)|0)*TS+TS*.2,s:'+⭐'+it.a,a:1.2,c:'#7fd3ff'});
+  calc();save();closeSheet();ui(true)}
+
+// ---------- goals ----------
+function goalInfo(i){const g=goal(i);
+  switch(g.t){
+    case 'build':{const it=ITEMS[IX[g.i]];const has=S.tiles.some(t=>t&&t.k===IX[g.i]);
+      return {d:(it.k==='d'?'Place a ':'Build a ')+it.name+' '+it.icon,p:has?1:Math.min(.99,S.cash/it.c)}}
+    case 'guests':return {d:'Have '+g.n+' guests in the park 👥',p:S.guests/g.n};
+    case 'earn':return {d:'Earn '+money(g.n)+' in total',p:S.life/g.n};
+    case 'land':return {d:'Own '+g.n+' rows of land 🌱',p:S.rows>=g.n?1:(S.rows-START_ROWS+Math.min(.99,S.cash/LAND[S.rows-START_ROWS]))/(g.n-START_ROWS)};
+    case 'lvl':{const m=S.tiles.reduce((a,t)=>t?Math.max(a,t.l):a,0);return {d:'Upgrade anything to level '+g.n+' ⬆',p:m/g.n}}
+    case 'booth':return {d:'Raise ticket prices '+g.n+(g.n>1?' times':' time')+' 🎟️',p:S.booth/g.n};
+  }}
+$('gClaim').onclick=()=>{const gi=goalInfo(S.goal);if(gi.p<1)return;Wallet.award(goalPay(S.goal),'park goal '+(S.goal+1));S.goal++;blip(990,.15);save();ui(true)};
+
+// ---------- ticket booth (global price upgrade) ----------
+$('bBooth').onclick=()=>{sheetI=-3;$('sheet').hidden=false;$('shade').hidden=false;
+  const c=boothCost(),b=$('shBody');$('shT').textContent='🎟️ Ticket booth';
+  b.innerHTML=`<div class="info"><b>Now</b><span>All prices ×${fmt(boothMult())} (level ${S.booth})</span><b>Next</b><span>All prices ×${fmt(boothMult()*1.25)}</span></div>
+  <div class="acts"><button class="go" id="bBoothBuy" ${S.cash<c?'disabled':''}>Raise prices · ${money(c)}</button></div>`;
+  $('bBoothBuy').onclick=()=>{const c=boothCost();if(S.cash<c)return;S.cash-=c;S.booth++;Wallet.toast('🎟️ Prices up 25% everywhere');blip(880,.12);calc();save();closeSheet();ui(true)}};
+
+// ---------- fireworks ----------
+$('bRush').onclick=()=>{$('rushO').hidden=false;ui(true)};
+$('bRushNo').onclick=()=>$('rushO').hidden=true;
+$('bRushBuy').onclick=()=>{if(S.rush+RUSH_T>RUSH_MAX+1)return;if(!Wallet.spend(RUSH_COST))return;S.rush+=RUSH_T;
+  Wallet.toast('🎆 Fireworks! Double cash  ·  '+Math.floor(Wallet.coins)+' coins left');$('rushO').hidden=true;save();ui(true)};
+
+// ---------- misc ----------
+$('bHow').onclick=()=>$('how').hidden=false;$('bGo').onclick=()=>{$('how').hidden=true;S.seen=1;save()};
+if(!S.seen&&!awayCash)$('how').hidden=false;
+$('bReset').onclick=()=>$('resetO').hidden=false;$('bResetNo').onclick=()=>$('resetO').hidden=true;
+// after a reset the goal ladder continues where it was, so already-paid goals can't be claimed twice
+$('bResetYes').onclick=()=>{const g=S.goal;S=fresh();S.goal=g;S.seen=1;walkers.length=0;$('resetO').hidden=true;calc();save();ui(true)};
+
+let AC=null;function blip(f,d){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(.06,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+
+// ---------- loop ----------
+function tick(dt,show){
+  if(S.rush>0)S.rush=Math.max(0,S.rush-dt);
+  calc();
+  // guests drift toward what the park can attract
+  S.guests+=(C.target-S.guests)*Math.min(1,dt*.15);
+  S.tiles.forEach((t,i)=>{if(!t)return;const it=ITEMS[t.k];if(it.k==='d')return;
+    const fill=it.k==='r'?C.fillR:C.fillF;if(fill<=0)return;
+    t.p+=dt/it.t;if(t.p>=1){const k=Math.floor(t.p);t.p-=k;const x=gain(runGain(t,i)*k);
+      if(show&&pops.length<24)pops.push({x:(i%W)*TS+TS/2,y:((i/W)|0)*TS+TS*.25,s:'+'+money(x),a:1,c:'#6ee7a0'})}});
+  if(show){bubbleT-=dt;
+    if(bubble&&bubbleT<-6){bubble=null;bubbleT=8+Math.random()*6}
+    if(!bubble&&bubbleT<=0){const spots=S.tiles.map((t,i)=>t&&ITEMS[t.k].k!=='d'?i:-1).filter(i=>i>=0);
+      if(spots.length&&C.rate>0){bubble={i:spots[Math.floor(Math.random()*spots.length)]};bubbleT=0}else bubbleT=4}}
+}
+let lastUI=0;
+function ui(force){
+  const now=performance.now();if(!force&&now-lastUI<150)return;lastUI=now;
+  $('cash').textContent=money(S.cash);
+  $('rate').textContent=money(C.rate*mult())+' / sec';
+  $('guests').textContent='👥 '+Math.floor(S.guests);
+  $('fill').textContent=!C.capR?'Build a ride!':S.guests>C.capR*1.05?'Long lines: build more rides':'Rides '+Math.round(C.fillR*100)+'% full'+(C.fillR<.9?': add decor':'');
+  $('rush').hidden=!(S.rush>0);if(S.rush>0)$('rush').textContent='🎆 Fireworks ×2 · '+dur(S.rush)+' left';
+  $('coins').textContent='🪙 '+Math.floor(Wallet.coins);
+  const gi=goalInfo(S.goal),gp=Math.min(1,gi.p);
+  $('gLv').textContent='PARK GOAL '+(S.goal+1)+' · 🪙 '+goalPay(S.goal);$('gDesc').textContent=gi.d;
+  $('gBar').style.width=(gp*100)+'%';$('gClaim').disabled=gp<1;$('gClaim').classList.toggle('go',gp>=1);
+  $('bRush').disabled=Wallet.coins<RUSH_COST&&!(S.rush>0);
+  $('bRushBuy').disabled=Wallet.coins<RUSH_COST||S.rush+RUSH_T>RUSH_MAX+1;
+  $('bBooth').textContent='🎟️ Prices ×'+fmt(boothMult());
+  $('hint').hidden=C.count>3;
+  // keep open sheet's buy buttons in step with cash
+  if(!$('sheet').hidden)$('shBody').querySelectorAll('button.go').forEach(b=>{const m=b.textContent.match(/\$([\d.,]+)([A-Za-z]*)$/);
+    if(m){const v=parseFloat(m[1].replace(/,/g,''))*Math.pow(1000,F.indexOf(m[2]));b.disabled=S.cash<v}});
+}
+Wallet.onChange(()=>ui(true));
+let prev=performance.now(),saveT=0;
+function frame(t){const dt=Math.max(0,Math.min(1,(t-prev)/1000));prev=t;tick(dt,true);syncWalkers();draw(dt,t);ui();saveT+=dt;if(saveT>5){saveT=0;save()}requestAnimationFrame(frame)}
+// background tabs pause rAF: catch up with a timer so the park keeps earning while the tab is open but hidden
+setInterval(()=>{const t=performance.now();if(t-prev>900){const dt=Math.min(OFFLINE_CAP,(t-prev)/1000);prev=t;calc();gain(C.rate*dt);tick(0,false);save()}},1000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+window.addEventListener('pagehide',save);
+resize();calc();ui(true);requestAnimationFrame(frame);
+window.__S=()=>S; // for testing
+</script>
+<a href="../" aria-label="Arcade home" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:2147483647;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font:16px/30px system-ui;text-align:center;text-decoration:none">⌂</a>
+</body>
+</html>
