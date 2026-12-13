@@ -344,7 +344,7 @@ const nice=x=>{const p=Math.pow(10,Math.floor(Math.log10(x))-1);return Math.roun
 function level(i){let e,sfx='';if(i<SEQ.length)e=SEQ[i];else{const j=i-SEQ.length,c=ENDLESS.list;e=c[j%c.length];sfx=' '+(2+Math.floor(j/c.length))}
   const L=TPL(e),f=i?(Math.pow(1.5,i)>=10?nice(Math.pow(1.5,i)):Math.round(Math.pow(1.5,i)*2)/2):1;
   // caps: how far each upgrade goes in this restaurant. Early places are small, so "maxed out" comes quickly
-  const caps={dish:15*(i+1),knife:Math.min(10,2+Math.floor(i/2)),train:Math.min(10,2+Math.floor(i/2)),sign:Math.min(12,2+Math.floor(i/2)),kit:i<3?0:i<10?1:2};
+  const caps={dish:15*(i+1),knife:Math.min(10,2+Math.floor(i/2)),train:Math.min(10,2+Math.floor(i/2)),sign:Math.min(12,2+Math.floor(i/2)),kit:i<3?1:i<10?2:3,kitChef:i<3?0:i<10?1:2};
   const nm=e.split('|')[1]||L.name,R=Object.assign({},L,VARIANTS[nm]||{},{name:nm+sfx,f,caps,lvlIndex:i});
   R.target=targetFor(R);return R}
 // the money target: a bit more than it costs to max out everything in that restaurant
@@ -359,7 +359,9 @@ const COST={
 // where the tuning says the kitchen is far too fast, cap the chefs lower instead of making cooking crawl
 const CAL={"Corner Coffee":[1.24,1],"Hot Dog Stand":[2.99,1],"Donut Shop":[3.21,1],"Burger Stand":[4.82,1],"Sub & Sandwich":[4.68,1],"Pizza Joint":[2.72,0.6],"Classic Diner":[4.18,0.84],"Desert Freeze":[5,1],"Taco Stand":[5,1],"Cluck Shack":[5,1],"Casa Mexicana":[3.46,0.6],"Smoky Pit BBQ":[2.95,1],"Ranch Steakhouse":[3.86,0.65],"Boardwalk Dogs":[5,1],"Seafood Shack":[3.72,1],"Trattoria Bella":[3.7,0.68],"Sakura Sushi":[5,0.6],"Le Petit Bistro":[3.72,0.73],"Bangkok Garden":[4.94,0.6],"Golden Dragon":[5,0.6],"Seoul Kitchen":[5,0.6],"Taj Spice":[5,0.6],"Olive Grove":[4.74,0.6]};
 const calRaw=(L,j)=>{const c=CAL[L.name.replace(/ \d+$/,'')];return c?c[j]:1},CHEF_SLOW=2.2;
-const capChef=(L,kit)=>{const base=Math.min(12,1+Math.floor(L.menu.length/2)+2*kit+Math.floor(L.lvlIndex/6)),sc=Math.max(1,calRaw(L,0)/CHEF_SLOW);return Math.max(1+kit,Math.round(base/sc))};
+// each kitchen expansion beyond the original plan adds room for one more chef
+const capChef=(L,kit)=>{const kc=L.caps&&L.caps.kitChef!=null?L.caps.kitChef:kit;if(kit>kc)return capChef0(L,kc)+(kit-kc);return capChef0(L,kit)};
+const capChef0=(L,kit)=>{const base=Math.min(12,1+Math.floor(L.menu.length/2)+2*kit+Math.floor(L.lvlIndex/6)),sc=Math.max(1,calRaw(L,0)/CHEF_SLOW);return Math.max(1+kit,Math.round(base/sc))};
 // bussers clear dirty tables from the Burger Stand on; the big walk-around kitchen starts at Casa Mexicana
 const dirtLv=L=>true,bigKLv=L=>L.lvlIndex>=10;
 const capBus=L=>dirtLv(L)?Math.min(5,1+Math.floor(L.rmax/2)+Math.floor(L.lvlIndex/8)):0;
@@ -476,19 +478,37 @@ function ching(){const t=performance.now();if(t-lastChing<120)return;lastChing=t
 const TALL=()=>window.matchMedia&&matchMedia('(max-width:600px) and (orientation:portrait)').matches;
 const W=400;let RH=96,PS=1,H=330,PASS_Y=96,DOOR={x:24,y:336};
 // the restaurant view grows as you expand: a taller kitchen and more rows of tables
-function geo(){const t=TALL();RH=t?124:96;PS=t?1.18:1;PASS_Y=(t?110:96)+36*S.kit+(bigK()?70:0);H=PASS_Y+(t?72:62)+(visRows()-1)*RH+(t?100:76)+(S.win||S.bar?40:0);DOOR={x:24,y:H+6};bussers.forEach((b,k)=>b.home=busHome(k));waiters.forEach((w,k)=>w.home={x:(isCounter()?190:150)+k*30-(k>=7?7*30-20:0),y:PASS_Y+22+(k>=7?22:0)});chefs.forEach((c,k)=>c.home=chefHome(k))}
+function geo(){const t=TALL();RH=t?124:96;PS=t?1.18:1;PASS_Y=(t?110:96)+50*S.kit+(bigK()?70:0);H=PASS_Y+(t?72:62)+(visRows()-1)*RH+(t?100:76)+(S.win||S.bar?40:0);DOOR={x:24,y:H+6};bussers.forEach((b,k)=>b.home=busHome(k));waiters.forEach((w,k)=>w.home={x:(isCounter()?190:150)+k*30-(k>=7?7*30-20:0),y:PASS_Y+22+(k>=7?22:0)});chefs.forEach((c,k)=>c.home=chefHome(k))}
 const busHome=k=>({x:driveLv(LV())?W-74:W-18,y:PASS_Y+34+k*26});
 // in the big kitchen plates go out through one pass window in the middle, so chefs have to carry them over
 // counter places hand finished food out at a separate pickup counter; big kitchens use one pass window
 const PASS_X=200,PICK_X=()=>driveLv(LV())?W-104:W-84,carryOut=()=>bigK()||isCounter(),outX=()=>isCounter()?PICK_X():PASS_X,pickX=o=>carryOut()?outX():stationX(o.item);
 const quick=i=>MENU[i].cook<=1.5;// drinks and the like are handed over at the register
-const chefHome=k=>({x:60+(k%6)*50+(k>=6?25:0),y:S.kit?62+36*S.kit-(k>=6?0:30):66});
+const chefHome=k=>({x:60+(k%6)*50+(k>=6?25:0),y:k<6?54:S.kit?islandY(S.kit-1)+38:70});
 const tablePos=k=>{if(k>=BAR)return {x:112+(k-BAR)*46,y:H-16};if(k>=TO)return driveLv(LV())?{x:W-26,y:PASS_Y+78+(k-TO)*70}:{x:W-50-(k-TO)*90,y:H-16};const q=SP()[k]||{x:-99,dy:0,r:0};return {x:q.x,y:PASS_Y+(TALL()?72:62)+q.r*RH+q.dy}};
 const SEATS={1:[[-25,2]],2:[[-25,2],[25,2]],4:[[-27,2],[27,2],[0,-25],[0,30]]};
 const seatPos=(k,i,c)=>{if(k>=TO)return tablePos(k);if(isCT(k)){const p=tablePos(k),o=ctOff(ctSeats(k),c&&c.seats?c.seats[i]:i);return {x:p.x+o[0],y:p.y+o[1]}}const p=tablePos(k),o=SEATS[S.tbl[k]||1][i]||[0,0];return {x:p.x+o[0],y:p.y+o[1]}};
 const waitSpot=(k,c)=>{if(k>=TO){const p=tablePos(k);return k<BAR&&driveLv(LV())?{x:p.x-44,y:p.y}:{x:p.x,y:p.y-40}}if(isCT(k)){const q=seatPos(k,0,c),p=tablePos(k);return {x:q.x,y:q.y<p.y?q.y-20:q.y+20}}const p=tablePos(k),z=S.tbl[k]||1;return z===1?{x:p.x+24,y:p.y}:z===2?{x:p.x,y:p.y+28}:{x:p.x+30,y:p.y+26}};
 const CLUSTER=[[0,0],[13,5],[-11,7],[4,13]];
 const stationX=i=>70+i*46;
+// ---------- stations: each dish gets a 2nd machine at 1/3 of its max level and a 3rd at 2/3.
+// The back wall holds one machine per dish; expanding the kitchen adds a prep island (5 spots) and a spot on the right wall per expansion.
+const copiesOf=i=>{if(!owned(i))return 0;const c=CAP('dish'),l=S.lv[i];return 1+(l>=Math.ceil(c/3)?1:0)+(l>=Math.ceil(2*c/3)?1:0)};
+const islandY=k=>80+50*k,kBand=y=>{let b=0;for(let k=0;k<S.kit;k++)if(y>islandY(k)+5)b++;return b};
+let spotKey='',spotList=[],spotWant=0;
+function kSpots(){const key=S.kit+'|'+MENU.map((m,i)=>copiesOf(i)).join(',');if(key===spotKey)return spotList;spotKey=key;
+  const L=MENU.map((m,i)=>({x:stationX(i),y:24,sx:stationX(i),sy:58,item:i,base:1})).filter(q=>owned(q.item)),free=[];
+  for(let k=0;k<S.kit;k++){for(const x of [95,155,215,275,335])free.push({x,y:islandY(k)+4,sx:x,sy:islandY(k)+24});free.push({x:386,y:k?islandY(k-1)+26:60,sx:366,sy:k?islandY(k-1)+26:60})}
+  if(S.kit)free.push({x:386,y:islandY(S.kit-1)+26,sx:366,sy:islandY(S.kit-1)+26});
+  let want=0;for(const c of [2,3])MENU.forEach((m,i)=>{if(copiesOf(i)>=c){want++;const f=free.shift();if(f)L.push(Object.assign(f,{item:i,base:0}))}});
+  spotWant=want;spotList=L;return L}
+const spotsFor=i=>kSpots().filter(q=>q.item===i);
+const spotBusy=q=>orders.some(o=>o.sp===q&&o.st==='cook');
+function freeSpot(i,who){let b=null,bd=1e9;for(const q of spotsFor(i)){if(spotBusy(q))continue;const d=who?Math.hypot(q.sx-who.x,q.sy-who.y):0;if(d<bd){bd=d;b=q}}return b}
+const canCook=o=>o.st==='q'&&ovenBusy(o.item)<ovenCap(o.item)&&!!freeSpot(o.item);
+const plateX=o=>carryOut()?outX():stationX(o.item);
+// in the kitchen you can't walk through the prep islands: go round the ends
+function kMove(e,tx,ty,sp,dt){if(kBand(e.y)!==kBand(ty)){if(e.x>52&&e.x<358){moveTo(e,(e.x+tx)/2<205?42:368,e.y,sp,dt);return false}moveTo(e,e.x,ty,sp,dt);return false}return moveTo(e,tx,ty,sp,dt)}
 const COLS=['#ff6b6b','#4dabf7','#69db7c','#ffd43b','#da77f2','#ff922b','#38d9a9','#f783ac','#a9e34b','#74c0fc'];
 const SKIN=['#f1c27d','#e0ac69','#c68642','#8d5524','#ffdbac'];
 
@@ -577,7 +597,7 @@ function sendTicket(c){orders.push({c,item:(c.slow||c.items).reduce((a,b)=>Math.
 const youHome=()=>isCounter()?(cashiers()?{x:regPos(nRegs()-1).x+40,y:PASS_Y-18}:{x:regPos(0).x,y:PASS_Y-18}):{x:118,y:PASS_Y+24};
 const youSpeed=()=>walkSpeed()*1.15;
 function youDrop(){const y=crew;if(!y)return;
-  if(y.job==='cook'&&y.o&&orders.includes(y.o)&&y.o.st==='cook'){y.o.st='q';y.o.chef=null}
+  if(y.job==='cook'&&y.o&&orders.includes(y.o)&&y.o.st==='cook'){y.o.st='q';y.o.chef=null;y.o.sp=null}
   if(y.job==='deliver'&&y.o&&orders.includes(y.o)&&y.o.st!=='done'){y.o.w=null;if(y.o.st==='carry')y.o.st='ready'}
   if(y.job==='take'&&y.c){if(y.ph===2&&y.c.tk){y.c.tk=0;placeOrder(y.c)}else y.c.w=null}
   if(y.job==='refill'&&y.c)y.c.rw=null;
@@ -585,13 +605,13 @@ function youDrop(){const y=crew;if(!y)return;
   y.job='idle';y.o=null;y.c=null;y.dish=null;y.tk=0;y.ph=0}
 // move between the kitchen and the dining room through the gap at the left end of the counter
 function youGo(tx,ty,dt){const y=crew,sp=youSpeed(),inK=y.y<PASS_Y,toK=ty<PASS_Y;
-  if(inK===toK)return toK?moveTo(y,tx,ty,sp,dt):walkTo(y,tx,ty,sp,dt);
+  if(inK===toK)return toK?kMove(y,tx,ty,sp,dt):walkTo(y,tx,ty,sp,dt);
   if(toK){if(walkTo(y,30,PASS_Y+12,sp,dt)){y.y=PASS_Y-14;y.nav=null}return false}
-  if(moveTo(y,30,PASS_Y-14,sp,dt)){y.y=PASS_Y+12;y.nav=null}return false}
+  if(kMove(y,30,PASS_Y-14,sp,dt)){y.y=PASS_Y+12;y.nav=null}return false}
 // you work on your own: with no staff you do everything, and once you hire people you float to whatever is most backed up
 function youPick(){const y=crew,regQ=isCounter()&&!cashiers()?custs.filter(c=>(c.st==='reg'||c.st==='toreg')&&(c.ri||0)===0).length:0;
   const ready=!isCounter()?orders.filter(o=>o.st==='ready'&&!o.w&&!o.c.phone):[],take=!isCounter()?custs.filter(c=>c.st==='order'&&!c.w):[],ref=!isCounter()&&hasRefill()?custs.filter(c=>c.want&&!c.rw&&seated(c)):[],
-    q=orders.filter(o=>o.st==='q'&&ovenBusy(o.item)<ovenCap(o.item)),dd=dirt.filter(d=>!d.w);
+    q=orders.filter(canCook),dd=dirt.filter(d=>!d.w);
   // backlog size for each job; staff covering a job shrink its backlog, so you go where help is needed most
   // a free staff member will grab that work anyway, so you leave it to them
   const fw=waiters.some(w=>!w.task),fc=chefs.some(c=>!c.o),fb=bussers.some(b=>!b.d);
@@ -601,7 +621,7 @@ function youPick(){const y=crew,regQ=isCounter()&&!cashiers()?custs.filter(c=>(c
   else if(k==='take'){const c=take[0];c.w=y;y.c=c;y.job='take';y.ph=0}
   else if(k==='reg')y.job='reg';
   else if(k==='refill'){const c=ref[0];c.rw=y;y.c=c;y.job='refill';y.ph=0}
-  else if(k==='cook'){const o=q[0];o.st='cook';o.chef=y;y.o=o;y.job='cook'}
+  else if(k==='cook'){const o=q[0];o.sp=freeSpot(o.item,y);o.st='cook';o.chef=y;y.o=o;y.job='cook'}
   else if(k==='clean'){const d=dd[0];d.w=y;y.d=d;y.job='clean'}
   else y.job=isCounter()&&!cashiers()?'reg':'idle'}
 function youStep(dt,cleanStep){if(!crew){const h=youHome();crew={x:h.x,y:h.y,job:'idle',at:0,ph:0}}const y=crew;y.at=0;
@@ -610,8 +630,8 @@ function youStep(dt,cleanStep){if(!crew){const h=youHome();crew={x:h.x,y:h.y,job
   if(y.job==='idle'||y.job==='reg'&&(cashiers()||!custs.some(c=>(c.st==='reg'||c.st==='toreg')&&(c.ri||0)===0)))youPick();
   if(y.job==='reg'||y.job==='idle'){const h=youHome();y.at=youGo(h.x,h.y,dt)&&y.job==='reg';return}
   if(y.job==='cook'){const o=y.o;if(!orders.includes(o)){y.job='idle';y.o=null;return}
-    if(o.st==='cook'){if(youGo(stationX(o.item),58,dt)){o.prog+=dt/ticketTime(o);if(o.prog>=1){o.prog=1;if(carryOut())o.st='plate';else{o.st='ready';o.chef=null;y.o=null;y.job='idle';blip(990,.05)}}}}
-    else if(o.st==='plate'){if(youGo(outX(),PASS_Y-20,dt)){o.st='ready';o.chef=null;y.o=null;y.job='idle';blip(990,.05)}}
+    if(o.st==='cook'){const q=o.sp;if(youGo(q?q.sx:stationX(o.item),q?q.sy:58,dt)){o.prog+=dt/ticketTime(o);if(o.prog>=1){o.prog=1;if(carryOut()||q&&!q.base)o.st='plate';else{o.st='ready';o.sp=null;o.chef=null;y.o=null;y.job='idle';blip(990,.05)}}}}
+    else if(o.st==='plate'){if(youGo(plateX(o),PASS_Y-20,dt)){o.st='ready';o.sp=null;o.chef=null;y.o=null;y.job='idle';blip(990,.05)}}
     else{y.o=null;y.job='idle'}return}
   if(y.job==='clean'){if(y.y<PASS_Y){youGo(30,PASS_Y+12,dt);return}cleanStep(y,youSpeed(),1.6,dt);if(!y.d)y.job='idle';return}
   if(y.job==='take'){const c=y.c;if(!custs.includes(c)||y.ph<2&&c.st!=='order'){y.job='idle';y.c=null;return}
@@ -625,7 +645,7 @@ function youStep(dt,cleanStep){if(!crew){const h=youHome();crew={x:h.x,y:h.y,job
     else{const c=o.c,p=waitSpot(c.table,c);if(youGo(p.x,p.y,dt)&&c.st==='wait'){serve(o);y.job='idle';y.o=null;y.dish=null}}return}}
 // a tap: drop what you're doing and go do that
 function youTap(job,obj){if(!crew)return false;youDrop();const y=crew;
-  if(job==='cook'){if(obj.st!=='q')return false;obj.st='cook';obj.chef=y;y.o=obj;y.job='cook'}
+  if(job==='cook'){if(!canCook(obj))return false;obj.sp=freeSpot(obj.item,y);obj.st='cook';obj.chef=y;y.o=obj;y.job='cook'}
   else if(job==='deliver'){if(obj.w&&obj.w!==y){const w=obj.w;if(w.task){w.task=null;w.dish=null}if(w.fo){w.st='wait';w.fo=null}}obj.w=y;y.o=obj;y.job='deliver';y.ph=0}
   else if(job==='take'){if(obj.w&&obj.w.task){obj.w.task=null}obj.w=y;y.c=obj;y.job='take';y.ph=0}
   else if(job==='clean'){if(obj.w&&obj.w!==y){obj.w.d=null;if(obj.w.task)obj.w.task=null}obj.w=y;y.d=obj;y.job='clean'}
@@ -818,10 +838,10 @@ function tick(dt){booksTick(dt);
   custs=custs.filter(c=>!c.gone);
   // chefs cook queued orders at the matching station
   for(const ch of chefs){
-    if(!ch.o){const o=orders.find(o=>o.st==='q'&&ovenBusy(o.item)<ovenCap(o.item));if(o){o.st='cook';ch.o=o;o.chef=ch}}
-    if(ch.o&&ch.o.st==='plate'){const o=ch.o;if(!orders.includes(o)){ch.o=null}else if(moveTo(ch,outX()+(chefs.indexOf(ch)%3-1)*14,PASS_Y-20,(bigK()?60:75)*(1+.1*S.knife),dt)){o.st='ready';ch.o=null;o.chef=null;blip(990,.05)}}
-    else if(ch.o){const o=ch.o;if(!orders.includes(o)){ch.o=null}else if(moveTo(ch,stationX(o.item),58,(bigK()?60:75)*(1+.1*S.knife),dt)){o.prog+=dt/ticketTime(o);if(o.prog>=1){o.prog=1;if(carryOut()){o.st='plate'}else{o.st='ready';ch.o=null;o.chef=null;blip(990,.05)}}}}
-    else moveTo(ch,ch.home.x,ch.home.y,bigK()?70:90,dt);
+    if(!ch.o){const o=orders.find(canCook);if(o){o.sp=freeSpot(o.item,ch);o.st='cook';ch.o=o;o.chef=ch}}
+    if(ch.o&&ch.o.st==='plate'){const o=ch.o;if(!orders.includes(o)){ch.o=null}else if(kMove(ch,plateX(o)+(chefs.indexOf(ch)%3-1)*14,PASS_Y-20,(bigK()?60:75)*(1+.1*S.knife),dt)){o.st='ready';o.sp=null;ch.o=null;o.chef=null;blip(990,.05)}}
+    else if(ch.o){const o=ch.o,q=o.sp;if(!orders.includes(o)){ch.o=null}else if(kMove(ch,q?q.sx:stationX(o.item),q?q.sy:58,(bigK()?60:75)*(1+.1*S.knife),dt)){o.prog+=dt/ticketTime(o);if(o.prog>=1){o.prog=1;if(carryOut()||q&&!q.base){o.st='plate'}else{o.st='ready';o.sp=null;ch.o=null;o.chef=null;blip(990,.05)}}}}
+    else kMove(ch,ch.home.x,ch.home.y,bigK()?70:90,dt);
   }
   // bussers clear dirty tables; with none (or all busy) idle waiters do it, slowly
   dirt=dirt.filter(d=>d.k>=TO?true:S.tbl[d.k]);
@@ -921,15 +941,17 @@ function draw(){
   // kitchen
   ctx.fillStyle=LV().wall;ctx.fillRect(0,0,W,PASS_Y);sceneBack();
   ctx.fillStyle='#ffffff14';for(let x=0;x<W;x+=20)ctx.fillRect(x,0,1,40);ctx.fillRect(0,40,W,2);
-  for(let k=0;k<S.kit;k++){const y=78+36*k;ctx.fillStyle='#8a93a6';rr(60,y,290,10,3);ctx.fill();ctx.fillStyle='#b9c1d1';ctx.fillRect(60,y,290,3);for(let x=80;x<350;x+=60)emo(['🥕','🧅','🍅','🧀','🥬'][(x/60+k)%5|0],x,y-2,11)}
+  for(let k=0;k<S.kit;k++){const y=islandY(k);ctx.fillStyle='#8a93a6';rr(60,y,290,10,3);ctx.fill();ctx.fillStyle='#b9c1d1';ctx.fillRect(60,y,290,3);if(!kSpots().some(q=>!q.base&&Math.abs(q.y-y-4)<2))for(let x=80;x<350;x+=60)emo(['🥕','🧅','🍅','🧀','🥬'][(x/60+k)%5|0],x,y-2,11)}
   MENU.forEach((m,i)=>{const sx=stationX(i);
-    const own=owned(i),cooking=orders.some(o=>o.item===i&&o.st==='cook'&&o.chef&&Math.abs(o.chef.x-sx)<2);
+    const own=owned(i),bq=kSpots().find(q=>q.item===i&&q.base),cooking=!!bq&&spotBusy(bq);
     ctx.fillStyle=own?(cooking?'#7a3d22':'#4a4466'):'#2a2538';rr(sx-16,8,32,32,7);ctx.fill();
     if(cooking){ctx.strokeStyle='#ff8a5c';ctx.lineWidth=2;ctx.stroke()}
     ctx.globalAlpha=own?1:.25;emo(own?m.eqIcon:'🔒',sx,24,own?18:13);ctx.globalAlpha=1;
     if(own&&hasOven()&&i===LV().oven[0]){const b=ovenBusy(i),cp=ovenCap(i);ctx.fillStyle=b>=cp?'#e03131':'#2b8a3e';rr(sx-15,42,30,13,5);ctx.fill();ctx.fillStyle='#fff';ctx.font='800 10px Nunito,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(b+'/'+cp,sx,49)}
     // tickets for this dish waiting or cooking
     const q=orders.filter(o=>o.item===i&&(o.st==='q'||o.st==='cook')).length;if(q){ctx.fillStyle=q>=3?'#e03131':'#f08c00';ctx.beginPath();ctx.arc(sx+14,10,8,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font='800 11px Nunito,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(q,sx+14,10.5)}});
+  // extra machines on the islands and the wall
+  for(const q of kSpots()){if(q.base)continue;const m=MENU[q.item],b=spotBusy(q);ctx.fillStyle=b?'#7a3d22':'#4a4466';rr(q.x-13,q.y-13,26,24,6);ctx.fill();if(b){ctx.strokeStyle='#ff8a5c';ctx.lineWidth=2;ctx.stroke()}emo(m.eqIcon,q.x,q.y-1,15)}
   // chefs
   for(const ch of chefs){person(ch.x,ch.y,'#f4f4f4','#f1c27d',0);ctx.fillStyle='#fff';rr(ch.x-6,ch.y-22,12,8,3);ctx.fill();if(!ch.o)emo('💤',ch.x+12,ch.y-20,10);
     if(ch.o){const p=ch.o.prog;ctx.strokeStyle='#ffd23f';ctx.lineWidth=3;ctx.beginPath();ctx.arc(ch.x+13,ch.y-14,5,-Math.PI/2,-Math.PI/2+p*Math.PI*2);ctx.stroke()}}
@@ -1012,8 +1034,8 @@ function rowsFor(t){const R=[];
     R.push({seg:1});
     MENU.forEach((m,i)=>{if(!owned(i))return;R.push({
       ico:m.icon,badge:()=>'Lv '+S.lv[i]+'/'+CAP('dish'),name:()=>dishName(i),
-      sub:()=>{const l=S.lv[i];if(l>=CAP('dish'))return 'Cooks in '+cookTime(i).toFixed(1)+'s · sells for <b>'+money(price(i))+'</b> · maxed for this restaurant';const nt=Math.ceil((l+1)/10)*10;
-        return 'Cooks in '+cookTime(i).toFixed(1)+'s · sells for <b>'+money(price(i))+'</b> → '+money(price(i,Math.min(CAP('dish'),l+(buyM==='max'?Math.max(1,menuBuyN(i).n):buyM))))+(nt<=CAP('dish')&&nt/10<TIERS.length?'<br>'+TIERS[nt/10].trim()+' at Lv '+nt:'')},
+      sub:()=>{const l=S.lv[i];return stationTxt(i)+(()=>{if(l>=CAP('dish'))return 'Cooks in '+cookTime(i).toFixed(1)+'s · sells for <b>'+money(price(i))+'</b> · maxed for this restaurant';const nt=Math.ceil((l+1)/10)*10;
+        return 'Cooks in '+cookTime(i).toFixed(1)+'s · sells for <b>'+money(price(i))+'</b> → '+money(price(i,Math.min(CAP('dish'),l+(buyM==='max'?Math.max(1,menuBuyN(i).n):buyM))))+(nt<=CAP('dish')&&nt/10<TIERS.length?'<br>'+TIERS[nt/10].trim()+' at Lv '+nt:'')})()},
       max:()=>S.lv[i]>=CAP('dish'),
       btn:()=>{const b=menuBuyN(i);return ['Upgrade'+(b.n>1?' ×'+b.n:''),money(b.c)]},
       can:()=>{const b=menuBuyN(i);return S.lv[i]<CAP('dish')&&S.cash>=b.c},
@@ -1028,7 +1050,7 @@ function rowsFor(t){const R=[];
       sub:()=>isNext?'Adds '+m.icon+' <b>'+m.name+'</b> to the menu, starts at '+money(m.base):'Buy the '+MENU[i-1].eq+' first',
       btn:()=>['Buy',money(m.eqCost)],can:()=>isNext&&S.cash>=m.eqCost,
       buy:()=>{if(S.cash<m.eqCost||nextEq()!==i)return;S.cash-=m.eqCost;S.lv[i]=1;Wallet.toast(m.eqIcon+' '+m.eq+' installed! '+m.icon+' '+m.name+' is on the menu');blip(880,.2);setTab('menu')}})});
-    if(CAP('kit'))R.push(expRow('🏗️','Bigger Kitchen','kit',()=>CAP('kit'),kitCost,()=>'Room for '+MAXCHEF_()+' chefs'+(S.kit<CAP('kit')?' → '+capChef(LV(),S.kit+1):''),'Kitchen expanded! Room for more chefs'));
+    if(CAP('kit'))R.push(expRow('🏗️','Bigger Kitchen','kit',()=>CAP('kit'),kitCost,()=>'Room for '+MAXCHEF_()+' chefs'+(S.kit<CAP('kit')&&capChef(LV(),S.kit+1)>MAXCHEF_()?' → '+capChef(LV(),S.kit+1):'')+'. Adds a prep island with 5 spots for extra machines'+(kSpots()&&spotWant>kSpots().filter(q=>!q.base).length?' <b style="color:#ff8787">(machines are waiting for room)</b>':''),'Kitchen expanded! A new prep island for extra machines'));
     if(hasOven())R.push(cntRow(LV().oven[3],'Bigger '+LV().oven[2],'oven',()=>MAXOVEN,ovenCost,()=>'Holds '+ovenCap(LV().oven[0])+' orders at once. Extra tickets wait for room, however many chefs you have',LV().oven[2]+' upgraded! It holds more now'));
     R.push(levelRow('🔪','Sharper Knives','knife',()=>CAP('knife'),knifeCost,()=>'Chefs cook '+Math.round(S.knife*25)+'% faster'));
   }else if(t==='floor'){
@@ -1085,6 +1107,8 @@ function cntRow(ico,name,k,mx,cost,sub,msg){return {ico,badge:()=>(S[k]||0)+'/'+
   btn:()=>['Add one',money(cost())],can:()=>(S[k]||0)<mx()&&S.cash>=cost(),buy:()=>{if((S[k]||0)>=mx()||S.cash<cost())return;S.cash-=cost();S[k]=(S[k]||0)+1;Wallet.toast(ico+' '+msg);blip(880,.15)}}}
 function expRow(ico,name,k,mx,cost,sub,msg){return {ico,badge:()=>k==='rows'?S.rows+'/'+mx()+' rows':S[k]+'/'+mx(),name:()=>name,sub,max:()=>S[k]>=mx(),
   btn:()=>['Expand',money(cost())],can:()=>S[k]<mx()&&S.cash>=cost(),buy:()=>{if(S[k]>=mx()||S.cash<cost())return;S.cash-=cost();S[k]++;fit();Wallet.toast('🏗️ '+msg);blip(880,.2)}}}
+function stationTxt(i){const c=copiesOf(i),placed=spotsFor(i).length,cap=CAP('dish'),nx=c<3?Math.ceil(cap*c/3):0;
+  return MENU[i].eqIcon+' '+placed+' machine'+(placed>1?'s':'')+(c>placed?' <b style="color:#ff8787">('+(c-placed)+' waiting for room: expand the kitchen)</b>':'')+(nx?' · another at Lv '+nx:'')+'<br>'}
 function levelRow(ico,name,k,mx,cost,sub){const max=()=>mx();return {ico,badge:()=>'Lv '+S[k]+'/'+max(),name:()=>name,sub,max:()=>S[k]>=max(),
   btn:()=>['Upgrade',money(cost(S[k]))],can:()=>S[k]<max()&&S.cash>=cost(S[k]),buy:()=>{if(S[k]>=max()||S.cash<cost(S[k]))return;S.cash-=cost(S[k]);S[k]++;blip(780,.1)}}}
 
@@ -1255,7 +1279,9 @@ function ui(force){
     else if(phoneReady>=2)tip=(S.drivers||0)<MAXDRV?'🛵 Deliveries are piling up: hire another driver':'🛵 Deliveries are piling up: train your staff';
     else if(isOutdoor()&&wx.on&&line>=2)tip='🌧️ Rain! Put umbrellas on more tables so people can sit';
     else if(wants>=2)tip=refIco()+' Customers want refills: hire a waiter or they leave grumpy';
-    else if(wait>=2&&busy>=S.chefs)tip=S.chefs<MAXCHEF_()?'👨‍🍳 Kitchen is backed up: hire another chef or buy Sharper Knives':'👨‍🍳 Kitchen is backed up: expand the kitchen for more chefs';
+    else if(wait>=2&&spotWant>kSpots().filter(q=>!q.base).length)tip='🏗️ Extra machines are waiting for room: buy a Bigger Kitchen';
+    else if(wait>=2&&busy<S.chefs&&(()=>{const o=orders.find(o=>o.st==='q'&&!freeSpot(o.item));if(!o)return false;window.__blk=o.item;return true})())tip='🍳 Every '+MENU[__blk].eq+' is busy: level up '+MENU[__blk].name+' to get another machine'+(copiesOf(__blk)>=3?'':' at Lv '+Math.ceil(CAP('dish')*copiesOf(__blk)/3));
+else if(wait>=2&&busy>=S.chefs)tip=S.chefs<MAXCHEF_()?'👨‍🍳 Kitchen is backed up: hire another chef or buy Sharper Knives':'👨‍🍳 Kitchen is backed up: expand the kitchen for more chefs';
     else if(walking>=2&&!S.tablet)tip='📝 Waiters are busy walking tickets to the kitchen: buy 📱 Wireless Ordering';
     else if(!isCounter()&&ready+toOrder>=3)tip='🤵 Waiters can\'t keep up: hire a waiter or train your staff';
     else if(dirty>=2&&line>=1)tip=(S.bussers||0)<capBus(LV())?'🧽 Dirty tables are keeping people waiting: hire a busser':'🧽 Dirty tables are piling up: train your staff to clean faster';
