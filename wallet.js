@@ -66,7 +66,8 @@
       sudoku:{easy:40,medium:80,hard:150,expert:250,daily:120},
       turn:function(taken){return Math.min(8*taken,40)},campaign:{easy:200,normal:350,hard:500}, // Shardlands: end of a turn where you took land; campaign win
       sporeLevel:function(stars,first){return 50+stars*25+(first?50:0)},   // Sporeline level win
-      arena:function(n){return Math.min(20+5*n,75)}          // Last Light wave survived
+      arena:function(n){return Math.min(20+5*n,75)},         // Last Light wave survived
+      keepLevel:function(n,first){return first?40+8*Math.min(n,25):15}  // Merge Keep level beaten (replays pay 15)
     }
   };
   window.Wallet=W;
