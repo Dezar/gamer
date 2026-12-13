@@ -355,7 +355,7 @@ const COST={
   up:(base,l,cap)=>base*4*(1+2*(l-1)/cap),
   eq:(rel,f,j)=>j<2?0:Math.round(rel*f*20*Math.pow(1.6,j-2)),
   table:(f,n)=>Math.round(f*(n<10?40*Math.pow(1.4,n-2):40*Math.pow(1.4,8)*Math.pow(1.2,n-10))),
-  waiter:(f,n)=>Math.round(f*90*Math.pow(1.6,n-1)),patio:f=>Math.round(f*900),reg:(f,n)=>Math.round(f*150*Math.pow(1.8,n-1)),oven:(f,n)=>Math.round(f*400*Math.pow(2,n)),driver:(f,n)=>Math.round(f*120*Math.pow(1.6,n)),umb:(f,n)=>Math.round(f*30*Math.pow(1.25,n)),busser:(f,n)=>Math.round(f*70*Math.pow(1.6,n)),chef:(f,n)=>Math.round(f*140*Math.pow(1.7,n-1)),
+  waiter:(f,n)=>Math.round(f*90*Math.pow(1.4,n-1)),patio:f=>Math.round(f*900),reg:(f,n)=>Math.round(f*150*Math.pow(1.8,n-1)),oven:(f,n)=>Math.round(f*400*Math.pow(2,n)),driver:(f,n)=>Math.round(f*120*Math.pow(1.6,n)),umb:(f,n)=>Math.round(f*30*Math.pow(1.25,n)),busser:(f,n)=>Math.round(f*70*Math.pow(1.6,n)),chef:(f,n)=>Math.round(f*140*Math.pow(1.7,n-1)),
   sign:(f,l)=>Math.round(f*100*Math.pow(1.5,l)),train:(f,l)=>Math.round(f*180*Math.pow(1.5,l)),knife:(f,l)=>Math.round(f*220*Math.pow(1.5,l)),
   row:(f,k)=>Math.round(f*350*Math.pow(2,k)),kit:(f,k)=>Math.round(f*600*Math.pow(2,k)),win:(f,k)=>Math.round(f*250*Math.pow(2,k)),
   bar:(f,k)=>Math.round(f*25*Math.pow(1.6,k)),tablet:f=>Math.round(f*300)};
@@ -368,7 +368,8 @@ const capChef0=(L,kit)=>{const base=Math.min(12,1+Math.floor(L.menu.length/2)+2*
 // bussers clear dirty tables from the Burger Stand on; the big walk-around kitchen starts at Casa Mexicana
 const dirtLv=L=>true,bigKLv=L=>L.lvlIndex>=10;
 const capBus=L=>dirtLv(L)?Math.min(5,1+Math.floor(L.rmax/2)+Math.floor(L.lvlIndex/8)):0;
-const capWait=(L,rows)=>Math.min(10,rows+1+Math.floor(L.lvlIndex/5));
+// three more waiters than before everywhere, so a full floor can keep up
+const capWait=(L,rows)=>Math.min(13,rows+4+Math.floor(L.lvlIndex/5));
 const targetCache={};
 function targetFor(L){const i=L.lvlIndex;if(targetCache[i])return targetCache[i];const f=L.cf,c=L.caps;let t=0,k;
   L.menu.forEach((m,j)=>{t+=COST.eq(m[4],f,j);for(let l=1;l<c.dish;l++)t+=COST.up(m[4]*f,l,c.dish)});
