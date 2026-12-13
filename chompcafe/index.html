@@ -84,7 +84,8 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
 <div class="wrap">
   <div class="top">
     <h1>🍽️ Chomp Café</h1>
-    <span class="chip coin" id="coins" title="Arcade coins, shared by every game">🪙 0</span>
+    <button class="chip" id="bMap" title="Regions" style="margin-left:auto;cursor:pointer;color:var(--ink)">🗺️</button>
+    <span class="chip coin" id="coins" style="margin-left:0" title="Arcade coins, shared by every game">🪙 0</span>
   </div>
   <canvas id="scene" aria-label="Your restaurant. Tap a customer to help serve them."></canvas>
   <div class="cashrow">
@@ -115,7 +116,8 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
     <li><b>Upgrade menu items</b> so they sell for more. Every 10 levels a dish gets a fancy new name and a price jump.</li>
     <li>Buy <b>kitchen equipment</b> to add new dishes, then more <b>tables, waiters and chefs</b> to serve more people.</li>
     <li>Customers come <b>alone, in pairs or in groups of 4</b>. Buy tables for 1, 2 or 4 to match the crowd. A group that can't find a big enough table walks out.</li>
-    <li><b>Win the level</b> by earning the target in that restaurant: you get arcade 🪙 coins and open a new restaurant with a new layout and a different crowd. Tap <b>⚡ Boosts</b> to watch an ad or spend coins for Happy Hour, Speed Up, a Customer Rush, or a bag of cash.</li>
+    <li><b>Win the level</b> by earning the target in that restaurant: you get arcade 🪙 coins and open a new restaurant with a new menu, layout and crowd.</li>
+    <li>Restaurants are grouped into <b>🗺️ regions</b>, each going from a small stand to a fancy place. Beat a region to unlock the next. Open the map to restart or replay a region. Tap <b>⚡ Boosts</b> to watch an ad or spend coins for Happy Hour, Speed Up, a Customer Rush, or a bag of cash.</li>
   </ul>
   <div class="btns"><button class="go" id="bGo">Open the doors</button></div>
 </div></div>
@@ -141,9 +143,16 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
   <div class="btns"><button class="go" id="bNext">Open it</button></div>
 </div></div>
 
+<div class="ovl" id="mapO" hidden><div class="card">
+  <h2>🗺️ Regions</h2>
+  <p id="mapT"></p>
+  <div class="bxl" id="mapL"></div>
+  <div class="btns"><button id="bMapNo">Close</button></div>
+</div></div>
+
 <div class="ovl" id="resetO" hidden><div class="card">
   <h2>Start over?</h2>
-  <p>This restarts the restaurant you are on now from scratch. Levels you already beat stay beaten, and your arcade coins stay yours.</p>
+  <p>This restarts the restaurant you are on now from scratch. To restart a whole region, use the 🗺️ map. Your arcade coins stay yours.</p>
   <div class="btns"><button class="go" id="bResetYes" style="background:var(--warn);border-color:var(--warn)">Restart restaurant</button><button id="bResetNo">Keep playing</button></div>
 </div></div>
 
@@ -210,9 +219,22 @@ const LEVELS=[
    menu:[['Onion Soup','🧅','Soup Pot','🫕',2,2],['Baguette','🥖','Bread Oven','🧱',3,2],['Crêpes','🥞','Crêpe Pan','🍳',5,2.5],['Coq au Vin','🍗','Braising Pot','🍲',8,5],['Macarons','🍬','Pastry Case','🧁',12,2],['Soufflé','🍮','Soufflé Oven','🔥',16,3.5]]},
   {name:'Prime Steakhouse',ico:'🥩',f:5000,cols:5,r0:3,rmax:4,block:[7,12,17],mix:[.15,.45,.4],start:[2,4,4],target:40000000,floor:['#3a2a2a','#312323'],wall:'#141010',cloth:'#f8f0e0',deco:'🕯️',
    menu:[['Salad','🥗','Salad Bar','🥬',2,1.5],['Baked Potato','🥔','Potato Oven','🔥',3,3],['Steak','🥩','Charcoal Grill','🪵',6,5],['Lobster','🦞','Lobster Tank','🫧',10,5],['Cheesecake','🍰','Dessert Case','🧊',14,2],['Crème Brûlée','🍮','Pastry Torch','🔥',20,3]]}];
-function level(i){const n=LEVELS.length;if(i<n)return LEVELS[i];const k=i-n+1,C=9,L=LEVELS[C+(i-n)%(n-C)];
-  // after the steakhouse: bigger branches of the fancier restaurants, with ever higher targets
-  return Object.assign({},L,{name:L.name+' '+(2+Math.floor((i-n)/(n-C))),f:LEVELS[n-1].f*Math.pow(1.6,k),target:LEVELS[n-1].target*Math.pow(1.7,k),r0:Math.max(L.r0,3),rmax:4})}
+// Regions: each is a run of restaurants that goes from a small stand to a fancy place. Beat the last one to unlock the next region.
+// An entry 'Template|Name' reuses a restaurant with a local name.
+const REGIONS=[
+  {name:'Hometown',ico:'🏡',list:['Corner Coffee','Hot Dog Stand','Donut Shop','Burger Stand','Sub & Sandwich','Pizza Joint','Classic Diner']},
+  {name:'Southwest',ico:'🌵',list:['Ice Cream Parlor|Desert Freeze','Taco Stand','Cluck Shack','Casa Mexicana','Smoky Pit BBQ','Prime Steakhouse|Ranch Steakhouse']},
+  {name:'The Coast',ico:'🌊',list:['Hot Dog Stand|Boardwalk Dogs','Seafood Shack','Trattoria Bella','Sakura Sushi','Le Petit Bistro']},
+  {name:'World City',ico:'🌏',list:['Bangkok Garden','Golden Dragon','Seoul Kitchen','Taj Spice','Olive Grove','Prime Steakhouse']}];
+const SEQ=REGIONS.flatMap(R=>R.list),ENDLESS={name:'Grand Tour',ico:'🌟',list:REGIONS[3].list.concat(REGIONS[2].list.slice(1))};
+const TPL=n=>LEVELS.find(L=>L.name===n.split('|')[0]);
+const nice=x=>{const p=Math.pow(10,Math.floor(Math.log10(x))-1);return Math.round(x/p)*p};
+function level(i){let e,sfx='';if(i<SEQ.length)e=SEQ[i];else{const j=i-SEQ.length,c=ENDLESS.list;e=c[j%c.length];sfx=' '+(2+Math.floor(j/c.length))}
+  const L=TPL(e),f=i?(Math.pow(1.5,i)>=10?nice(Math.pow(1.5,i)):Math.round(Math.pow(1.5,i)*2)/2):1;
+  return Object.assign({},L,{name:(e.split('|')[1]||L.name)+sfx,f,target:i?nice(f*1000*(1+.33*Math.min(i,30))):1000})}
+// which region a level belongs to, and where that region starts and ends
+function regionOf(i){let s=0;for(let r=0;r<REGIONS.length;r++){const n=REGIONS[r].list.length;if(i<s+n)return {r,R:REGIONS[r],start:s,end:s+n-1};s+=n}
+  const c=ENDLESS.list.length,k=Math.floor((i-s)/c);return {r:REGIONS.length+k,R:Object.assign({},ENDLESS,{name:ENDLESS.name+(k?' '+(k+1):'')}),start:s+k*c,end:s+k*c+c-1}}
 function useLevel(){const L=LV();MENU=L.menu.map((a,j)=>({name:a[0],icon:a[1],eq:a[2],eqIcon:a[3],base:a[4]*L.f,cook:a[5],eqCost:j<2?0:Math.round(a[4]*L.f*20*Math.pow(1.6,j-2))}))}
 const levelPay=i=>Math.min(50+25*i,250);
 const LV=()=>level(S.level);
@@ -227,16 +249,21 @@ function dur(s){s=Math.ceil(s);if(s<60)return s+'s';const m=Math.floor(s/60);if(
 
 // ---------- state ----------
 function fresh(lv=0){const L=level(lv),tbl=[];let k=0;for(const z of L.start){while(L.block.includes(k))k++;tbl[k++]=z}
-  return {level:lv,earn:0,tbl,cash:lv?Math.round(level(lv-1).target*.05):0,life:0,served:0,lv:L.menu.map((m,i)=>i<2?1:0),waiters:1,chefs:1,rows:L.r0,kit:0,win:0,lvVer:2,sign:0,train:0,knife:0,goal:0,happy:0,speed:0,rush:0,rate:0,last:Date.now(),seen:0,mute:0}}
+  return {level:lv,earn:0,tbl,cash:lv?Math.round(level(lv-1).target*.05):0,life:0,served:0,lv:L.menu.map((m,i)=>i<2?1:0),waiters:1,chefs:1,rows:L.r0,kit:0,win:0,lvVer:3,paid:[],maxLevel:lv,sign:0,train:0,knife:0,goal:0,happy:0,speed:0,rush:0,rate:0,last:Date.now(),seen:0,mute:0}}
 let S=fresh();
 try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.lv)){
   if(!Array.isArray(v.tbl)){
     // saves from before levels: start at the new coffee shop, but the old restaurant's earnings count toward beating it
     S=Object.assign(fresh(0),{seen:1,mute:v.mute||0,served:+v.served||0,life:+v.life||0,earn:Math.min(+v.life||0,LEVELS[0].target)})}
-  else{if(!v.lvVer){const o=+v.level||0;v.level=o<8?[0,3,6,11,13,14,19,21][o]:21+(o-7)}
+  else{
+    // older saves numbered levels differently: find the same restaurant in the regions, and count earlier levels as already paid
+    const V2=['Corner Coffee','Hot Dog Stand','Donut Shop','Burger Stand','Ice Cream Parlor','Sub & Sandwich','Taco Stand','Pizza Joint','Cluck Shack','Classic Diner','Casa Mexicana','Trattoria Bella','Seafood Shack','Smoky Pit BBQ','Golden Dragon','Seoul Kitchen','Bangkok Garden','Taj Spice','Olive Grove','Sakura Sushi','Le Petit Bistro','Prime Steakhouse'];
+    if((v.lvVer||0)<3){let o=+v.level||0;if(!v.lvVer)o=o<8?[0,3,6,11,13,14,19,21][o]:21+(o-7);
+      const g=o<V2.length?SEQ.findIndex(e=>e.split('|')[0]===V2[o]):SEQ.length;v.level=Math.max(0,g);v.paid=Array.from({length:v.level},()=>1);v.maxLevel=v.level;v.lvVer=3}
     S=Object.assign(fresh(+v.level||0),v);const n=level(S.level).menu.length;S.lv=Array.from({length:n},(x,i)=>Math.max(i<2?1:0,Math.min(MAXLV,+v.lv[i]||0)))}}}catch(e){}
 S.tbl=(S.tbl||[]).map(x=>SIZES.includes(x)?x:0);
-for(const k of ['cash','life','served','rate','happy','speed','rush','earn','level'])if(!isFinite(S[k])||S[k]<0)S[k]=0;
+for(const k of ['cash','life','served','rate','happy','speed','rush','earn','level','maxLevel'])if(!isFinite(S[k])||S[k]<0)S[k]=0;
+if(!Array.isArray(S.paid))S.paid=[];S.maxLevel=Math.max(S.maxLevel,S.level);
 S.rows=Math.max(level(S.level).r0,Math.min(level(S.level).rmax,+S.rows||0));useLevel();
 function save(){S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
@@ -524,15 +551,36 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.data
 function affordable(t){return rowsFor(t).some(r=>r.can&&r.can())}
 
 // ---------- levels ----------
-$('gClaim').onclick=()=>{if(S.earn<LV().target)return;const pay=levelPay(S.level),nx=level(S.level+1);
-  Wallet.award(pay,'beat '+LV().name);blip(990,.15);setTimeout(()=>blip(1320,.2),120);
-  $('lvlT').textContent='You beat '+LV().name+'! Next up: '+nx.name+'.';
+$('gClaim').onclick=()=>{if(S.earn<LV().target)return;const pay=levelPay(S.level),nx=level(S.level+1),rg=regionOf(S.level),last=S.level===rg.end;
+  if(!S.paid[S.level]){S.paid[S.level]=1;Wallet.award(pay,'beat '+LV().name)}else Wallet.toast('🏆 Beaten again! Coins already paid');S.maxLevel=Math.max(S.maxLevel,S.level+1);save();blip(990,.15);setTimeout(()=>blip(1320,.2),120);
+  $('lvlT').textContent=last?'🎉 You beat the whole '+rg.R.ico+' '+rg.R.name+' region! New region unlocked: '+regionOf(S.level+1).R.ico+' '+regionOf(S.level+1).R.name+'. First stop: '+nx.name+'.':'You beat '+LV().name+'! Next up in '+rg.R.ico+' '+rg.R.name+': '+nx.name+'.';
   $('lvlL').innerHTML='<li>🎯 Earn <b>'+money(nx.target)+'</b> there to win the next level</li><li>👥 Crowd: <b>'+mixText(nx)+'</b>. Buy the right tables for them</li>'+
     '<li>🗺️ A bigger layout: up to '+(nx.rmax*nx.cols-nx.block.length)+' tables'+(nx.block.length?', with '+nx.deco+' in the way':'')+'</li><li>⭐ Your reputation grows: every dish sells for <b>'+Math.round((rep()+.1-1)*100)+'%</b> more</li><li>💵 You start with <b>'+money(Math.round(LV().target*.05))+'</b></li>';
   $('lvlL').insertAdjacentHTML('afterbegin','<li>'+nx.ico+' New menu: <b>'+nx.menu.map(m=>m[1]).join(' ')+'</b></li>');$('bNext').textContent='Open '+nx.name;$('lvlO').hidden=false};
-$('bNext').onclick=()=>{const k={seen:1,mute:S.mute,happy:S.happy,speed:S.speed,rush:S.rush,served:S.served,life:S.life,rate:0};
-  S=Object.assign(fresh(S.level+1),k);useLevel();custs=[];orders=[];waiters=[];chefs=[];incomeWin=[];$('lvlO').hidden=true;fit();save();setTab('menu');
-  Wallet.toast('🍽️ Welcome to '+LV().name+'!')};
+function carry(){return {seen:1,mute:S.mute,happy:S.happy,speed:S.speed,rush:S.rush,served:S.served,life:S.life,paid:S.paid,maxLevel:S.maxLevel,rate:0}}
+function goLevel(g){S=Object.assign(fresh(g),carry());useLevel();custs=[];orders=[];waiters=[];chefs=[];incomeWin=[];document.querySelectorAll('.ovl').forEach(o=>o.hidden=true);fit();save();setTab('menu');
+  Wallet.toast('🍽️ Welcome to '+LV().name+'!')}
+$('bNext').onclick=()=>goLevel(S.level+1);
+// ---------- region map ----------
+$('bMap').onclick=()=>{buildMap();$('mapO').hidden=false};
+$('bMapNo').onclick=()=>$('mapO').hidden=true;
+let armed=-1;
+function buildMap(){const L=$('mapL');L.innerHTML='';const cur=regionOf(S.level).r,top=regionOf(S.maxLevel).r;
+  for(let r=0;r<=Math.max(top,REGIONS.length);r++){
+    const g0=r<REGIONS.length?REGIONS.slice(0,r).reduce((a,R)=>a+R.list.length,0):SEQ.length+(r-REGIONS.length)*ENDLESS.list.length;
+    const rg=regionOf(g0),open=g0<=S.maxLevel,beat=S.maxLevel>rg.end,n=rg.end-rg.start+1;
+    const icons=Array.from({length:n},(x,k)=>level(g0+k).ico).join('');
+    const st=r===cur?'Playing now: '+(S.level-rg.start+1)+' of '+n+' · '+LV().name:beat?'✅ Beaten':open?'Unlocked':'🔒 Beat '+regionOf(g0-1).R.name+' to unlock';
+    const d=document.createElement('div');d.className='bx';
+    d.innerHTML=`<div class="bi">${rg.R.ico}</div><div><div class="bn">${rg.R.name}</div><div class="bd">${icons}<br>${st}</div></div><div class="bb"></div>`;
+    const bb=d.querySelector('.bb');
+    const add=(txt,cls,fn,dis)=>{const b=document.createElement('button');b.textContent=txt;b.className=cls;b.disabled=!!dis;b.onclick=fn;bb.appendChild(b)};
+    if(r===cur)add(armed===r?'Tap again: restart from '+level(g0).name:'↺ Restart region','go',()=>{if(armed===r){armed=-1;goLevel(g0)}else{armed=r;buildMap()}});
+    else if(open)add(armed===r?'Tap again: leave '+LV().name:(beat?'Replay region':'Play region'),'go',()=>{if(armed===r){armed=-1;goLevel(g0)}else{armed=r;buildMap()}});
+    else add('🔒 Locked','',null,true);
+    if(r===cur&&S.maxLevel>S.level&&S.maxLevel<=rg.end)add('Jump to '+level(S.maxLevel).name,'cn',()=>goLevel(S.maxLevel));
+    L.appendChild(d)}
+  $('mapT').textContent='Restarting or switching starts that restaurant over. Coins are paid the first time you beat each restaurant.'}
 
 // ---------- boosts (watch an ad or spend arcade coins) and buying cash ----------
 const boostFull=k=>S[k]+BOOST_T>BOOST_MAX+1;
@@ -569,7 +617,7 @@ $('bGo').onclick=()=>{$('how').hidden=true;S.seen=1;save()};
 if(!S.seen)$('how').hidden=false;
 $('bReset').onclick=()=>$('resetO').hidden=false;
 $('bResetNo').onclick=()=>$('resetO').hidden=true;
-$('bResetYes').onclick=()=>{S=Object.assign(fresh(S.level),{seen:1,mute:S.mute,served:S.served,life:S.life});useLevel();custs=[];orders=[];waiters=[];chefs=[];incomeWin=[];$('resetO').hidden=true;fit();save();setTab('menu')};
+$('bResetYes').onclick=()=>goLevel(S.level);
 const sndLbl=()=>$('bSnd').textContent='Sound: '+(S.mute?'off':'on');sndLbl();
 $('bSnd').onclick=()=>{S.mute=S.mute?0:1;sndLbl();save()};
 
@@ -587,7 +635,7 @@ function ui(force){
     const full=boostFull(e.b.k);e.ad.disabled=full;e.cn.disabled=full||Wallet.coins<e.b.cost;
     e.bd.textContent=e.b.d+(S[e.b.k]>0?' · '+dur(S[e.b.k])+' left':'')+(full?' (max time)':'')}
   const L=LV(),gp=Math.min(1,S.earn/L.target);
-  $('gLv').textContent='LEVEL '+(S.level+1)+' · '+L.ico+' '+L.name.toUpperCase()+' · 🪙 '+levelPay(S.level);
+  const rg=regionOf(S.level);$('gLv').textContent=rg.R.ico+' '+rg.R.name.toUpperCase()+' '+(S.level-rg.start+1)+'/'+(rg.end-rg.start+1)+' · '+L.ico+' '+L.name.toUpperCase()+(S.paid[S.level]?'':' · 🪙 '+levelPay(S.level));
   $('gDesc').textContent=gp>=1?'Level beaten! Tap Win to collect':'Earn '+money(L.target)+' here · '+money(S.earn)+' so far';
   $('gBar').style.width=(gp*100)+'%';$('gClaim').disabled=gp<1;
   for(const r of rows){const e=r.el,mx=r.max&&r.max();
