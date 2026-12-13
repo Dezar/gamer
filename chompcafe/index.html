@@ -24,7 +24,7 @@ h1{font:400 26px/1 'Lilita One',Impact,sans-serif;margin:0;color:var(--acc);lett
 .cashrow .cv{flex:1}
 #cash{font:400 clamp(28px,8vw,38px)/1.05 'Lilita One',sans-serif;color:var(--cash)}
 #rate{color:var(--dim);font-size:13px}
-#stars{height:20px;line-height:20px;font-weight:800;font-size:14px;color:#ffd43b;cursor:pointer;white-space:nowrap;overflow:hidden}#stars small{color:var(--dim);font-weight:600}
+#stars{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;margin-bottom:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;font-weight:800;font-size:15px;color:var(--ink,#fff);cursor:pointer;white-space:nowrap;overflow:hidden}#stars .st{color:#ffd43b;font-size:24px;letter-spacing:1px;line-height:1}#stars small{color:var(--dim);font-weight:600;font-size:12px;margin-left:auto}
 .rvl{display:flex;flex-direction:column;gap:6px;margin:8px 0;max-height:45vh;overflow:auto}.rvl div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 8px;display:flex;gap:8px}.rvl b{flex:1;font-weight:700}.rvl small{color:var(--dim);white-space:nowrap}
 .bigstar{font:400 34px/1.1 'Lilita One',sans-serif;color:#ffd43b;text-align:center}
 #happy{color:var(--coin);font-weight:800;font-size:13px}
@@ -126,10 +126,11 @@ button.bigb{min-height:54px;font-size:19px;width:100%}
     <button class="chip" id="bMap" title="Regions" style="margin-left:auto;cursor:pointer;color:var(--ink)">🗺️</button>
     <span class="chip coin" id="coins" style="margin-left:0" title="Arcade coins, shared by every game">🪙 0</span>
   </div>
+  <div id="stars" role="button" title="Customer rating: tap for reviews"></div>
   <canvas id="scene" aria-label="Your restaurant. Tap a customer to help serve them."></canvas>
   <div class="flow" id="flow"></div>
   <div class="cashrow">
-    <div class="cv"><div id="cash">$0</div><div id="stars" role="button" title="Customer rating: tap for reviews"></div><div id="rate">$0 / sec</div><div id="happy"></div></div>
+    <div class="cv"><div id="cash">$0</div><div id="rate">$0 / sec</div><div id="happy"></div></div>
     <button class="cn" id="bBoost" title="Boosts: watch an ad or spend arcade coins">⚡ Boosts</button>
   </div>
   <div class="goal" id="goalBox" style="cursor:pointer">
@@ -1181,7 +1182,7 @@ function ui(force){
   if(force){const s=tab+S.level+S.lv.map(l=>l>0?1:0).join('');if(s!==sig){build();return}}
   $('cash').textContent=money(S.cash);
   {const v=stars();if(starPrev==null)starPrev=v;if(Date.now()-starTrT>15000){starTr=v-starPrev>.02?1:starPrev-v>.02?-1:0;starPrev=v;starTrT=Date.now()}
-   const h=starStr(v)+' '+v.toFixed(1)+(starTr>0?' ▲':starTr<0?' ▼':'')+' <small>· '+((S.sbest||0)>=starGoal()?'goal reached':'goal '+starGoal().toFixed(1))+' · reviews</small>';if($('stars').innerHTML!==h)$('stars').innerHTML=h}
+   const h='<span class="st">'+starStr(v)+'</span><span>'+v.toFixed(1)+(starTr>0?' <span style="color:#69db7c">▲</span>':starTr<0?' <span style="color:#ff8787">▼</span>':'')+'</span><small>'+((S.sbest||0)>=starGoal()?'✅ goal reached':'goal '+starGoal().toFixed(1)+'★')+' · tap for reviews</small>';if($('stars').innerHTML!==h)$('stars').innerHTML=h}
   $('rate').textContent=money(S.rate)+' / sec · '+fmt(S.served)+' served';
   // where the backlog is: tickets for the kitchen, plates for the waiters, tables waiting to order, people at the door
   {const cook=orders.filter(o=>o.st==='q'||o.st==='cook').length,wait=orders.filter(o=>o.st==='q').length,busy=chefs.filter(c=>c.o).length,wbusy=waiters.filter(w=>w.task).length,
