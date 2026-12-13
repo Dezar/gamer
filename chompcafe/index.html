@@ -87,6 +87,10 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
 .nextcard .ni{font-size:40px}.nextcard .nn{font:400 22px/1.1 'Lilita One',sans-serif;color:var(--acc)}.nextcard .nm{font-size:20px;letter-spacing:2px}
 .card.win .how li{font-size:14px;padding:6px 10px}
 button.bigb{min-height:54px;font-size:19px;width:100%}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;margin-top:-3px}
+.flow span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 9px;white-space:nowrap}
+.flow span.hot{border-color:var(--warn);color:#ffc9c9}
+.flow .tip{flex-basis:100%;white-space:normal;color:var(--coin);font-weight:800;background:none;border:0;padding:0 2px}
 .foot{text-align:center;color:var(--dim);font-size:13px}
 .foot button{min-height:34px;font-size:13px;background:none}
 @media (max-width:400px){h1{font-size:22px}.it{grid-template-columns:44px 1fr auto}.it .ico{width:44px;height:44px;font-size:23px}.it button{min-width:84px;padding:4px 8px}}
@@ -100,6 +104,7 @@ button.bigb{min-height:54px;font-size:19px;width:100%}
     <span class="chip coin" id="coins" style="margin-left:0" title="Arcade coins, shared by every game">🪙 0</span>
   </div>
   <canvas id="scene" aria-label="Your restaurant. Tap a customer to help serve them."></canvas>
+  <div class="flow" id="flow"></div>
   <div class="cashrow">
     <div class="cv"><div id="cash">$0</div><div id="rate">$0 / sec</div><div id="happy" hidden></div></div>
     <button class="cn" id="bBoost" title="Boosts: watch an ad or spend arcade coins">⚡ Boosts</button>
@@ -308,7 +313,8 @@ const signCost=l=>Math.round(LV().f*100*Math.pow(2.3,l));
 const trainCost=l=>Math.round(LV().f*180*Math.pow(2.4,l));
 const knifeCost=l=>Math.round(LV().f*220*Math.pow(2.4,l));
 const walkSpeed=()=>78*(1+.14*S.train);
-const cookTime=i=>MENU[i].cook/(1+.18*S.knife);
+// each dish has its own cook time; Sharper Knives speed up every dish, and upgrading a dish makes that dish quicker too
+const cookTime=(i,l=S.lv[i])=>MENU[i].cook/(1+.18*S.knife)/(1+.04*(Math.max(1,l)-1));
 const arriveEvery=()=>4.2/(1+.25*S.sign)/(S.rush>0?3:1);
 function partySize(){const m=LV().mix,r=Math.random();return r<m[0]?1:r<m[0]+m[1]?2:4}
 const mult=()=>S.happy>0?2:1;
@@ -443,9 +449,11 @@ function draw(){
     const own=owned(i),cooking=orders.some(o=>o.item===i&&o.st==='cook'&&o.chef&&Math.abs(o.chef.x-sx)<2);
     ctx.fillStyle=own?(cooking?'#7a3d22':'#4a4466'):'#2a2538';rr(sx-16,8,32,32,7);ctx.fill();
     if(cooking){ctx.strokeStyle='#ff8a5c';ctx.lineWidth=2;ctx.stroke()}
-    ctx.globalAlpha=own?1:.25;emo(own?m.eqIcon:'🔒',sx,24,own?18:13);ctx.globalAlpha=1});
+    ctx.globalAlpha=own?1:.25;emo(own?m.eqIcon:'🔒',sx,24,own?18:13);ctx.globalAlpha=1;
+    // tickets for this dish waiting or cooking
+    const q=orders.filter(o=>o.item===i&&(o.st==='q'||o.st==='cook')).length;if(q){ctx.fillStyle=q>=3?'#e03131':'#f08c00';ctx.beginPath();ctx.arc(sx+14,10,8,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font='800 11px Nunito,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(q,sx+14,10.5)}});
   // chefs
-  for(const ch of chefs){person(ch.x,ch.y,'#f4f4f4','#f1c27d',0);ctx.fillStyle='#fff';rr(ch.x-6,ch.y-22,12,8,3);ctx.fill();
+  for(const ch of chefs){person(ch.x,ch.y,'#f4f4f4','#f1c27d',0);ctx.fillStyle='#fff';rr(ch.x-6,ch.y-22,12,8,3);ctx.fill();if(!ch.o)emo('💤',ch.x+12,ch.y-20,10);
     if(ch.o){const p=ch.o.prog;ctx.strokeStyle='#ffd23f';ctx.lineWidth=3;ctx.beginPath();ctx.arc(ch.x+13,ch.y-14,5,-Math.PI/2,-Math.PI/2+p*Math.PI*2);ctx.stroke()}}
   // pass counter with ready dishes
   ctx.fillStyle='#c98a4b';ctx.fillRect(48,PASS_Y-8,W-48,14);ctx.fillStyle='#e6a868';ctx.fillRect(48,PASS_Y-8,W-48,4);
@@ -501,8 +509,8 @@ function rowsFor(t){const R=[];
     R.push({seg:1});
     MENU.forEach((m,i)=>{if(!owned(i))return;R.push({
       ico:m.icon,badge:()=>'Lv '+S.lv[i],name:()=>dishName(i),
-      sub:()=>{const l=S.lv[i];if(l>=MAXLV)return 'Sells for <b>'+money(price(i))+'</b> · top level';const nt=Math.ceil((l+1)/10)*10;
-        return 'Sells for <b>'+money(price(i))+'</b> → '+money(price(i,Math.min(MAXLV,l+(buyM==='max'?Math.max(1,menuBuyN(i).n):buyM))))+(nt<=MAXLV&&nt/10<TIERS.length?'<br>'+TIERS[nt/10].trim()+' at Lv '+nt:'')},
+      sub:()=>{const l=S.lv[i];if(l>=MAXLV)return 'Cooks in '+cookTime(i).toFixed(1)+'s · sells for <b>'+money(price(i))+'</b> · top level';const nt=Math.ceil((l+1)/10)*10;
+        return 'Cooks in '+cookTime(i).toFixed(1)+'s · sells for <b>'+money(price(i))+'</b> → '+money(price(i,Math.min(MAXLV,l+(buyM==='max'?Math.max(1,menuBuyN(i).n):buyM))))+(nt<=MAXLV&&nt/10<TIERS.length?'<br>'+TIERS[nt/10].trim()+' at Lv '+nt:'')},
       max:()=>S.lv[i]>=MAXLV,
       btn:()=>{const b=menuBuyN(i);return ['Upgrade'+(b.n>1?' ×'+b.n:''),money(b.c)]},
       can:()=>{const b=menuBuyN(i);return S.lv[i]<MAXLV&&S.cash>=b.c},
@@ -653,6 +661,15 @@ function ui(force){
   if(force){const s=tab+S.level+S.lv.map(l=>l>0?1:0).join('');if(s!==sig){build();return}}
   $('cash').textContent=money(S.cash);
   $('rate').textContent=money(S.rate)+' / sec · '+fmt(S.served)+' served';
+  // where the backlog is: tickets for the kitchen, plates for the waiters, tables waiting to order, people at the door
+  {const cook=orders.filter(o=>o.st==='q'||o.st==='cook').length,wait=orders.filter(o=>o.st==='q').length,busy=chefs.filter(c=>c.o).length,
+    ready=orders.filter(o=>o.st==='ready').length,toOrder=custs.filter(c=>c.st==='order').length,line=custs.filter(c=>c.st==='line').length;
+    let tip='';if(wait>=2&&busy>=S.chefs)tip=S.chefs<MAXCHEF_()?'👨‍🍳 Kitchen is backed up: hire another chef or buy Sharper Knives':'👨‍🍳 Kitchen is backed up: expand the kitchen for more chefs';
+    else if(ready+toOrder>=3)tip='🤵 Waiters can\'t keep up: hire a waiter or train your staff';
+    else if(line>=3)tip='🚪 People are waiting at the door: add tables'+(LV().mix[2]>0?' (some groups need a table for 4)':'');
+    const h=(cls,t)=>'<span'+(cls?' class="hot"':'')+'>'+t+'</span>';
+    const html=h(wait>=2,'🧾 '+cook+' in kitchen')+h(0,'👨‍🍳 '+busy+'/'+S.chefs+' cooking')+h(ready>=2,'🍽️ '+ready+' ready')+h(toOrder>=2,'✋ '+toOrder+' to order')+h(line>=3,'🚪 '+line+' in line')+(tip?'<span class="tip">'+tip+'</span>':'');
+    if($('flow').innerHTML!==html)$('flow').innerHTML=html}
   const act=BOOSTS.filter(b=>S[b.k]>0);
   $('happy').hidden=!act.length;$('happy').textContent=act.map(b=>b.ico+' '+b.name+' '+dur(S[b.k])).join(' · ');
   $('coins').textContent='🪙 '+Math.floor(Wallet.coins);
