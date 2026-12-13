@@ -24,6 +24,9 @@ h1{font:400 26px/1 'Lilita One',Impact,sans-serif;margin:0;color:var(--acc);lett
 .cashrow .cv{flex:1}
 #cash{font:400 clamp(28px,8vw,38px)/1.05 'Lilita One',sans-serif;color:var(--cash)}
 #rate{color:var(--dim);font-size:13px}
+.cbtns{display:flex;flex-direction:column;gap:6px}
+.pl{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}.pl td{padding:3px 4px;text-align:left}.pl td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.pl .h td{font-weight:800;color:var(--coin);padding-top:10px}.pl .t td{font-weight:800;border-top:1px solid var(--line)}.pl .neg{color:#ff8787}.pl .pos{color:#69db7c}.pl .d td{color:var(--dim);font-size:12px}
+.spark{display:flex;align-items:center;gap:2px;height:60px;margin:6px 0;border-bottom:1px dashed var(--line)}.spark i{flex:1;border-radius:2px}
 #stars{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;margin-bottom:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;font-weight:800;font-size:15px;color:var(--ink,#fff);cursor:pointer;white-space:nowrap;overflow:hidden}#stars .st{color:#ffd43b;font-size:24px;letter-spacing:1px;line-height:1}#stars small{color:var(--dim);font-weight:600;font-size:12px;margin-left:auto}
 .rvl{display:flex;flex-direction:column;gap:6px;margin:8px 0;max-height:45vh;overflow:auto}.rvl div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 8px;display:flex;gap:8px}.rvl b{flex:1;font-weight:700}.rvl small{color:var(--dim);white-space:nowrap}
 .bigstar{font:400 34px/1.1 'Lilita One',sans-serif;color:#ffd43b;text-align:center}
@@ -131,7 +134,7 @@ button.bigb{min-height:54px;font-size:19px;width:100%}
   <div class="flow" id="flow"></div>
   <div class="cashrow">
     <div class="cv"><div id="cash">$0</div><div id="rate">$0 / sec</div><div id="happy"></div></div>
-    <button class="cn" id="bBoost" title="Boosts: watch an ad or spend arcade coins">⚡ Boosts</button>
+    <div class="cbtns"><button class="cn" id="bBoost" title="Boosts: watch an ad or spend arcade coins">⚡ Boosts</button><button id="bBooks" hidden>📊 Books</button></div>
   </div>
   <div class="goal" id="goalBox" style="cursor:pointer">
     <div class="gt">
@@ -146,7 +149,7 @@ button.bigb{min-height:54px;font-size:19px;width:100%}
     <button data-t="menu" class="on">Menu</button><button data-t="kitchen">Kitchen</button><button data-t="floor">Dining</button><button data-t="staff">Staff</button>
   </div>
   <div class="list" id="list"></div>
-  <div class="foot"><button id="bHow">How to play</button> · <button id="bSnd">Sound: on</button> · <button id="bReset">Start over</button></div>
+  <div class="foot"><button id="bHow">How to play</button> · <button id="bSnd">Sound: on</button><span id="advWrap" hidden> · <button id="bAdv">Real books: off</button></span> · <button id="bReset">Start over</button></div>
 </div>
 
 <div class="ovl" id="how" hidden><div class="card">
@@ -224,6 +227,20 @@ button.bigb{min-height:54px;font-size:19px;width:100%}
   <p id="starP"></p>
   <div class="rvl" id="starL"></div>
   <div class="btns"><button id="bStarNo">Close</button></div>
+</div></div>
+
+<div class="ovl" id="advO" hidden><div class="card">
+  <h2>📊 Want to go advanced?</h2>
+  <p>From here on you can run the <b>real books</b>. Every sale costs food (about 30% of the price), every staff member draws wages every second, and the place pays rent. A 📊 Books screen shows your profit and loss: sales by type and dish, costs, profit and margin.</p>
+  <p>It makes cash tighter, so every hire has to pay for itself. It's optional and not needed to win. Switch it on or off any time at the bottom of the page.</p>
+  <div class="btns"><button class="go" id="bAdvYes">Yes, run the books</button><button id="bAdvNo">Not now</button></div>
+</div></div>
+
+<div class="ovl" id="booksO" hidden><div class="card">
+  <h2>📊 The books</h2>
+  <div class="seg" id="bkSeg"><button data-p="6">Last minute</button><button data-p="30" class="on">Last 5 minutes</button></div>
+  <div id="bkBody"></div>
+  <div class="btns"><button id="bBkRef">Refresh</button><button id="bBkNo">Close</button></div>
 </div></div>
 
 <div class="ovl" id="tipO" hidden><div class="card">
@@ -532,7 +549,7 @@ function moveTo(e,tx,ty,sp,dt){const dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy),s=s
 const AD_MS=120000,AD_SHARE=.7,adOn=()=>S.ad&&S.ad.until>Date.now()&&owned(S.ad.i),adLeft=()=>adOn()?(S.ad.until-Date.now())/1000:0;
 const adCost=()=>Math.max(LV().f*150,(S.rate||0)*40);
 function pickItem(){if(adOn()&&Math.random()<AD_SHARE)return S.ad.i;const own=[];let tot=0;MENU.forEach((m,i)=>{if(owned(i)){const w=1+i*.6;own.push([i,w]);tot+=w}});let r=Math.random()*tot;for(const [i,w] of own){if((r-=w)<=0)return i}return own[own.length-1][0]}
-function pay(c){rateVisit(c);const p=c.items.reduce((a,i)=>a+price(i),0)*mult()*(1+Math.random()*.15)*(c.grump?.6:1)*(1+.1*(c.tip||0))*(c.car?1.2:1);S.cash+=p;S.life+=p;S.earn+=p;S.served+=c.n;winAcc+=p;
+function pay(c){rateVisit(c);const p=c.items.reduce((a,i)=>a+price(i),0)*mult()*(1+Math.random()*.15)*(c.grump?.6:1)*(1+.1*(c.tip||0))*(c.car?1.2:1);S.cash+=p;S.life+=p;S.earn+=p;S.served+=c.n;winAcc+=p;bookSale(c.items,p/(1+.1*(c.tip||0)),p-p/(1+.1*(c.tip||0)),c.to||c.car?'to':'dine');
   const q=tablePos(c.table);pops.push({x:q.x,y:q.y-26,t:0,txt:'+'+money(p)});ching()}
 
 // ---------- restaurant twists ----------
@@ -640,7 +657,7 @@ function twistTick(dt){const L=LV();selfTick(dt);
       if(!d.o){if(d.ph===2){d.t-=dt;if(d.t<=0){d.ph=3;d.x=DOOR.x;d.y=DOOR.y}}else walkTo(d,d.home.x,d.home.y,walkSpeed()*.8,dt);continue}
       const o=d.o;
       if(d.ph===0){if(!orders.includes(o)){d.o=null;continue}if(walkTo(d,pickX(o),PASS_Y+16,walkSpeed(),dt)){o.st='carry';d.ph=1}}
-      else if(d.ph===1&&walkTo(d,DOOR.x,DOOR.y,walkSpeed(),dt)){const p=price(o.item)*mult()*1.25;S.cash+=p;S.life+=p;S.earn+=p;S.served++;winAcc+=p;pops.push({x:DOOR.x+40,y:DOOR.y-30,t:0,txt:'🛵 +'+money(p)});ching();
+      else if(d.ph===1&&walkTo(d,DOOR.x,DOOR.y,walkSpeed(),dt)){const p=price(o.item)*mult()*1.25;S.cash+=p;S.life+=p;S.earn+=p;S.served++;winAcc+=p;bookSale([o.item],p,0,'deliv');pops.push({x:DOOR.x+40,y:DOOR.y-30,t:0,txt:'🛵 +'+money(p)});ching();
         orders=orders.filter(x=>x!==o);d.o=null;d.ph=2;d.t=7/(1+.1*S.train)}}}
   // refills: diner customers want their coffee topped up while they wait and eat
   if(hasRefill())for(const c of custs){if(!seated(c)||c.to||c.st==='order')continue;if(c.rf==null)c.rf=4+Math.random()*7;
@@ -725,7 +742,45 @@ function sceneTop(){
   for(const c of custs)if(c.st==='back'&&c.fo)emo(MENU[c.fo.item].icon,c.x+12,c.y-14,13);
   for(const c of custs)if(c.st==='walk'&&c.handed)emo(MENU[c.items[0]].icon,c.x+12,c.y-14,13);
   if(hasDelivery())for(const d of drivers){if(d.ph===2)continue;if(!d.o&&d.ph!==3)emo('🛵',d.x,d.y+2,20);person(d.x,d.y-4,'#e03131','#f1c27d',0);if(d.o&&d.ph===1)emo('📦',d.x+11,d.y-8,12)}}
-function tick(dt){
+// ---------- advanced mode: the real books (opt-in, from The Coast on) ----------
+const BOOKS_LV=REGIONS[0].list.length+REGIONS[1].list.length,booksOK=()=>S.level>=BOOKS_LV,adv=()=>booksOK()&&!!S.adv;
+const FOOD=.3,WAGE=.022,RENT=.06;
+let ledger=[],bk=null;
+const newBk=()=>({sales:{dine:0,to:0,deliv:0},dish:{},tips:0,food:0,wages:0,rent:0,ads:0,staff:0,t:0});
+const staffN=()=>(S.chefs||0)+(isCounter()?0:S.waiters||0)+(S.bussers||0)+cashiers()+(S.drivers||0)+(S.win||0);
+const refRate=()=>Math.max(S.ref||0,price(0)*.25);
+function bookSale(items,net,tips,src){if(!adv())return;if(!bk)bk=newBk();bk.sales[src]+=net;bk.tips+=tips;const tot=items.reduce((a,i)=>a+price(i),0)||1;
+  for(const i of items)bk.dish[i]=(bk.dish[i]||0)+net*price(i)/tot;const f=net*FOOD;bk.food+=f;S.cash=Math.max(0,S.cash-f)}
+function bookCost(k,v){if(!adv())return;if(!bk)bk=newBk();bk[k]+=v}
+function booksTick(dt){if(!adv())return;if(!bk)bk=newBk();S.ref=(S.ref||S.rate||0)+((S.rate||0)-(S.ref||S.rate||0))*Math.min(1,dt/180);
+  const n=staffN(),w=WAGE*refRate()*n*dt,r=RENT*refRate()*dt;bk.wages+=w;bk.rent+=r;bk.staff=n;bk.t+=dt;S.cash=Math.max(0,S.cash-w-r);
+  if(bk.t>=10){ledger.push(bk);bk=newBk();if(ledger.length>30)ledger.shift()}}
+function booksHTML(per){const L=ledger.slice(-per);if(bk&&bk.t>1)L.push(bk);const sum=k=>L.reduce((a,b)=>a+b[k],0),secs=L.reduce((a,b)=>a+b.t,0);
+  if(!L.length||secs<3){$('bkBody').innerHTML='<p>No numbers yet. The books fill in every few seconds while the restaurant is open.</p>';return}
+  const sl={dine:0,to:0,deliv:0},dish={};for(const b of L){for(const k in b.sales)sl[k]+=b.sales[k];for(const i in b.dish)dish[i]=(dish[i]||0)+b.dish[i]}
+  const tips=sum('tips'),rev=sl.dine+sl.to+sl.deliv+tips,food=sum('food'),wages=sum('wages'),rent=sum('rent'),ads=sum('ads'),cost=food+wages+rent+ads,pr=rev-cost,mg=rev>0?pr/rev*100:0;
+  const row=(n,v,c)=>'<tr'+(c?' class="'+c+'"':'')+'><td>'+n+'</td><td>'+v+'</td></tr>',neg=v=>'−'+money(v),n=staffN(),wm=WAGE*refRate()*60;
+  let h='<p style="margin:0">'+(secs>=60?Math.round(secs/60)+' min':Math.round(secs)+' sec')+' of business</p><table class="pl">';
+  h+=row('Revenue','','h')+row('🍽️ Dine-in sales',money(sl.dine));if(hasTO()||sl.to)h+=row('🚗 Take-out & drive-thru',money(sl.to));if(hasDelivery()||sl.deliv)h+=row('🛵 Delivery',money(sl.deliv));h+=row('💝 Tips',money(tips))+row('Total revenue',money(rev),'t');
+  h+=row('Costs','','h')+row('🥩 Food ('+Math.round(FOOD*100)+'% of sales)',neg(food))+row('👥 Wages ('+n+' staff, '+money(wm)+'/min each)',neg(wages))+row('🏠 Rent & utilities',neg(rent));if(ads)h+=row('📣 Advertising',neg(ads));h+=row('Total costs',neg(cost),'t');
+  h+=row('Profit',(pr<0?'−':'')+money(Math.abs(pr)),'t '+(pr<0?'neg':'pos'))+row('Margin',mg.toFixed(1)+'%',pr<0?'neg':'pos')+row('Profit per minute',(pr<0?'−':'')+money(Math.abs(pr)/secs*60),'');
+  const top=Object.entries(dish).sort((a,b)=>b[1]-a[1]);if(top.length){h+=row('Sales by dish','','h');for(const [i,v] of top)h+=row(MENU[i].icon+' '+MENU[i].name,money(v)+' · '+Math.round(v/(rev-tips||1)*100)+'%')}
+  h+='</table>';
+  const pts=L.map(b=>{const r=b.sales.dine+b.sales.to+b.sales.deliv+b.tips;return r-b.food-b.wages-b.rent-b.ads}),mx=Math.max(1e-9,...pts.map(Math.abs));
+  h+='<p style="margin:8px 0 0"><b>Profit trend</b> (every 10 seconds, oldest on the left)</p><div class="spark">'+pts.map(v=>'<i style="height:'+Math.max(3,Math.abs(v)/mx*100)+'%;background:'+(v<0?'#ff8787':'#69db7c')+'"></i>').join('')+'</div>';
+  h+='<p class="d" style="color:var(--dim);font-size:12px">Wages and rent grow with how busy you are. Each hire costs wages every second, so hire only when they bring in more than they cost. Upgrades you buy are investments and aren\'t counted here.</p>';
+  $('bkBody').innerHTML=h}
+let bkPer=30;
+$('bBooks').onclick=()=>{booksHTML(bkPer);$('booksO').hidden=false};
+$('bBkNo').onclick=()=>$('booksO').hidden=true;$('bBkRef').onclick=()=>booksHTML(bkPer);
+$('bkSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;bkPer=+b.dataset.p;$('bkSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));booksHTML(bkPer)};
+const advLbl=()=>{$('advWrap').hidden=!booksOK();$('bAdv').textContent='Real books: '+(S.adv?'on':'off');$('bBooks').hidden=!adv()};
+function setAdv(v){S.adv=v?1:0;S.advAsk=1;ledger=[];bk=null;S.ref=S.rate||0;advLbl();save()}
+$('bAdv').onclick=()=>{setAdv(!S.adv);Wallet.toast(S.adv?'📊 Real books on: food, wages and rent now cost money':'📊 Real books off: back to the simple game')};
+$('bAdvYes').onclick=()=>{setAdv(1);$('advO').hidden=true;Wallet.toast('📊 Real books on. Tap 📊 Books to see your P&L')};
+$('bAdvNo').onclick=()=>{setAdv(0);$('advO').hidden=true;Wallet.toast('No problem. Switch on Real books at the bottom of the page any time')};
+function advAsk(){if(booksOK()&&!S.advAsk&&[...document.querySelectorAll('.ovl')].every(o=>o.hidden))$('advO').hidden=false}
+function tick(dt){booksTick(dt);
   syncStaff();navSync();twistTick(dt);
   // income rate over the last 30 seconds
   winT+=dt;if(winT>=1){incomeWin.push(winAcc/winT);winAcc=0;winT=0;if(incomeWin.length>30)incomeWin.shift();S.rate=incomeWin.reduce((a,b)=>a+b,0)/incomeWin.length}
@@ -829,7 +884,7 @@ $('bTblNo').onclick=()=>$('tblO').hidden=true;
 function openAd(){const c=adCost();let h='';MENU.forEach((m,i)=>{if(!owned(i))return;
     h+='<div class="bx"><div class="bi">'+m.icon+'</div><div><div class="bn">'+m.name+'</div><div class="bd">Sells for <b>'+money(price(i))+'</b> · cooks in '+cookTime(i).toFixed(1)+'s</div></div><div class="bb"><button class="go" data-i="'+i+'"'+(S.cash<c?' disabled':'')+'>Advertise · '+money(c)+'</button></div></div>'});
   $('adL').innerHTML=h;$('adP').textContent='Pick a dish to put on billboards. For 2 minutes most customers come in wanting it.'+(adOn()?' This replaces the '+MENU[S.ad.i].name+' ad.':'');
-  $('adL').querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,c=adCost();if(S.cash<c)return;S.cash-=c;S.ad={i,until:Date.now()+AD_MS};save();ui(true);$('adO').hidden=true;blip(990,.15);Wallet.toast('📣 Advertising '+MENU[i].icon+' '+MENU[i].name+' for 2 minutes!')});
+  $('adL').querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,c=adCost();if(S.cash<c)return;S.cash-=c;bookCost('ads',c);S.ad={i,until:Date.now()+AD_MS};save();ui(true);$('adO').hidden=true;blip(990,.15);Wallet.toast('📣 Advertising '+MENU[i].icon+' '+MENU[i].name+' for 2 minutes!')});
   $('adO').hidden=false}
 $('bAdNo').onclick=()=>$('adO').hidden=true;
 function help(x,y){
@@ -1112,8 +1167,8 @@ function showWin(){if(!beaten()||!$('lvlO').hidden)return;const pay=levelPay(S.l
 $('gClaim').onclick=showWin;
 $('bStay').onclick=()=>{$('lvlO').hidden=true};
 $('bWinAd').onclick=()=>{const n=winPay;if(!n)return;$('bWinAd').disabled=true;Wallet.watchAd(()=>{Wallet.add(n);winPay=0;$('wCoins').textContent='+'+(n*2);$('bWinAd').textContent='✅ Doubled!';blip(1320,.15)})};
-function carry(){return {winSeen:0,seen:1,mute:S.mute,happy:S.happy,speed:S.speed,rush:S.rush,served:S.served,life:S.life,paid:S.paid,maxLevel:S.maxLevel,rate:0}}
-function goLevel(g){S=Object.assign(fresh(g),carry());useLevel();custs=[];orders=[];waiters=[];chefs=[];bussers=[];dirt=[];drivers=[];winStaff=[];crew=null;incomeWin=[];tipLog=[];reviews=[];document.querySelectorAll('.ovl').forEach(o=>o.hidden=true);fit();save();setTab('menu');
+function carry(){return {winSeen:0,seen:1,mute:S.mute,happy:S.happy,speed:S.speed,rush:S.rush,served:S.served,adv:S.adv,advAsk:S.advAsk,life:S.life,paid:S.paid,maxLevel:S.maxLevel,rate:0}}
+function goLevel(g){S=Object.assign(fresh(g),carry());useLevel();custs=[];orders=[];waiters=[];chefs=[];bussers=[];dirt=[];drivers=[];winStaff=[];crew=null;incomeWin=[];tipLog=[];reviews=[];ledger=[];bk=null;document.querySelectorAll('.ovl').forEach(o=>o.hidden=true);fit();save();setTab('menu');
   Wallet.toast('🍽️ Welcome to '+LV().name+'!')}
 $('bNext').onclick=()=>goLevel(S.level+1);
 // ---------- region map ----------
@@ -1175,6 +1230,7 @@ $('bResetNo').onclick=()=>$('resetO').hidden=true;
 $('bResetYes').onclick=()=>goLevel(S.level);
 const sndLbl=()=>$('bSnd').textContent='Sound: '+(S.mute?'off':'on');sndLbl();
 $('bSnd').onclick=()=>{S.mute=S.mute?0:1;sndLbl();save()};
+advLbl();setInterval(()=>{advLbl();advAsk()},1000);
 
 // ---------- ui ----------
 let uiT=0;
@@ -1183,7 +1239,7 @@ function ui(force){
   $('cash').textContent=money(S.cash);
   {const v=stars();if(starPrev==null)starPrev=v;if(Date.now()-starTrT>15000){starTr=v-starPrev>.02?1:starPrev-v>.02?-1:0;starPrev=v;starTrT=Date.now()}
    const h='<span class="st">'+starStr(v)+'</span><span>'+v.toFixed(1)+(starTr>0?' <span style="color:#69db7c">▲</span>':starTr<0?' <span style="color:#ff8787">▼</span>':'')+'</span><small>'+((S.sbest||0)>=starGoal()?'✅ goal reached':'goal '+starGoal().toFixed(1)+'★')+' · tap for reviews</small>';if($('stars').innerHTML!==h)$('stars').innerHTML=h}
-  $('rate').textContent=money(S.rate)+' / sec · '+fmt(S.served)+' served';
+  $('rate').textContent=adv()?money(S.rate)+'/sec sales · '+money(Math.max(0,S.rate*(1-FOOD)-(WAGE*staffN()+RENT)*refRate()))+'/sec profit':money(S.rate)+' / sec · '+fmt(S.served)+' served';
   // where the backlog is: tickets for the kitchen, plates for the waiters, tables waiting to order, people at the door
   {const cook=orders.filter(o=>o.st==='q'||o.st==='cook').length,wait=orders.filter(o=>o.st==='q').length,busy=chefs.filter(c=>c.o).length,wbusy=waiters.filter(w=>w.task).length,
     ready=orders.filter(o=>o.st==='ready').length,toOrder=custs.filter(c=>c.st==='order').length,line=custs.filter(c=>c.st==='line').length;
