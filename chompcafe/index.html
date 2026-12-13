@@ -156,7 +156,7 @@ const MENU=[
   ['Steak Dinner','🥩','Charcoal Grill','🪵',3e6,1600,7]
 ].map(a=>({name:a[0],icon:a[1],eq:a[2],eqIcon:a[3],eqCost:a[4],base:a[5],cook:a[6]}));
 const TIERS=['','Classic ','Deluxe ','Gourmet ','Royal ','Legendary '];
-const MAXLV=60,MAXTABLES=10,MAXWAIT=6,MAXCHEF=6,MAXSIGN=12,MAXTRAIN=10,MAXKNIFE=10;
+const MAXLV=60,MAXROWS=4,MAXKIT=2,MAXSIGN=12,MAXTRAIN=10,MAXKNIFE=10;
 const OFFLINE_CAP=2*3600,BOOST_T=120,BOOST_MAX=600,CASH_COINS=10;
 // Boosts: each can be started by watching an ad or spending arcade coins
 const BOOSTS=[
@@ -188,7 +188,7 @@ const money=n=>'$'+fmt(n);
 function dur(s){s=Math.ceil(s);if(s<60)return s+'s';const m=Math.floor(s/60);if(m<60)return m+'m '+(s%60)+'s';return Math.floor(m/60)+'h '+(m%60)+'m'}
 
 // ---------- state ----------
-function fresh(){return {cash:0,life:0,served:0,lv:MENU.map((m,i)=>i<2?1:0),tables:2,waiters:1,chefs:1,sign:0,train:0,knife:0,goal:0,happy:0,speed:0,rush:0,rate:0,last:Date.now(),seen:0,mute:0}}
+function fresh(){return {cash:0,life:0,served:0,lv:MENU.map((m,i)=>i<2?1:0),tables:2,waiters:1,chefs:1,rows:2,kit:0,sign:0,train:0,knife:0,goal:0,happy:0,speed:0,rush:0,rate:0,last:Date.now(),seen:0,mute:0}}
 let S=fresh();
 try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.lv)){S=Object.assign(fresh(),v);S.lv=MENU.map((m,i)=>Math.max(i<2?1:0,Math.min(MAXLV,+v.lv[i]||0)))}}catch(e){}
 for(const k of ['cash','life','served','rate','happy','speed','rush'])if(!isFinite(S[k])||S[k]<0)S[k]=0;
@@ -199,7 +199,10 @@ const owned=i=>S.lv[i]>0;
 const price=(i,l=S.lv[i])=>MENU[i].base*Math.pow(1.13,l-1)*Math.pow(1.6,Math.floor(l/10));
 const upCost=(i,l=S.lv[i])=>MENU[i].base*2.5*Math.pow(1.24,l-1);
 const dishName=(i,l=S.lv[i])=>TIERS[Math.min(TIERS.length-1,Math.floor(l/10))]+MENU[i].name;
-const tableCost=n=>Math.round(40*Math.pow(2.35,n-2));       // cost of table number n+1
+const tableCost=n=>Math.round(n<10?40*Math.pow(2.35,n-2):40*Math.pow(2.35,8)*Math.pow(1.6,n-10));       // cost of table number n+1
+// Expansions: more dining rows (5 tables each) and a bigger kitchen (room for more chefs)
+const ROW_COST=[0,0,8000,4e5],KIT_COST=[5000,2.5e5];
+const maxTables=()=>5*S.rows,MAXWAIT_=()=>6+2*(S.rows-2),MAXCHEF_=()=>6+3*S.kit;
 const waiterCost=n=>Math.round(90*Math.pow(3.4,n-1));
 const chefCost=n=>Math.round(140*Math.pow(3.5,n-1));
 const signCost=l=>Math.round(100*Math.pow(2.3,l));
@@ -218,16 +221,19 @@ let lastChing=0;
 function ching(){const t=performance.now();if(t-lastChing<120)return;lastChing=t;blip(1320,.08,'square');setTimeout(()=>blip(1760,.1,'square'),60)}
 
 // ---------- scene layout (logical units) ----------
-const W=400,H=330,PASS_Y=96,DOOR={x:24,y:336};
-const tablePos=k=>({x:92+(k%5)*68,y:158+Math.floor(k/5)*96});
+const W=400;let H=330,PASS_Y=96,DOOR={x:24,y:336};
+// the restaurant view grows as you expand: a taller kitchen and more rows of tables
+function geo(){PASS_Y=96+36*S.kit;H=PASS_Y+62+(S.rows-1)*96+76;DOOR={x:24,y:H+6};waiters.forEach((w,k)=>w.home={x:150+k*34-(k>=7?7*34-20:0),y:PASS_Y+22+(k>=7?22:0)});chefs.forEach((c,k)=>c.home=chefHome(k))}
+const chefHome=k=>({x:60+(k%6)*50+(k>=6?25:0),y:S.kit?62+36*S.kit-(k>=6?0:30):66});
+const tablePos=k=>({x:92+(k%5)*68,y:PASS_Y+62+Math.floor(k/5)*96});
 const stationX=i=>26+i*38;
 const COLS=['#ff6b6b','#4dabf7','#69db7c','#ffd43b','#da77f2','#ff922b','#38d9a9','#f783ac','#a9e34b','#74c0fc'];
 const SKIN=['#f1c27d','#e0ac69','#c68642','#8d5524','#ffdbac'];
 
 let custs=[],orders=[],waiters=[],chefs=[],pops=[],spawnT=1.5,incomeWin=[],winT=0,winAcc=0;
 function syncStaff(){
-  while(waiters.length<S.waiters){const k=waiters.length;waiters.push({x:150+k*34,y:118,home:{x:150+k*34,y:118},task:null,ph:0,t:0,dish:null})}
-  while(chefs.length<S.chefs){const k=chefs.length;chefs.push({x:60+k*50,y:66,home:{x:60+k*50,y:66},o:null})}
+  while(waiters.length<S.waiters){const k=waiters.length;waiters.push({x:150,y:PASS_Y+22,home:{x:150,y:PASS_Y+22},task:null,ph:0,t:0,dish:null});geo()}
+  while(chefs.length<S.chefs){const k=chefs.length;const h=chefHome(k);chefs.push({x:h.x,y:h.y,home:h,o:null})}
 }
 const tableBusy=k=>custs.some(c=>c.table===k&&c.st!=='leave');
 function moveTo(e,tx,ty,sp,dt){const dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy),s=sp*dt;if(d<=s){e.x=tx;e.y=ty;return true}e.x+=dx/d*s;e.y+=dy/d*s;return false}
@@ -243,14 +249,14 @@ function tick(dt){
   spawnT-=dt;
   if(spawnT<=0){spawnT=arriveEvery()*(.7+Math.random()*.6);
     const line=custs.filter(c=>c.st==='line').length;
-    if(line<(S.rush>0?6:4))custs.push({x:DOOR.x,y:DOOR.y,st:'line',table:-1,item:-1,t:0,pat:22,col:COLS[Math.random()*COLS.length|0],skin:SKIN[Math.random()*SKIN.length|0],bob:Math.random()*6})}
+    if(line<(S.rush>0?6:4)+(S.rows-2)*2)custs.push({x:DOOR.x,y:DOOR.y,st:'line',table:-1,item:-1,t:0,pat:22,col:COLS[Math.random()*COLS.length|0],skin:SKIN[Math.random()*SKIN.length|0],bob:Math.random()*6})}
   let li=0;
   for(const c of custs){
     c.bob+=dt*6;
     if(c.st==='line'){
       // first in line takes any free table
       if(li===0){for(let k=0;k<S.tables;k++)if(!tableBusy(k)){c.table=k;c.st='walk';break}}
-      if(c.st==='line'){moveTo(c,DOOR.x,300-li*24,60,dt);c.pat-=dt;li++;if(c.pat<=0){c.st='leave';c.mad=1}}
+      if(c.st==='line'){moveTo(c,DOOR.x,H-30-li*24,60,dt);c.pat-=dt;li++;if(c.pat<=0){c.st='leave';c.mad=1}}
     }
     if(c.st==='walk'){const p=tablePos(c.table);if(moveTo(c,p.x-25,p.y+2,70,dt)){c.st='order';c.item=pickItem();c.t=0}}
     else if(c.st==='order'||c.st==='wait')c.t+=dt;
@@ -305,7 +311,7 @@ function spark(c,e){pops.push({x:c.x,y:c.y-30,t:0,txt:e,em:1});blip(880,.05)}
 
 // ---------- drawing ----------
 const cv=$('scene'),ctx=cv.getContext('2d');let scl=1;
-function fit(){const w=cv.clientWidth||360,dpr=Math.min(3,window.devicePixelRatio||1);cv.style.height=(w*H/W)+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(w*H/W*dpr);scl=w/W*dpr}
+function fit(){geo();const w=cv.clientWidth||360,dpr=Math.min(3,window.devicePixelRatio||1);cv.style.height=(w*H/W)+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(w*H/W*dpr);scl=w/W*dpr}
 window.addEventListener('resize',fit);
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
 function emo(e,x,y,s){ctx.font=s+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(e,x,y)}
@@ -321,6 +327,7 @@ function draw(){
   // kitchen
   ctx.fillStyle='#2f2a40';ctx.fillRect(0,0,W,PASS_Y);
   ctx.fillStyle='#3a3452';for(let x=0;x<W;x+=20)ctx.fillRect(x,0,1,40);ctx.fillRect(0,40,W,2);
+  for(let k=0;k<S.kit;k++){const y=78+36*k;ctx.fillStyle='#8a93a6';rr(60,y,290,10,3);ctx.fill();ctx.fillStyle='#b9c1d1';ctx.fillRect(60,y,290,3);for(let x=80;x<350;x+=60)emo(['🥕','🧅','🍅','🧀','🥬'][(x/60+k)%5|0],x,y-2,11)}
   MENU.forEach((m,i)=>{const sx=stationX(i);
     const own=owned(i),cooking=orders.some(o=>o.item===i&&o.st==='cook'&&o.chef&&Math.abs(o.chef.x-sx)<2);
     ctx.fillStyle=own?(cooking?'#7a3d22':'#4a4466'):'#2a2538';rr(sx-16,8,32,32,7);ctx.fill();
@@ -335,7 +342,7 @@ function draw(){
   // door
   ctx.fillStyle='#22324a';ctx.fillRect(4,H-8,40,8);ctx.fillStyle='#7a5a3a';ctx.fillRect(0,PASS_Y-8,46,6);
   // tables
-  for(let k=0;k<MAXTABLES;k++){const p=tablePos(k);
+  for(let k=0;k<maxTables();k++){const p=tablePos(k);
     if(k>=S.tables){ctx.strokeStyle='#ffffff22';ctx.setLineDash([4,4]);ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(p.x,p.y,17,0,7);ctx.stroke();ctx.setLineDash([]);continue}
     ctx.fillStyle='#6b3f22';rr(p.x-33,p.y-5,12,14,3);ctx.fill();rr(p.x+21,p.y-5,12,14,3);ctx.fill();
     ctx.fillStyle='#0003';ctx.beginPath();ctx.ellipse(p.x,p.y+14,18,5,0,0,7);ctx.fill();
@@ -382,7 +389,7 @@ function rowsFor(t){const R=[];
         if(Math.floor(S.lv[i]/10)>was){Wallet.toast('⭐ '+dishName(i)+'! Big price jump');blip(1046,.2)}else blip(700,.06)}})});
     const ne=nextEq();if(ne>=0)R.push({note:'New dishes come from new equipment in the Kitchen tab. Next: '+MENU[ne].icon+' '+MENU[ne].name+' with the '+MENU[ne].eq+'.'});
   }else if(t==='kitchen'){
-    R.push({sect:'Equipment'});
+    if(S.lv.some(l=>l===0))R.push({sect:'Equipment'});
     const ne=nextEq();
     MENU.forEach((m,i)=>{if(owned(i)||m.eqCost===0)return;const isNext=i===ne;R.push({
       ico:m.eqIcon,name:()=>m.eq,lock:()=>!isNext,
@@ -390,17 +397,21 @@ function rowsFor(t){const R=[];
       btn:()=>['Buy',money(m.eqCost)],can:()=>isNext&&S.cash>=m.eqCost,
       buy:()=>{if(S.cash<m.eqCost||nextEq()!==i)return;S.cash-=m.eqCost;S.lv[i]=1;Wallet.toast(m.eqIcon+' '+m.eq+' installed! '+m.icon+' '+m.name+' is on the menu');blip(880,.2);setTab('menu')}})});
     R.push({sect:'Staff & tools'});
-    R.push(staffRow('👨‍🍳','Chefs',()=>S.chefs,MAXCHEF,()=>chefCost(S.chefs),()=>'Cook '+S.chefs+' order'+(S.chefs>1?'s':'')+' at once',()=>{S.chefs++}));
+    R.push(expRow('🏗️','Bigger Kitchen','kit',MAXKIT,KIT_COST,()=>'Room for '+MAXCHEF_()+' chefs'+(S.kit<MAXKIT?' → '+(MAXCHEF_()+3):''),'Kitchen expanded! Room for more chefs'));
+    R.push(staffRow('👨‍🍳','Chefs',()=>S.chefs,MAXCHEF_,()=>chefCost(S.chefs),()=>'Cook '+S.chefs+' order'+(S.chefs>1?'s':'')+' at once',()=>{S.chefs++}));
     R.push(levelRow('🔪','Sharper Knives','knife',MAXKNIFE,knifeCost,()=>'Cooking '+Math.round(S.knife*18)+'% faster'));
   }else{
-    R.push(staffRow('🪑','Tables',()=>S.tables,MAXTABLES,()=>tableCost(S.tables),()=>'Seat '+S.tables+' customers at once',()=>{S.tables++}));
-    R.push(staffRow('🤵','Waiters',()=>S.waiters,MAXWAIT,()=>waiterCost(S.waiters),()=>'Take orders and carry food',()=>{S.waiters++}));
+    R.push(expRow('🧱','Expand Dining Room','rows',MAXROWS,ROW_COST,()=>'Room for '+maxTables()+' tables and '+MAXWAIT_()+' waiters'+(S.rows<MAXROWS?' → '+(maxTables()+5)+' tables':''),'Dining room expanded! Room for 5 more tables'));
+    R.push(staffRow('🪑','Tables',()=>S.tables,maxTables,()=>tableCost(S.tables),()=>'Seat '+S.tables+' customers at once',()=>{S.tables++}));
+    R.push(staffRow('🤵','Waiters',()=>S.waiters,MAXWAIT_,()=>waiterCost(S.waiters),()=>'Take orders and carry food',()=>{S.waiters++}));
     R.push(levelRow('👟','Staff Training','train',MAXTRAIN,trainCost,()=>'Waiters move '+Math.round(S.train*14)+'% faster'));
     R.push(levelRow('🪧','Neon Sign','sign',MAXSIGN,signCost,()=>'A customer about every '+arriveEvery().toFixed(1)+'s'));
   }
   return R}
-function staffRow(ico,name,get,max,cost,sub,inc){return {ico,badge:()=>get()+'/'+max,name:()=>name,sub,max:()=>get()>=max,
-  btn:()=>['Add one',money(cost())],can:()=>get()<max&&S.cash>=cost(),buy:()=>{if(get()>=max||S.cash<cost())return;S.cash-=cost();inc();blip(780,.1)}}}
+function staffRow(ico,name,get,mx,cost,sub,inc){const max=()=>typeof mx==='function'?mx():mx;return {ico,badge:()=>get()+'/'+max(),name:()=>name,sub:()=>sub()+(get()>=max()?' · expand for more':''),max:()=>get()>=max(),
+  btn:()=>['Add one',money(cost())],can:()=>get()<max()&&S.cash>=cost(),buy:()=>{if(get()>=max()||S.cash<cost())return;S.cash-=cost();inc();blip(780,.1)}}}
+function expRow(ico,name,k,max,costs,sub,msg){return {ico,badge:()=>k==='rows'?S.rows+'/'+max+' rows':S.kit+'/'+max,name:()=>name,sub,max:()=>S[k]>=max,
+  btn:()=>['Expand',money(costs[S[k]])],can:()=>S[k]<max&&S.cash>=costs[S[k]],buy:()=>{if(S[k]>=max||S.cash<costs[S[k]])return;S.cash-=costs[S[k]];S[k]++;fit();Wallet.toast('🏗️ '+msg);blip(880,.2)}}}
 function levelRow(ico,name,k,max,cost,sub){return {ico,badge:()=>'Lv '+S[k],name:()=>name,sub,max:()=>S[k]>=max,
   btn:()=>['Upgrade',money(cost(S[k]))],can:()=>S[k]<max&&S.cash>=cost(S[k]),buy:()=>{if(S[k]>=max||S.cash<cost(S[k]))return;S.cash-=cost(S[k]);S[k]++;blip(780,.1)}}}
 
@@ -471,7 +482,7 @@ $('bGo').onclick=()=>{$('how').hidden=true;S.seen=1;save()};
 if(!S.seen)$('how').hidden=false;
 $('bReset').onclick=()=>$('resetO').hidden=false;
 $('bResetNo').onclick=()=>$('resetO').hidden=true;
-$('bResetYes').onclick=()=>{const g=S.goal;S=fresh();S.goal=g;S.seen=1;custs=[];orders=[];waiters=[];chefs=[];incomeWin=[];$('resetO').hidden=true;save();setTab('menu')};
+$('bResetYes').onclick=()=>{const g=S.goal;S=fresh();S.goal=g;S.seen=1;custs=[];orders=[];waiters=[];chefs=[];incomeWin=[];$('resetO').hidden=true;fit();save();setTab('menu')};
 const sndLbl=()=>$('bSnd').textContent='Sound: '+(S.mute?'off':'on');sndLbl();
 $('bSnd').onclick=()=>{S.mute=S.mute?0:1;sndLbl();save()};
 
