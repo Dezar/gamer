@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gridbloom</title>
+<script src="../wallet.js"></script>
+<meta name="claude:search" content="Gridbloom is a calm block puzzle game. Drag shapes from a tray of three onto an 8 by 8 garden grid; filling a whole row or column clears it and makes it bloom. Levels have a score goal or flower buds to clear, and an endless mode chases a best score. Coins from the shared arcade wallet are earned for beating levels.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, unhurried, satisfying; a puzzle for the couch or the bus
+   IDEA: a dusk garden bed; shapes are planter tiles, a full line blooms and clears
+   PICTURE: the grid, big, with the tray of three shapes right under your thumb
+   COLOUR and TYPE: dusky blue-slate with soft petal pastels and a warm gold accent; Fredoka throughout
+   LAYOUT: slim top bar (level, goal, coins), board, tray, then a row of tools; overlays for menu, win and stuck */
+:root{color-scheme:dark;--bg:#171d2b;--panel:#232c40;--line:#36425e;--ink:#f3f1ff;--dim:#a9b2cc;--acc:#ffcf5c;--pink:#ff9ec4;--mint:#7fe0b8}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 70% at 50% 0,#263252,var(--bg));color:var(--ink);font:16px/1.4 Fredoka,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+.wrap{max-width:540px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:8px}
+.top{width:100%;display:flex;align-items:center;gap:8px}
+.top a{color:var(--dim);text-decoration:none;font-weight:700;font-size:22px;padding:4px 6px;min-height:44px;display:grid;place-items:center}
+h1{font:700 24px/1 Fredoka,sans-serif;margin:0;color:var(--pink);letter-spacing:.3px}
+.chip{font:700 15px Fredoka,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 11px;white-space:nowrap}
+.chip.coin{margin-left:auto;color:#ffe08a;border-color:#7a6326}
+.hud{width:100%;display:flex;align-items:center;gap:10px;font-weight:500;color:var(--dim)}
+.hud b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.bar{flex:1;height:10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--mint),var(--acc));border-radius:99px;transition:width .35s ease}
+#cv{display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+.tools{display:flex;gap:8px;width:100%;max-width:520px}
+.tools button{flex:1 1 0;padding:0 4px;white-space:nowrap;font-size:14px}
+button{font:700 15px Fredoka,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:14px;min-height:44px;padding:0 14px;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--acc)}button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.go{background:var(--acc);color:#2a1d00;border-color:var(--acc)}
+.ov{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0b0f1acc;padding:16px;backdrop-filter:blur(3px)}
+.card{width:min(440px,100%);max-height:calc(100svh - 32px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px 18px;text-align:center;box-shadow:0 20px 60px #000a}
+.card h2{font:700 30px/1.1 Fredoka,sans-serif;margin:0 0 6px;color:var(--pink)}
+.card p{margin:0 0 14px;color:var(--dim)}
+.card .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.lv{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0 16px}
+.lv button{min-height:52px;padding:0;font-size:18px;display:grid;place-items:center;line-height:1}
+.lv button small{display:block;font-size:11px;color:var(--acc);font-weight:500}
+.lv button.cur{border-color:var(--acc)}
+.big{font:700 44px/1 Fredoka,sans-serif;color:var(--acc);margin:6px 0 10px}
+.how{text-align:left;font-size:14px;color:var(--dim);margin:0 0 14px;padding-left:18px}
+.how li{margin:3px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a href="../" aria-label="Back to the arcade">‹</a>
+    <h1>Gridbloom</h1>
+    <span class="chip" id="mode">Level 1</span>
+    <span class="chip coin">🪙 <span id="coins">0</span></span>
+  </div>
+  <div class="hud"><span id="goalTxt">Score <b id="score">0</b> / <b id="goal">0</b></span><div class="bar"><i id="fill"></i></div><span id="best"></span></div>
+  <canvas id="cv" aria-label="Game board. Drag shapes from the tray onto the grid."></canvas>
+  <div class="tools">
+    <button id="bMenu">☰ Levels</button>
+    <button id="bSwap">🔄 Shapes <span id="swapN"></span></button>
+    <button id="bRestart">↺ Restart</button>
+  </div>
+</div>
+
+<div class="ov" id="ovMenu" hidden><div class="card">
+  <h2>🌸 Gridbloom</h2>
+  <p>Drag shapes onto the grid. Fill a whole row or column to make it bloom and clear.</p>
+  <ul class="how">
+    <li>🎯 <b>Score levels:</b> reach the goal score.</li>
+    <li>🌷 <b>Bud levels:</b> clear every flower bud from the grid.</li>
+    <li>✨ Clear several lines at once, or clear on back-to-back moves, for big bonuses.</li>
+    <li>🪙 Beat a level for coins. First clears pay the most.</li>
+  </ul>
+  <div class="lv" id="lvGrid"></div>
+  <div class="row"><button class="go" id="bEndless">∞ Endless garden</button><button id="bClose">Close</button></div>
+  <p style="margin:12px 0 0;font-size:13px">Endless pays coins only when you beat your best score.</p>
+</div></div>
+
+<div class="ov" id="ovWin" hidden><div class="card">
+  <h2 id="winH">Level bloomed!</h2>
+  <div class="big" id="winScore">0</div>
+  <p id="winP"></p>
+  <div class="row"><button class="go" id="bNext">Next level ›</button><button id="bWinMenu">Levels</button></div>
+</div></div>
+
+<div class="ov" id="ovLose" hidden><div class="card">
+  <h2 id="loseH">No room left</h2>
+  <div class="big" id="loseScore">0</div>
+  <p id="loseP">None of your shapes fit on the grid.</p>
+  <div class="row"><button class="go" id="bClear">🌿 Weed the middle · <span id="clearN"></span></button><button id="bRetry">↺ Try again</button><button id="bLoseMenu">Levels</button></div>
+</div></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const N=8, SWAP_COST=10, CLEAR_COST=30, LEVELS=30;
+const COLORS=['#ff8fa3','#ffc46b','#86e3b0','#7cc8f5','#b3a4ff','#ff9ec4','#f7e07a','#8be0dc'];
+const STONE='#59647f';
+const SHAPE_COLS=COLORS.filter((c,i)=>i!==5); // bud pink stays reserved for buds
+
+// ---------- shapes ----------
+const RAW=[ // [weight, rows as strings]
+ [3,['#']],[4,['##']],[4,['#','#']],[4,['###']],[4,['#','#','#']],
+ [3,['####']],[3,['#','#','#','#']],[1.5,['#####']],[1.5,['#','#','#','#','#']],
+ [5,['##','##']],[1.2,['###','###','###']],[2.5,['###','###']],[2.5,['##','##','##']],
+ [2.5,['##','#.']],[2.5,['##','.#']],[2.5,['#.','##']],[2.5,['.#','##']],
+ [1.5,['#..','#..','###']],[1.5,['..#','..#','###']],[1.5,['###','#..','#..']],[1.5,['###','..#','..#']],
+ [1.5,['#.','#.','##']],[1.5,['.#','.#','##']],[1.5,['##','#.','#.']],[1.5,['##','.#','.#']],
+ [1.5,['###','#..']],[1.5,['###','..#']],[1.5,['#..','###']],[1.5,['..#','###']],
+ [2,['###','.#.']],[2,['.#.','###']],[2,['#.','##','#.']],[2,['.#','##','.#']],
+ [1.5,['##.','.##']],[1.5,['.##','##.']],[1.5,['#.','##','.#']],[1.5,['.#','##','#.']]
+];
+const SHAPES=RAW.map(([w,rows])=>{const cells=[];rows.forEach((r,y)=>[...r].forEach((c,x)=>{if(c==='#')cells.push([x,y])}));
+  return {w,cells,wd:rows[0].length,ht:rows.length}});
+const TOTALW=SHAPES.reduce((a,s)=>a+s.w,0);
+
+// ---------- seeded rng for level layouts ----------
+function rngFor(seed){let a=seed>>>0||1;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+// ---------- save ----------
+const SKEY='gridbloom.v1';
+let save={un:1,best:0,stars:{},cur:null};
+try{Object.assign(save,JSON.parse(localStorage.getItem(SKEY)||'{}'))}catch(e){}
+function store(){try{localStorage.setItem(SKEY,JSON.stringify(save))}catch(e){}}
+
+// ---------- game state ----------
+let G=null; // {mode:'level'|'endless', lv, kind:'score'|'buds', goal, board:[{c,s,b}|null], tray:[shapeIdx|null x3], trayCol, score, streak, buds, over, won}
+function levelCfg(n){const kind=n%3===0?'buds':'score';
+  return {kind, goal:kind==='score'?250+130*(n-1):0, stones:kind==='score'?Math.min(2*(n-1),16):Math.min(Math.floor(n/3),8), buds:kind==='buds'?Math.min(4+Math.floor(n/2),14):0}}
+function reward(n,first){return first?Math.min(50+10*n,200):10}
+
+function newGame(mode,lv){
+  const board=Array(N*N).fill(null);let kind='score',goal=0,buds=0;
+  if(mode==='level'){const cfg=levelCfg(lv),r=rngFor(lv*7919);kind=cfg.kind;goal=cfg.goal;
+    const place=(n,mk)=>{let tries=0;while(n>0&&tries++<500){const i=Math.floor(r()*N*N);if(board[i])continue;board[i]=mk();
+      if(fullLines(board).length){board[i]=null;continue}n--}};
+    place(cfg.buds,()=>({c:COLORS[5],b:1}));buds=board.filter(c=>c&&c.b).length;
+    place(cfg.stones,()=>({c:STONE,s:1}));}
+  G={mode,lv:lv||0,kind,goal,board,tray:[null,null,null],trayCol:[0,0,0],score:0,streak:0,buds,budsStart:buds,over:false,won:false,best0:save.best};
+  refill();save.cur=G;store();hideAll();hud();draw();
+}
+function pickShape(){let r=Math.random()*TOTALW;for(let i=0;i<SHAPES.length;i++){r-=SHAPES[i].w;if(r<=0)return i}return 0}
+function refill(){
+  // deal three; make sure at least one fits so a fresh tray is never dead on arrival
+  for(let attempt=0;attempt<40;attempt++){const t=[pickShape(),pickShape(),pickShape()];
+    if(t.some(s=>canFitAnywhere(s))||attempt===39){G.tray=t;G.trayCol=t.map(()=>SHAPE_COLS[Math.floor(Math.random()*SHAPE_COLS.length)]);break}}
+}
+function fits(si,gx,gy,board=G.board){const s=SHAPES[si];for(const[x,y]of s.cells){const X=gx+x,Y=gy+y;if(X<0||Y<0||X>=N||Y>=N||board[Y*N+X])return false}return true}
+function canFitAnywhere(si){const s=SHAPES[si];for(let y=0;y<=N-s.ht;y++)for(let x=0;x<=N-s.wd;x++)if(fits(si,x,y))return true;return false}
+function fullLines(board){const L=[];for(let y=0;y<N;y++){let f=1;for(let x=0;x<N;x++)if(!board[y*N+x]){f=0;break}if(f)L.push({r:y})}
+  for(let x=0;x<N;x++){let f=1;for(let y=0;y<N;y++)if(!board[y*N+x]){f=0;break}if(f)L.push({c:x})}return L}
+
+function place(slot,gx,gy){const si=G.tray[slot];if(si==null||!fits(si,gx,gy))return false;
+  const s=SHAPES[si],col=G.trayCol[slot];
+  for(const[x,y]of s.cells){G.board[(gy+y)*N+gx+x]={c:col};pops.push({i:(gy+y)*N+gx+x,t:0})}
+  G.score+=s.cells.length;G.tray[slot]=null;
+  const lines=fullLines(G.board);
+  if(lines.length){const set=new Set();for(const l of lines)for(let k=0;k<N;k++)set.add(l.r!=null?l.r*N+k:k*N+l.c);
+    let budHit=0;for(const i of set){const c=G.board[i];if(c.b)budHit++;blooms.push({i,c:c.c,b:c.b,t:0});G.board[i]=null}
+    G.streak++;const L=lines.length;const pts=(L*80+(L-1)*L*30)*(1+0.5*Math.min(G.streak-1,6));G.score+=Math.round(pts);G.buds-=budHit;
+    const cx=(gx+s.wd/2),cy=(gy+s.ht/2);floats.push({x:cx,y:cy,t:0,txt:'+'+Math.round(pts)+(L>1?'  ×'+L+' lines':'')+(G.streak>1?'  streak '+G.streak:'')});
+    tone(520+L*90,.12);if(navigator.vibrate)navigator.vibrate(12);
+  }else{G.streak=0;tone(300,.05)}
+  if(G.tray.every(t=>t==null))refill();
+  check();save.cur=G;store();hud();return true}
+
+function check(){
+  if(G.mode==='level'&&!G.won){const done=G.kind==='score'?G.score>=G.goal:G.buds<=0;
+    if(done){G.won=true;const first=G.lv>=save.un;const n=reward(G.lv,first);
+      if(first)save.un=G.lv+1;save.stars[G.lv]=Math.max(save.stars[G.lv]||0,1);save.cur=null;store();
+      setTimeout(()=>{Wallet.award(n,'Level '+G.lv+' bloomed');showWin(n,first)},650);return}}
+  if(!G.tray.some(t=>t!=null&&canFitAnywhere(t))){G.over=true;store();setTimeout(showLose,500)}
+}
+
+// ---------- overlays ----------
+function hideAll(){for(const o of['ovMenu','ovWin','ovLose'])$(o).hidden=true}
+function showWin(n,first){$('winH').textContent='Level '+G.lv+' bloomed!';$('winScore').textContent=G.score;
+  $('winP').textContent=(first?'First clear: ':'Replay: ')+'+'+n+' coins.'+(G.lv>=LEVELS?' You finished every level. Endless garden awaits!':'');
+  $('bNext').hidden=G.lv>=LEVELS;$('ovWin').hidden=false}
+function showLose(){
+  if(G.mode==='endless'){const old=G.best0,nb=G.score>old;if(G.score>save.best)save.best=G.score;save.cur=null;store();
+    $('loseH').textContent=nb?'New best garden!':'Garden full';$('loseScore').textContent=G.score;
+    let p='None of your shapes fit. Best: '+save.best+'.';
+    if(nb&&old>0&&!G.paidBest){G.paidBest=1;const n=Math.min(25+Math.round(G.score*0.04),150);Wallet.award(n,'new best score');p='You beat your best of '+old+'!'}
+    $('loseP').textContent=p;}
+  else{$('loseH').textContent='No room left';$('loseScore').textContent=G.score;$('loseP').textContent=G.kind==='score'?'Goal was '+G.goal+'. Weed the middle to keep going, or try again.':G.buds+' bud'+(G.buds===1?'':'s')+' left. Weed the middle to keep going, or try again.'}
+  $('clearN').textContent=CLEAR_COST+'🪙';$('bClear').disabled=Wallet.coins<CLEAR_COST;$('ovLose').hidden=false}
+function showMenu(){const g=$('lvGrid');g.innerHTML='';
+  for(let n=1;n<=LEVELS;n++){const b=document.createElement('button');const cfg=levelCfg(n);
+    b.innerHTML=n+'<small>'+(n<save.un?'✓':cfg.kind==='buds'?'🌷':'🎯')+'</small>';b.disabled=n>save.un;
+    if(G&&G.mode==='level'&&G.lv===n)b.className='cur';b.setAttribute('aria-label','Level '+n+(n>save.un?', locked':''));
+    b.onclick=()=>{if(G&&G.mode==='level'&&G.lv===n&&!G.over&&!G.won){hideAll();return}newGame('level',n)};g.appendChild(b)}
+  $('ovMenu').hidden=false}
+$('bMenu').onclick=showMenu;$('bClose').onclick=()=>{if(G)hideAll()};
+$('bEndless').onclick=()=>{if(G&&G.mode==='endless'&&!G.over){hideAll();return}newGame('endless')};
+$('bNext').onclick=()=>newGame('level',Math.min(G.lv+1,LEVELS));$('bWinMenu').onclick=showMenu;
+$('bRetry').onclick=()=>G.mode==='level'?newGame('level',G.lv):newGame('endless');$('bLoseMenu').onclick=showMenu;
+$('bRestart').onclick=()=>{if(!G)return;if(G.score>0&&!G.over&&!G.won&&!confirmRestart())return;G.mode==='level'?newGame('level',G.lv):newGame('endless')};
+let restartArm=0;function confirmRestart(){if(Date.now()-restartArm<2500)return true;restartArm=Date.now();Wallet.toast('Tap Restart again to start over');return false}
+$('bSwap').onclick=()=>{if(!G||G.over||G.won)return;if(!Wallet.spend(SWAP_COST))return;G.tray=[null,null,null];refill();
+  Wallet.toast('New shapes for '+SWAP_COST+' coins  ·  '+Math.floor(Wallet.coins)+' left');G.over=false;save.cur=G;store();hud()};
+$('bClear').onclick=()=>{if(!Wallet.spend(CLEAR_COST))return;
+  for(let y=2;y<6;y++)for(let x=2;x<6;x++){const i=y*N+x,c=G.board[i];if(c){if(c.b)G.buds--;blooms.push({i,c:c.c,b:c.b,t:0});G.board[i]=null}}
+  // buds removed by weeding still count as cleared
+  G.over=false;if(!G.tray.some(t=>t!=null&&canFitAnywhere(t))){G.tray=[null,null,null];refill()}
+  Wallet.toast('Weeded for '+CLEAR_COST+' coins  ·  '+Math.floor(Wallet.coins)+' left');hideAll();check();save.cur=G;store();hud()};
+
+function hud(){if(!G)return;
+  $('mode').textContent=G.mode==='level'?'Level '+G.lv:'∞ Endless';
+  if(G.mode==='endless'){$('goalTxt').innerHTML='Score <b>'+G.score+'</b>';$('best').innerHTML='Best <b>'+Math.max(save.best,G.score)+'</b>';$('fill').style.width=(save.best?Math.min(100,G.score/save.best*100):0)+'%'}
+  else if(G.kind==='score'){$('goalTxt').innerHTML='Score <b>'+G.score+'</b> / <b>'+G.goal+'</b>';$('best').textContent='';$('fill').style.width=Math.min(100,G.score/G.goal*100)+'%'}
+  else{$('goalTxt').innerHTML='🌷 Buds left <b>'+Math.max(0,G.buds)+'</b>';$('best').innerHTML='Score <b>'+G.score+'</b>';$('fill').style.width=(G.budsStart?(1-Math.max(0,G.buds)/G.budsStart)*100:100)+'%'}
+  $('swapN').textContent=SWAP_COST+'🪙';$('bSwap').disabled=Wallet.coins<SWAP_COST||G.over||G.won;
+  $('coins').textContent=Math.floor(Wallet.coins)}
+Wallet.onChange(hud);
+
+// ---------- sound ----------
+let ac=null;function tone(f,d){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;
+  g.gain.setValueAtTime(.0001,ac.currentTime);g.gain.exponentialRampToValueAtTime(.08,ac.currentTime+.01);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d+.15);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d+.2)}catch(e){}}
+
+// ---------- layout & drawing ----------
+const cv=$('cv'),cx=cv.getContext('2d');let W=0,H=0,cell=0,bx=0,by=0,trayY=0,trayH=0,dpr=1;
+const pops=[],blooms=[],floats=[];
+function layout(){const wrap=document.querySelector('.wrap');const avail=Math.min(wrap.clientWidth-20,520);
+  const availH=window.innerHeight-170;W=Math.max(260,Math.min(avail,availH/1.42));cell=W/N;
+  trayH=cell*2.9;H=W+cell*.35+trayH;bx=0;by=0;trayY=W+cell*.35;dpr=Math.min(window.devicePixelRatio||1,3);
+  cv.style.width=W+'px';cv.style.height=H+'px';cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);draw()}
+window.addEventListener('resize',layout);
+function rr(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()}
+function shade(hex,k){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const f=v=>Math.max(0,Math.min(255,Math.round(k>0?v+(255-v)*k:v*(1+k))));return'rgb('+f(r)+','+f(g)+','+f(b)+')'}
+function tile(x,y,s,col,alpha=1,bud=0,stone=0){const p=s*.06,r=s*.2;cx.globalAlpha=alpha;
+  rr(x+p,y+p,s-2*p,s-2*p,r);const g=cx.createLinearGradient(x,y,x,y+s);g.addColorStop(0,shade(col,.22));g.addColorStop(1,shade(col,-.12));cx.fillStyle=g;cx.fill();
+  rr(x+p+s*.12,y+p+s*.08,s-2*p-s*.24,s*.16,s*.08);cx.fillStyle='rgba(255,255,255,.28)';cx.fill();
+  if(bud)flower(x+s/2,y+s/2+s*.04,s*.27,'#fff6fa','#ffcf5c');
+  if(stone){cx.fillStyle='rgba(0,0,0,.18)';cx.beginPath();cx.arc(x+s*.36,y+s*.6,s*.08,0,7);cx.arc(x+s*.64,y+s*.45,s*.06,0,7);cx.fill()}
+  cx.globalAlpha=1}
+function flower(x,y,r,pc,cc){cx.fillStyle=pc;for(let k=0;k<5;k++){const a=k*Math.PI*2/5-Math.PI/2;cx.beginPath();cx.arc(x+Math.cos(a)*r*.55,y+Math.sin(a)*r*.55,r*.45,0,7);cx.fill()}
+  cx.fillStyle=cc;cx.beginPath();cx.arc(x,y,r*.32,0,7);cx.fill()}
+
+let drag=null; // {slot,px,py,gx,gy,ok,lift}
+function pieceOrigin(){ // top-left of the dragged piece in canvas px
+  const s=SHAPES[G.tray[drag.slot]];return {x:drag.px-s.wd*cell/2,y:drag.py-drag.lift-s.ht*cell/2}}
+function slotGeom(k){const sw=W/3,sc=.5;return{x:sw*k,y:trayY,w:sw,h:trayH,sc}}
+
+function draw(){if(!G||!W)return;cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
+  // board
+  rr(bx,by,W,W,cell*.3);cx.fillStyle='#1f2840';cx.fill();
+  let preview=null,clearSet=new Set();
+  if(drag&&drag.ok){preview=drag;const tmp=G.board.slice();const s=SHAPES[G.tray[drag.slot]];for(const[x,y]of s.cells)tmp[(drag.gy+y)*N+drag.gx+x]={c:'#fff'};
+    for(const l of fullLines(tmp))for(let k=0;k<N;k++)clearSet.add(l.r!=null?l.r*N+k:k*N+l.c)}
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,X=bx+x*cell,Y=by+y*cell;
+    rr(X+cell*.06,Y+cell*.06,cell*.88,cell*.88,cell*.2);cx.fillStyle=((x>>2)+(y>>2))%2?'#273250':'#2b3757';cx.fill();
+    const c=G.board[i];if(c){let a=1,col=c.c;if(clearSet.has(i)){col=shade(c.c,.35)}
+      const pp=pops.find(p=>p.i===i);if(pp){const k=Math.min(1,pp.t/.18),s=.7+.3*k+Math.sin(k*Math.PI)*.08;const o=cell*(1-s)/2;cx.save();cx.translate(X+o,Y+o);cx.scale(s,s);tile(0,0,cell,col,a,c.b,c.s);cx.restore()}
+      else tile(X,Y,cell,col,a,c.b,c.s)}}
+  if(preview){const s=SHAPES[G.tray[drag.slot]];for(const[x,y]of s.cells)tile(bx+(drag.gx+x)*cell,by+(drag.gy+y)*cell,cell,G.trayCol[drag.slot],.42)
+    for(const i of clearSet){const X=bx+(i%N)*cell,Y=by+Math.floor(i/N)*cell;rr(X+cell*.04,Y+cell*.04,cell*.92,cell*.92,cell*.22);cx.strokeStyle='rgba(255,207,92,.85)';cx.lineWidth=2;cx.stroke()}}
+  // blooms (cleared cells)
+  for(const b of blooms){const X=bx+(b.i%N)*cell+cell/2,Y=by+Math.floor(b.i/N)*cell+cell/2,k=b.t/.55;
+    const s=1-k;if(s>0){cx.save();cx.translate(X,Y);cx.scale(s,s);tile(-cell/2,-cell/2,cell,shade(b.c,.4),1);cx.restore()}
+    cx.globalAlpha=Math.max(0,1-k);flower(X,Y-k*cell*.5,cell*(.2+k*.35),'#ffe3ef','#ffcf5c');cx.globalAlpha=1}
+  // tray
+  for(let k=0;k<3;k++){const si=G.tray[k];if(si==null||(drag&&drag.slot===k))continue;const g=slotGeom(k),s=SHAPES[si],c=cell*g.sc;
+    const fit=canFitAnywhere(si);const ox=g.x+(g.w-s.wd*c)/2,oy=g.y+(g.h-s.ht*c)/2;
+    for(const[x,y]of s.cells)tile(ox+x*c,oy+y*c,c,G.trayCol[k],fit?1:.3)}
+  // dragged piece
+  if(drag){const s=SHAPES[G.tray[drag.slot]],o=pieceOrigin();for(const[x,y]of s.cells)tile(o.x+x*cell,o.y+y*cell,cell,G.trayCol[drag.slot],.95)}
+  // floating score text
+  cx.textAlign='center';cx.font='700 '+Math.round(cell*.42)+'px Fredoka, system-ui, sans-serif';
+  for(const f of floats){const k=f.t/1.1;cx.globalAlpha=Math.max(0,1-k);cx.fillStyle='#ffcf5c';cx.strokeStyle='rgba(0,0,0,.5)';cx.lineWidth=4;
+    const X=Math.max(cell*2.2,Math.min(W-cell*2.2,bx+f.x*cell)),Y=by+f.y*cell-k*cell*1.2;cx.strokeText(f.txt,X,Y);cx.fillText(f.txt,X,Y)}cx.globalAlpha=1;
+}
+let last=0;function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;let busy=false;
+  for(const a of[pops,blooms,floats])for(let i=a.length-1;i>=0;i--){a[i].t+=dt;busy=true;const lim=a===pops?.18:a===blooms?.55:1.1;if(a[i].t>lim)a.splice(i,1)}
+  if(busy||drag)draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+// ---------- input ----------
+function pt(e){const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+cv.addEventListener('pointerdown',e=>{if(!G||G.over||G.won||drag)return;const p=pt(e);if(p.y<trayY)return;
+  const k=Math.min(2,Math.floor(p.x/(W/3)));if(G.tray[k]==null)return;
+  const s=SHAPES[G.tray[k]];const touch=e.pointerType!=='mouse';
+  drag={slot:k,px:p.x,py:p.y,lift:touch?(s.ht*cell/2+cell*.9):0,ok:false,id:e.pointerId};
+  try{cv.setPointerCapture(e.pointerId)}catch(_){}move(p);e.preventDefault()});
+function move(p){drag.px=p.x;drag.py=p.y;const o=pieceOrigin();const gx=Math.round((o.x-bx)/cell),gy=Math.round((o.y-by)/cell);
+  drag.gx=gx;drag.gy=gy;drag.ok=fits(G.tray[drag.slot],gx,gy);draw()}
+cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;move(pt(e));e.preventDefault()});
+function end(e){if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;if(d.ok)place(d.slot,d.gx,d.gy);draw()}
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id){drag=null;draw()}});
+
+// ---------- start ----------
+document.fonts&&document.fonts.ready.then(()=>draw());
+if(save.cur&&save.cur.board&&save.cur.board.length===N*N&&!save.cur.won){G=save.cur;layout();hud();if(G.over)showLose()}
+else{newGame('level',Math.min(save.un,LEVELS));layout();if(save.un===1&&!save.best)showMenu()}
+</script>
+</body>
+</html>
