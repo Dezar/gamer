@@ -190,8 +190,8 @@ button.bigb{min-height:54px;font-size:19px;width:100%}
 const $=id=>document.getElementById(id);
 // The menu changes with each restaurant (see LEVELS). Each dish needs its kitchen equipment.
 let MENU=[];
-const TIERS=['','Classic ','Deluxe ','Gourmet ','Royal ','Legendary '];
-const MAXLV=60,MAXKIT=2,MAXSIGN=12,MAXTRAIN=10,MAXKNIFE=10;
+const TIERS=['','Classic ','Deluxe ','Gourmet ','Royal ','Legendary ','Mythic ','Galactic ','Cosmic ','Ultimate '];
+const MAXLV=1e5,MAXKIT=2,MAXSIGN=12,MAXTRAIN=10,MAXKNIFE=10;
 const OFFLINE_CAP=2*3600,BOOST_T=120,BOOST_MAX=600,CASH_COINS=10;
 // Boosts: each can be started by watching an ad or spending arcade coins
 const BOOSTS=[
@@ -261,7 +261,7 @@ const nice=x=>{const p=Math.pow(10,Math.floor(Math.log10(x))-1);return Math.roun
 function level(i){let e,sfx='';if(i<SEQ.length)e=SEQ[i];else{const j=i-SEQ.length,c=ENDLESS.list;e=c[j%c.length];sfx=' '+(2+Math.floor(j/c.length))}
   const L=TPL(e),f=i?(Math.pow(1.5,i)>=10?nice(Math.pow(1.5,i)):Math.round(Math.pow(1.5,i)*2)/2):1;
   // caps: how far each upgrade goes in this restaurant. Early places are small, so "maxed out" comes quickly
-  const caps={dish:Math.min(60,10+5*Math.floor(i/3)),knife:Math.min(10,1+Math.floor(i/2)),train:Math.min(10,1+Math.floor(i/2)),sign:Math.min(12,2+Math.floor(i/2)),kit:i<3?0:i<10?1:2};
+  const caps={dish:15*(i+1),knife:Math.min(10,1+Math.floor(i/2)),train:Math.min(10,1+Math.floor(i/2)),sign:Math.min(12,2+Math.floor(i/2)),kit:i<3?0:i<10?1:2};
   const R=Object.assign({},L,{name:(e.split('|')[1]||L.name)+sfx,f,caps,lvlIndex:i});
   R.target=targetFor(R);return R}
 // the money target: a bit more than it costs to max out everything in that restaurant
@@ -293,7 +293,7 @@ let lvCache=null,lvCacheI=-1;const LV=()=>{if(lvCacheI!==S.level){lvCache=level(
 const SIZES=[1,2,4],SIZE_MUL={1:1,2:1.7,4:3},SIZE_NAME={1:'Single table',2:'Table for 2',4:'Table for 4'},SIZE_ICO={1:'🪑',2:'👫',4:'👨‍👩‍👧‍👦'};
 const mixText=L=>[['👤',0],['👥',1],['👨‍👩‍👧‍👦',2]].filter(([e,k])=>L.mix[k]>0).map(([e,k])=>e+' '+Math.round(L.mix[k]*100)+'%').join(' · ');
 
-const F=['','K','M','B','T','Qa','Qi','Sx'];
+const F=['','K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc','Ud','Dd','Td','Qad','Qid','Sxd','Spd','Ocd','Nod','Vg'];
 function fmt(n){if(!isFinite(n))return '∞';if(n<1000)return n<100&&n%1?n.toFixed(2).replace(/\.?0+$/,''):Math.floor(n).toLocaleString();
   const e=Math.min(Math.floor(Math.log10(n)/3),F.length-1);return (n/Math.pow(1000,e)).toFixed(2).replace(/\.?0+$/,'')+F[e]}
 const money=n=>'$'+fmt(n);
@@ -348,7 +348,7 @@ const trainCost=l=>COST.train(LV().f,l);
 const knifeCost=l=>COST.knife(LV().f,l);
 const walkSpeed=()=>78*(1+.14*S.train);
 // each dish has its own cook time; Sharper Knives speed up every dish, and upgrading a dish makes that dish quicker too
-const cookTime=(i,l=S.lv[i])=>MENU[i].cook/(1+.18*S.knife)/(1+.04*(Math.max(1,l)-1));
+const cookTime=(i,l=S.lv[i])=>MENU[i].cook/(1+.18*S.knife)/(1+.04*(Math.min(60,Math.max(1,l))-1));
 const arriveEvery=()=>4.2/(1+.25*S.sign)/(S.rush>0?3:1);
 function partySize(){const m=LV().mix,r=Math.random();return r<m[0]?1:r<m[0]+m[1]?2:4}
 const mult=()=>S.happy>0?2:1;
