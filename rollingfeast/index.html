@@ -119,6 +119,48 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
 @media (max-width:380px){h1{font-size:19px}.chip{font-size:14px;padding:4px 8px}.cust .bub{font-size:16px}.cust .face{font-size:28px}.truck{width:100px}.queue{right:108px}.msg{right:108px}}
 @media (min-height:760px){.scene{height:270px}}
 @media (prefers-reduced-motion:reduce){.cust.in{animation:none}}
+/* live movement */
+.scene .sky{animation:drift 26s linear infinite alternate}
+@keyframes drift{from{transform:translateX(-14px)}to{transform:translateX(14px)}}
+.road{position:absolute;left:0;right:0;bottom:22%;height:4px;background:repeating-linear-gradient(90deg,#ffffff55 0 22px,transparent 22px 44px);pointer-events:none}
+.amb{position:absolute;left:0;right:0;top:62%;height:30px;pointer-events:none;z-index:0}
+.pass{position:absolute;bottom:2px;font-size:20px;line-height:1;white-space:nowrap}
+.pass.walk{animation:walkx var(--d) linear forwards,bob .45s ease-in-out infinite}
+.pass.car{font-size:26px;bottom:-14px;animation:walkx var(--d) linear forwards}
+.pass.rev{animation-name:walkxr,bob}
+.pass.car.rev{animation-name:walkxr}
+.pass.rev .fl{display:inline-block;transform:scaleX(-1)}
+@keyframes walkx{from{left:105%}to{left:-15%}}
+@keyframes walkxr{from{left:-15%}to{left:105%}}
+@keyframes bob{50%{margin-bottom:3px}}
+.queue{z-index:2}.truck{z-index:1}
+.cust .face{animation:idle 1.6s ease-in-out infinite}
+.cust:nth-child(2n) .face{animation-delay:-.8s}
+@keyframes idle{50%{transform:translateY(-2px) rotate(-3deg)}}
+.cust.in .face{animation:bob .3s ease-in-out infinite}
+.walker{position:absolute;z-index:3;pointer-events:none;font-size:30px;line-height:1;display:flex;flex-direction:column;align-items:center;transition:left 2.4s linear,top 2.4s ease-in}
+.walker .it{font-size:18px;margin-bottom:-4px;animation:munch .35s ease-in-out infinite}
+.walker .fc{animation:bob .35s ease-in-out infinite}
+.walker.mad{transition:left 1.2s linear}
+@keyframes munch{50%{transform:translateY(-3px) rotate(10deg)}}
+.truck .win.hop{animation:hop .25s}
+@keyframes hop{50%{transform:translateY(-5px) scale(1.08)}}
+.steam{position:absolute;font-size:16px;pointer-events:none;z-index:1;animation:steam 1.8s ease-out forwards}
+@keyframes steam{from{opacity:.9;transform:translateY(0) scale(.7)}to{opacity:0;transform:translateY(-38px) scale(1.3)}}
+.truck .wh:after{content:'';position:absolute;inset:6px;border-top:3px solid #999;border-radius:50%}
+.scene.driving .wh{animation:spin .35s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.scene.driving .truck{animation:rumble .2s ease-in-out infinite}
+@keyframes rumble{50%{transform:translateY(-2px)}}
+.scene.driving .skyline{animation:scroll 1.2s linear infinite}
+@keyframes scroll{from{transform:translateX(-120px)}to{transform:translateX(120px)}}
+.scene.driving .road{animation:dash .3s linear infinite}
+@keyframes dash{to{background-position:44px 0}}
+.scene.driving .sky{transition:transform 1.2s ease-in,opacity 1.2s;transform:translateX(300px);opacity:0;animation:none}
+.scene.driving .queue,.scene.driving .timer,.scene.driving .amb{opacity:0}
+.dust{position:absolute;right:112px;top:118px;font-size:22px;z-index:1;pointer-events:none;animation:dust .5s ease-out forwards}
+@keyframes dust{to{transform:translateX(-50px) scale(1.6);opacity:0}}
+@media (prefers-reduced-motion:reduce){.scene .sky,.cust .face,.pass.walk,.walker .it,.walker .fc{animation:none}.pass.walk{animation:walkx var(--d) linear forwards}}
 </style>
 </head>
 <body>
@@ -136,6 +178,8 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
   <div class="scene" id="scene">
     <div class="sky" id="sky">☁️ ☁️</div>
     <div class="skyline" id="skyline"></div>
+    <div class="road"></div>
+    <div class="amb" id="amb"></div>
     <div class="truck" id="truck"><div class="body"></div><div class="sign" id="tSign">ROLLING FEAST</div><div class="aw"></div><div class="win" id="tWin">🧑‍🍳</div><div class="wh a"></div><div class="wh b"></div></div>
     <div class="timer" id="timer">60</div>
     <div class="fest" id="festTag" hidden>🎪 Festival</div>
@@ -279,12 +323,40 @@ function spawn(){
   const c={items,pt,left:pt,el:document.createElement('div')};
   c.el.className='cust in';
   c.el.innerHTML='<div class="bub">'+items.map(it=>'<span>'+DISH[it.d].icon+'</span>').join('')+'</div><div class="face">'+FACES[Math.floor(Math.random()*FACES.length)]+'</div><div class="pat"><i></i></div>';
-  c.bar=c.el.querySelector('.pat i');c.spans=[...c.el.querySelectorAll('.bub span')];
+  c.bar=c.el.querySelector('.pat i');c.face=c.el.querySelector('.face').textContent;c.spans=[...c.el.querySelectorAll('.bub span')];
   D.cust.push(c);$('queue').appendChild(c.el);blip(520,.05,'sine');
 }
 function leave(c,happy){
   const i=D.cust.indexOf(c);if(i>=0)D.cust.splice(i,1);
+  walkOff(c,happy);
   c.el.classList.remove('in');c.el.classList.add(happy?'out':'sad');setTimeout(()=>c.el.remove(),260);
+}
+// the customer strolls off down the street: happy ones munch their food, angry ones storm off
+function walkOff(c,happy){
+  const sc=$('scene'),r=c.el.getBoundingClientRect(),sr=sc.getBoundingClientRect();
+  const w=document.createElement('div');w.className='walker'+(happy?'':' mad');
+  const food=happy?c.items.map(it=>DISH[it.d].icon).slice(0,2).join(''):'💢';
+  w.innerHTML='<span class="it">'+food+'</span><span class="fc">'+(happy?c.face:'😤')+'</span>';
+  w.style.left=(r.left-sr.left+r.width/2-16)+'px';w.style.top=(r.bottom-sr.top-40)+'px';sc.appendChild(w);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{w.style.left='-60px';if(happy)w.style.top=(sr.height-44)+'px'}));
+  setTimeout(()=>w.remove(),2600);
+}
+// street life: people and cars pass by behind the line while you're open
+const PASS_W=['🚶','🚶‍♀️','🏃','🧍','🐕','🚴','🛹','👫','🧑‍🦯','🐈'],PASS_C=['🚗','🚕','🚙','🚌','🛵','🚲'];
+function passer(){
+  const a=$('amb'),car=Math.random()<.35,e=document.createElement('div'),rev=Math.random()<.5;
+  e.className='pass '+(car?'car':'walk')+(rev?' rev':'');e.style.setProperty('--d',(car?3+Math.random()*2:8+Math.random()*6)+'s');
+  e.innerHTML='<span class="fl">'+(car?PASS_C:PASS_W)[Math.floor(Math.random()*(car?PASS_C:PASS_W).length)]+'</span>';
+  e.addEventListener('animationend',ev=>{if(ev.animationName.startsWith('walkx'))e.remove()});a.appendChild(e);
+}
+function steam(){const t=$('truck'),sc=$('scene'),r=t.getBoundingClientRect(),sr=sc.getBoundingClientRect();
+  const e=document.createElement('div');e.className='steam';e.textContent=Math.random()<.5?'💨':'♨️';
+  e.style.left=(r.left-sr.left+20+Math.random()*50)+'px';e.style.top=(r.top-sr.top+14)+'px';sc.appendChild(e);setTimeout(()=>e.remove(),1900)}
+let ambT=1,stT=.5;
+function ambient(dt){
+  if($('scene').classList.contains('driving')||document.hidden)return;
+  ambT-=dt;if(ambT<=0){ambT=2+Math.random()*3.5;if($('amb').children.length<6)passer()}
+  if(running&&!paused){stT-=dt;if(stT<=0){stT=.9+Math.random()*.8;steam()}}
 }
 function serve(di){
   if(!running||paused)return;
@@ -295,6 +367,7 @@ function serve(di){
   D.stock[di]-=1;
   const k=c.items.findIndex(it=>it.d===di&&!it.ok);c.items[k].ok=1;c.spans[k].classList.add('done');
   blip(700+80*c.items.filter(i=>i.ok).length,.06);
+  const tw=$('tWin');tw.classList.remove('hop');void tw.offsetWidth;tw.classList.add('hop');
   if(c.items.every(it=>it.ok)){
     const base=c.items.reduce((s,it)=>s+price(it.d),0),frac=Math.max(0,c.left/c.pt);
     const tip=base*tipRate()*frac*2,tot=base+tip;
@@ -387,11 +460,15 @@ function drive(){
   // pay each city once, even after a restart
   let paid=0;if(S.city>S.paidTo){S.paidTo=S.city;paid=cityPay(S.city)}
   save();
-  if(paid)Wallet.award(paid,'arrived in '+c.n);
   $('drText').innerHTML='Welcome to <b style="color:var(--ink)">'+c.name+'</b>!'+(nd.length?'<br>New on the menu: '+nd.map(i=>DISH[i].icon+' '+DISH[i].name).join(', ')+'.':'')+'<br>Locals love '+DISH[c.fav].icon+' (pays ×1.5). Prices here are higher, and so is the goal.';
   $('drIcon').textContent=c.sky.split(' ')[0]+' 🚚💨';
-  closeAll();$('driveO').hidden=false;blip(880,.15);setTimeout(()=>blip(1180,.2),150);
-  buildKitchen();ui();
+  // roll down the highway before arriving: wheels spin, the old town scrolls away
+  closeAll();const sc=$('scene');sc.classList.add('driving');$('amb').innerHTML='';blip(220,.4,'sawtooth');
+  const du=setInterval(()=>{const d=document.createElement('div');d.className='dust';d.textContent='💨';sc.appendChild(d);setTimeout(()=>d.remove(),550)},180);
+  setTimeout(()=>{$('sky').textContent=c.sky;const sl=$('skyline');sl.innerHTML=''},1300);
+  setTimeout(()=>{clearInterval(du);sc.classList.remove('driving');buildKitchen();ui();
+    if(paid)Wallet.award(paid,'arrived in '+c.n);
+    $('driveO').hidden=false;blip(880,.15);setTimeout(()=>blip(1180,.2),150)},2600);
 }
 
 // ---------- shop ----------
@@ -439,7 +516,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){setPause(t
 window.addEventListener('pagehide',save);
 
 let prev=performance.now();
-function frame(t){const dt=Math.min(.1,(t-prev)/1000)*(window.__speed||1);prev=t;if(running&&!paused){tick(dt);ui()}requestAnimationFrame(frame)}
+function frame(t){const dt=Math.min(.1,(t-prev)/1000)*(window.__speed||1);prev=t;ambient(dt);if(running&&!paused){tick(dt);ui()}requestAnimationFrame(frame)}
 buildKitchen();newDay();ui();
 if(!S.seen)$('how').hidden=false;else openShop('truck');
 requestAnimationFrame(frame);
