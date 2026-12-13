@@ -518,6 +518,7 @@ function kMove(e,tx,ty,sp,dt){if(kBand(e.y)!==kBand(ty)){if(e.x>52&&e.x<358){mov
 const COLS=['#ff6b6b','#4dabf7','#69db7c','#ffd43b','#da77f2','#ff922b','#38d9a9','#f783ac','#a9e34b','#74c0fc'];
 const SKIN=['#f1c27d','#e0ac69','#c68642','#8d5524','#ffdbac'];
 
+let spawnTO=3;
 let custs=[],orders=[],waiters=[],chefs=[],bussers=[],dirt=[],pops=[],spawnT=1.5,incomeWin=[],winT=0,winAcc=0;
 function syncStaff(){
   while(waiters.length<(isCounter()?0:S.waiters||0)){const k=waiters.length;waiters.push({x:150,y:PASS_Y+22,home:{x:150,y:PASS_Y+22},task:null,ph:0,t:0,dish:null});geo()}
@@ -816,10 +817,14 @@ function tick(dt){booksTick(dt);
   spawnT-=dt;
   // how many parties can be around at once: 2 at opening, more with seats, upgrades and stars
   const pmax=Math.max(2,Math.round((tableSlots().length+ctList().length+(S.bar||0)*.5+(S.win||0)+.5*S.sign)*starMult()*(S.rush>0||wave.on?1.5:1)));
-  if(spawnT<=0&&custs.filter(c=>c.st!=='leave'&&!c.phone).length>=pmax)spawnT=.5;
+  if(spawnT<=0&&custs.filter(c=>c.st!=='leave'&&!c.phone&&!c.to).length>=pmax)spawnT=.5;
+  const addCust=(n,to)=>custs.push({n,to,car:to&&isDrive()?1:0,x:to&&isDrive()?W-36:DOOR.x,y:to&&isDrive()?H+30:DOOR.y,st:'line',table:-1,items:[],t:0,pat:22,cols:Array.from({length:n},()=>COLS[Math.random()*COLS.length|0]),skins:Array.from({length:n},()=>SKIN[Math.random()*SKIN.length|0]),bob:Math.random()*6});
   if(spawnT<=0){spawnT=arriveEvery()*(.7+Math.random()*.6);
-    const line=custs.filter(c=>c.st==='line').length,to=S.win>0&&hasTO()&&Math.random()<.2+.15*S.win,n=to||wave.on&&hasWaves()?1:partySize();spawnT*=n===1?1:n===2?1.5:2.2;
-    if(line<(S.rush>0||wave.on?6:4)+Math.max(0,S.rows-2)*2)custs.push({n,to,car:to&&isDrive()?1:0,x:to&&isDrive()?W-36:DOOR.x,y:to&&isDrive()?H+30:DOOR.y,st:'line',table:-1,items:[],t:0,pat:22,cols:Array.from({length:n},()=>COLS[Math.random()*COLS.length|0]),skins:Array.from({length:n},()=>SKIN[Math.random()*SKIN.length|0]),bob:Math.random()*6})}
+    const line=custs.filter(c=>c.st==='line'&&!c.to).length,n=wave.on&&hasWaves()?1:partySize();spawnT*=n===1?1:n===2?1.5:2.2;
+    if(line<(S.rush>0||wave.on?6:4)+Math.max(0,S.rows-2)*2)addCust(n,0)}
+  // take-out and drive-thru customers are extra business on top of the dining room, with their own arrivals
+  if(S.win>0&&hasTO()){spawnTO-=dt;if(spawnTO<=0){spawnTO=arriveEvery()*(2.4/S.win)*(.7+Math.random()*.6);
+    if(custs.filter(c=>c.to&&c.st!=='leave').length<2+2*S.win)addCust(1,1)}}
   // seat parties from the line: each takes the smallest free table that fits everyone
   for(const c of custs){if(c.st!=='line')continue;let best=-1;
     if(c.n===1&&!c.to&&hasBar()){for(let b=0;b<S.bar;b++)if(!tableBusy(BAR+b)){best=BAR+b;break}if(best>=0){c.table=best;c.st='walk';continue}}
