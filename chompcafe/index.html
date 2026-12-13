@@ -368,7 +368,7 @@ const chefCost=n=>COST.chef(LV().f,n);
 const signCost=l=>COST.sign(LV().f,l);
 const trainCost=l=>COST.train(LV().f,l);
 const knifeCost=l=>COST.knife(LV().f,l);
-const walkSpeed=()=>78*(1+.14*S.train);
+const walkSpeed=()=>108*(1+.14*S.train);
 // each dish has its own cook time; Sharper Knives speed up every dish, and upgrading a dish makes that dish quicker too
 const cookTime=(i,l=S.lv[i])=>MENU[i].cook/(1+.18*S.knife)/(1+.04*(Math.min(60,Math.max(1,l))-1));
 const arriveEvery=()=>4.2/(1+.25*S.sign)/(S.rush>0?3:1);
@@ -410,13 +410,49 @@ const ctFree=k=>{const t=ctTaken(k),a=[];for(let i=0;i<ctSeats(k);i++)if(!t.has(
 const ctOff=(n,s)=>{const top=Math.ceil(n/2),bot=n-top;return s<top?[(s-(top-1)/2)*18,-21]:[(s-top-(bot-1)/2)*18,25]};
 const tableBusy=k=>custs.some(c=>c.table===k&&c.st!=='leave');
 const seated=c=>c.st==='order'||c.st==='wait'||c.st==='eat';
+// ---------- walking around furniture ----------
+// The dining room is a grid of 8px cells. Tables, chairs, the bar and decorations are "blocked": people can step
+// through them only at a high cost, so A* sends them down the aisles. That also handles starting or ending in a seat.
+const NC=8,BLK=60;let NAV=null,navSig='';
+function navBuild(){const L=LV(),gw=Math.ceil(W/NC),gh=Math.ceil((H+20)/NC),g=new Uint8Array(gw*gh);
+  const disc=(x,y,R)=>{for(let j=Math.max(0,((y-R)/NC)|0);j<=Math.min(gh-1,((y+R)/NC)|0);j++)for(let i=Math.max(0,((x-R)/NC)|0);i<=Math.min(gw-1,((x+R)/NC)|0);i++){if(Math.hypot((i+.5)*NC-x,(j+.5)*NC-y)<R)g[j*gw+i]=1}};
+  const box=(x0,y0,x1,y1)=>{for(let j=Math.max(0,(y0/NC)|0);j<=Math.min(gh-1,(y1/NC)|0);j++)for(let i=Math.max(0,(x0/NC)|0);i<=Math.min(gw-1,(x1/NC)|0);i++)g[j*gw+i]=1};
+  for(let k=0;k<S.rows*L.cols;k++){const p=tablePos(k);if(L.block.includes(k)){disc(p.x,p.y,15);continue}const z=S.tbl[k];if(!z)continue;
+    if(z<0){const n=-z,hw=Math.ceil(n/2)*9+6;box(p.x-hw,p.y-30,p.x+hw,p.y+30);continue}
+    disc(p.x,p.y,(z===1?16:z===2?19:23)+2);for(const o of SEATS[z])disc(p.x+o[0],p.y+o[1],9)}
+  if(S.bar&&hasBar()){const a=tablePos(BAR),b=tablePos(BAR+S.bar-1);box(a.x-26,a.y-40,b.x+26,a.y-22)}
+  for(let w=0;w<S.win;w++){const p=tablePos(TO+w);box(p.x-30,p.y-32,p.x+30,p.y-20)}
+  box(0,0,W,PASS_Y+2);// kitchen side of the pass
+  NAV={g,gw,gh}}
+const navCell=(x,y)=>{const i=Math.max(0,Math.min(NAV.gw-1,(x/NC)|0)),j=Math.max(0,Math.min(NAV.gh-1,(y/NC)|0));return j*NAV.gw+i};
+const navBad=(x,y)=>NAV.g[navCell(x,y)]===1;
+// straight line clear? A blocked stretch is allowed only right at the start (stepping out of a seat) or the end (sitting down)
+function navLOS(a,b){const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.ceil(d/4);if(!n)return true;
+  for(let s=1;s<n;s++){const t=s/n,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;if(navBad(x,y)&&t*d>12&&(1-t)*d>12)return false}return true}
+function navPath(a,b){const {g,gw,gh}=NAV,s=navCell(a.x,a.y),e=navCell(b.x,b.y);if(s===e||navLOS(a,b))return [{x:b.x,y:b.y}];
+  const N=gw*gh,G=new Float32Array(N).fill(1e9),P=new Int32Array(N).fill(-1),C=new Uint8Array(N),hp=[],ex=e%gw,ey=(e/gw)|0;
+  const h=k=>Math.hypot(k%gw-ex,((k/gw)|0)-ey);
+  const push=(f,k)=>{hp.push([f,k]);let i=hp.length-1;while(i){const q=(i-1)>>1;if(hp[q][0]<=hp[i][0])break;[hp[q],hp[i]]=[hp[i],hp[q]];i=q}};
+  const pop=()=>{const top=hp[0],l=hp.pop();if(hp.length){hp[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<hp.length&&hp[a][0]<hp[m][0])m=a;if(b<hp.length&&hp[b][0]<hp[m][0])m=b;if(m===i)break;[hp[m],hp[i]]=[hp[i],hp[m]];i=m}}return top};
+  G[s]=0;push(h(s),s);const D=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[1,-1,1.414],[-1,1,1.414],[-1,-1,1.414]];
+  while(hp.length){const [,k]=pop();if(k===e)break;if(C[k])continue;C[k]=1;const x=k%gw,y=(k/gw)|0;
+    for(const [dx,dy,w] of D){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=gw||ny>=gh)continue;const nk=ny*gw+nx,c=G[k]+w*(g[nk]&&nk!==e?BLK:1);if(c<G[nk]){G[nk]=c;P[nk]=k;push(c+h(nk),nk)}}}
+  if(P[e]<0)return [{x:b.x,y:b.y}];
+  const pts=[];for(let k=P[e];k>=0&&k!==s;k=P[k])pts.push({x:(k%gw+.5)*NC,y:(((k/gw)|0)+.5)*NC});pts.reverse();pts.push({x:b.x,y:b.y});
+  // smooth: skip any corner we can see past
+  const out=[];let cur=a,i=0;while(i<pts.length){let j=pts.length-1;while(j>i&&!navLOS(cur,pts[j]))j--;out.push(pts[j]);cur=pts[j];i=j+1}return out}
+// like moveTo, but follows a path around the furniture
+function walkTo(e,tx,ty,sp,dt){const sig=navSig;if(!e.nav||e.nav.tx!==tx||e.nav.ty!==ty||e.nav.sig!==sig)e.nav={tx,ty,sig,st:{x:e.x,y:e.y},p:navPath(e,{x:tx,y:ty})};
+  let left=sp*dt;while(e.nav.p.length){const q=e.nav.p[0],d=Math.hypot(q.x-e.x,q.y-e.y);if(d>left){e.x+=(q.x-e.x)/d*left;e.y+=(q.y-e.y)/d*left;return false}e.x=q.x;e.y=q.y;left-=d;e.nav.p.shift()}
+  return true}
+function navSync(){const sig=S.level+'|'+S.tbl.join(',')+'|'+S.rows+'|'+S.bar+'|'+S.win+'|'+H+'|'+PASS_Y;if(sig!==navSig||!NAV){navSig=sig;navBuild()}}
 function moveTo(e,tx,ty,sp,dt){const dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy),s=sp*dt;if(d<=s){e.x=tx;e.y=ty;return true}e.x+=dx/d*s;e.y+=dy/d*s;return false}
 function pickItem(){const own=[];let tot=0;MENU.forEach((m,i)=>{if(owned(i)){const w=1+i*.6;own.push([i,w]);tot+=w}});let r=Math.random()*tot;for(const [i,w] of own){if((r-=w)<=0)return i}return own[own.length-1][0]}
 function pay(c){const p=c.items.reduce((a,i)=>a+price(i),0)*mult()*(1+Math.random()*.15);S.cash+=p;S.life+=p;S.earn+=p;S.served+=c.n;winAcc+=p;
   const q=tablePos(c.table);pops.push({x:q.x,y:q.y-26,t:0,txt:'+'+money(p)});ching()}
 
 function tick(dt){
-  syncStaff();
+  syncStaff();navSync();
   // income rate over the last 30 seconds
   winT+=dt;if(winT>=1){incomeWin.push(winAcc/winT);winAcc=0;winT=0;if(incomeWin.length>30)incomeWin.shift();S.rate=incomeWin.reduce((a,b)=>a+b,0)/incomeWin.length}
   // arrivals: line up at the door, at most 4 waiting
@@ -438,10 +474,10 @@ function tick(dt){
       moveTo(c,DOOR.x,H-30-li*24,60,dt);c.pat-=dt;li++;
       if(c.pat<=0){c.st='leave';c.mad=1;if(c.n>1&&!tableSlots().some(k=>S.tbl[k]>=c.n||isCT(k)&&ctSeats(k)>=c.n))pops.push({x:DOOR.x+60,y:c.y-20,t:-1,txt:'Need a table for '+c.n+'!',c:'#ff8787'})}
     }
-    if(c.st==='walk'){const p=seatPos(c.table,0,c);if(moveTo(c,p.x,p.y,70,dt)){c.st='order';c.items=Array.from({length:c.n},pickItem);c.t=0}}
+    if(c.st==='walk'){const p=seatPos(c.table,0,c);if(walkTo(c,p.x,p.y,74,dt)){c.st='order';c.items=Array.from({length:c.n},pickItem);c.t=0}}
     else if(c.st==='order'||c.st==='wait')c.t+=dt;
     else if(c.st==='eat'){c.t-=dt;if(c.t<=0){pay(c);c.st='leave'}}
-    else if(c.st==='leave'){if(c.table>=0&&!c.up){const p=seatPos(c.table,0,c);c.x=p.x;c.y=p.y;c.up=1}if(moveTo(c,DOOR.x,DOOR.y+10,80,dt))c.gone=1}
+    else if(c.st==='leave'){if(c.table>=0&&!c.up){const p=seatPos(c.table,0,c);c.x=p.x;c.y=p.y;c.up=1}if(walkTo(c,DOOR.x,DOOR.y+10,84,dt))c.gone=1}
   }
   custs=custs.filter(c=>!c.gone);
   // chefs cook queued orders at the matching station
@@ -459,19 +495,19 @@ function tick(dt){
       else{const c=custs.find(c=>c.st==='order'&&!c.w);if(c){c.w=w;w.task={k:'take',c};w.ph=0}}
     }
     const t=w.task;
-    if(!t){moveTo(w,w.home.x,w.home.y,sp*.7,dt);continue}
+    if(!t){walkTo(w,w.home.x,w.home.y,sp*.7,dt);continue}
     if(t.k==='take'){const c=t.c;
       if(w.ph<2&&c.st!=='order'||w.ph===2&&!c.tk){w.task=null;w.tk=0;continue}
       const p=waitSpot(c.table,c);
-      if(w.ph===0&&moveTo(w,p.x,p.y,sp,dt)){w.ph=1;w.t=(.7+.25*(c.n-1))/(1+.1*S.train)}
+      if(w.ph===0&&walkTo(w,p.x,p.y,sp,dt)){w.ph=1;w.t=(.7+.25*(c.n-1))/(1+.1*S.train)}
       else if(w.ph===1){w.t-=dt;if(w.t<=0){
         // with wireless ordering the ticket reaches the kitchen at once; otherwise the waiter walks it over
         if(S.tablet){placeOrder(c);w.task=null}else{c.st='wait';c.tk=1;w.tk=1;w.ph=2}}}
-      else if(w.ph===2&&moveTo(w,stationX(Math.max(...c.items)),PASS_Y+16,sp,dt)){c.tk=0;w.tk=0;placeOrder(c);w.task=null}
+      else if(w.ph===2&&walkTo(w,stationX(Math.max(...c.items)),PASS_Y+16,sp,dt)){c.tk=0;w.tk=0;placeOrder(c);w.task=null}
     }else{const o=t.o;
       if(o.st==='done'){w.task=null;w.dish=null;continue}
-      if(w.ph===0&&moveTo(w,stationX(o.item),PASS_Y+16,sp,dt)){w.ph=1;w.dish=o.item;o.st='carry'}
-      else if(w.ph===1){const c=o.c,p=waitSpot(c.table,c);if(moveTo(w,p.x,p.y,sp,dt)){serve(o);w.task=null;w.dish=null}}
+      if(w.ph===0&&walkTo(w,stationX(o.item),PASS_Y+16,sp,dt)){w.ph=1;w.dish=o.item;o.st='carry'}
+      else if(w.ph===1){const c=o.c,p=waitSpot(c.table,c);if(walkTo(w,p.x,p.y,sp,dt)){serve(o);w.task=null;w.dish=null}}
     }
   }
   for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<1.1);
