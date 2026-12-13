@@ -483,11 +483,11 @@ function draw(){
     for(let i=0;i<c.n;i++){const p=sit?seatPos(c.table,i):{x:c.x+CLUSTER[i][0],y:c.y+CLUSTER[i][1]};person(p.x,p.y,c.cols[i],c.skins[i],sit?0:c.bob+i)}
     const b=sit?(()=>{const t=tablePos(c.table);return {x:t.x,y:t.y-(S.tbl[c.table]===4?52:30)}})():{x:c.x,y:c.y-30};
     if(c.st==='order')bubble(b.x,b.y,c.w?'💬':'✋',c.t>8?'#ffd6d6':'#fff');
-    else if(c.st==='wait'){bubble(b.x,b.y,MENU[c.items[0]].icon,'#fff3cf');if(c.n>1){ctx.fillStyle='#e8590c';ctx.beginPath();ctx.arc(b.x+13,b.y-11,7,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font='800 10px Nunito,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('×'+c.n,b.x+13,b.y-11)}}
+    else if(c.st==='wait'){bubble(b.x,b.y,MENU[c.items[0]].icon,c.t>14?'#ffd6d6':'#fff3cf');if(c.n>1){ctx.fillStyle='#e8590c';ctx.beginPath();ctx.arc(b.x+13,b.y-11,7,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font='800 10px Nunito,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('×'+c.n,b.x+13,b.y-11)}}
     else if(c.st==='line'&&c.pat<8)bubble(c.x+18,c.y-20,'😠','#ffd6d6');
     else if(c.st==='leave'&&c.mad)emo('💢',c.x+10,c.y-20,12)}
   // waiters
-  for(const w of waiters){person(w.x,w.y,'#222','#e0ac69',0);ctx.fillStyle='#fff';ctx.fillRect(w.x-3,w.y-3,6,9);ctx.fillStyle='#e03131';ctx.fillRect(w.x-3,w.y-4,6,2);
+  for(const w of waiters){person(w.x,w.y,'#222','#e0ac69',0);if(!w.task)emo('💤',w.x+12,w.y-20,10);ctx.fillStyle='#fff';ctx.fillRect(w.x-3,w.y-3,6,9);ctx.fillStyle='#e03131';ctx.fillRect(w.x-3,w.y-4,6,2);
     if(w.dish!=null)emo(MENU[w.dish].icon,w.x+11,w.y-6,14)}
   // active boost banners
   let bx=W-6;for(const b of [...BOOSTS].reverse())if(S[b.k]>0){const w=b.k==='rush'?104:84;bx-=w;ctx.fillStyle='#ffd23fdd';rr(bx,H-26,w-4,20,10);ctx.fill();ctx.fillStyle='#2a1d00';ctx.font='800 11px Nunito,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
@@ -662,13 +662,13 @@ function ui(force){
   $('cash').textContent=money(S.cash);
   $('rate').textContent=money(S.rate)+' / sec · '+fmt(S.served)+' served';
   // where the backlog is: tickets for the kitchen, plates for the waiters, tables waiting to order, people at the door
-  {const cook=orders.filter(o=>o.st==='q'||o.st==='cook').length,wait=orders.filter(o=>o.st==='q').length,busy=chefs.filter(c=>c.o).length,
+  {const cook=orders.filter(o=>o.st==='q'||o.st==='cook').length,wait=orders.filter(o=>o.st==='q').length,busy=chefs.filter(c=>c.o).length,wbusy=waiters.filter(w=>w.task).length,
     ready=orders.filter(o=>o.st==='ready').length,toOrder=custs.filter(c=>c.st==='order').length,line=custs.filter(c=>c.st==='line').length;
     let tip='';if(wait>=2&&busy>=S.chefs)tip=S.chefs<MAXCHEF_()?'👨‍🍳 Kitchen is backed up: hire another chef or buy Sharper Knives':'👨‍🍳 Kitchen is backed up: expand the kitchen for more chefs';
     else if(ready+toOrder>=3)tip='🤵 Waiters can\'t keep up: hire a waiter or train your staff';
     else if(line>=3)tip='🚪 People are waiting at the door: add tables'+(LV().mix[2]>0?' (some groups need a table for 4)':'');
     const h=(cls,t)=>'<span'+(cls?' class="hot"':'')+'>'+t+'</span>';
-    const html=h(wait>=2,'🧾 '+cook+' in kitchen')+h(0,'👨‍🍳 '+busy+'/'+S.chefs+' cooking')+h(ready>=2,'🍽️ '+ready+' ready')+h(toOrder>=2,'✋ '+toOrder+' to order')+h(line>=3,'🚪 '+line+' in line')+(tip?'<span class="tip">'+tip+'</span>':'');
+    const html=h(wait>=2,'🧾 '+cook+' in kitchen')+h(0,'👨‍🍳 '+busy+'/'+S.chefs+' cooking')+h(wbusy>=S.waiters&&ready+toOrder>=2,'🤵 '+wbusy+'/'+S.waiters+' serving')+h(ready>=2,'🍽️ '+ready+' ready')+h(toOrder>=2,'✋ '+toOrder+' to order')+h(line>=3,'🚪 '+line+' in line')+(tip?'<span class="tip">'+tip+'</span>':'');
     if($('flow').innerHTML!==html)$('flow').innerHTML=html}
   const act=BOOSTS.filter(b=>S[b.k]>0);
   $('happy').hidden=!act.length;$('happy').textContent=act.map(b=>b.ico+' '+b.name+' '+dur(S[b.k])).join(' · ');
