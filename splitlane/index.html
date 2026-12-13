@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Split Lane</title>
+<script src="../wallet.js"></script>
 <meta name="claude:search" content="Split Lane is a browser arcade shooter with a squad holding a split highway. In the left lane you shoot a supply wall until it breaks and drops a stream of +1 soldiers, gun upgrades and power-ups that you must touch to collect. The right lane brings the zombie horde. Slide between lanes, keep the horde from breaking through, and beat a boss each wave.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;700&display=swap" rel="stylesheet">
@@ -72,7 +73,7 @@ footer{font-size:13px;color:var(--dim);padding:6px}
       <div><b class="gate-g">Left lane, supplies.</b> Shoot the <b class="gate-g">supply wall</b> until it breaks. It drops a stream of <b class="gate-g">+1 soldiers</b>, and sometimes a better gun. Touch them to collect them. Anything you miss is gone.</div>
       <div><b class="gate-b">Right lane, the horde.</b> Every zombie that gets past the bottom takes a soldier.</div>
       <div>You hold your ground and fire on your own, straight ahead. Each wall is tougher than the last and drops more.</div>
-      <div>Zombies drop <b>coins</b>, even if you lose. Spend them in the armory.</div>
+      <div>Clear a wave to earn <b>coins</b>. Spend them in the armory, or in any arcade game.</div>
     </div>
     <p id="startBest"></p>
     <button class="btn" id="bStart">Play</button>
@@ -82,13 +83,12 @@ footer{font-size:13px;color:var(--dim);padding:6px}
     <p id="shopP">Permanent upgrades that stay even when you lose.</p>
     <div class="bank"><span class="coin"></span><span id="shopCoin">0</span></div>
     <div class="shop" id="shop"></div>
-    <div class="btns"><button class="btn alt" data-ad>Watch ad +100</button></div>
-    <div class="btns"><button class="btn" id="bGo">Start wave 1</button><button class="btn alt" id="bNew" hidden>Restart at wave 1</button></div>
+        <div class="btns"><button class="btn" id="bGo">Start wave 1</button><button class="btn alt" id="bNew" hidden>Restart at wave 1</button></div>
   </div>
   <div class="ovl" id="oOver">
     <h2>Overrun</h2>
     <p id="overP"></p>
-    <div class="btns"><button class="btn" id="bAgain">Upgrade and retry</button><button class="btn alt" data-ad>Watch ad +100</button></div>
+    <div class="btns"><button class="btn" id="bAgain">Upgrade and retry</button></div>
   </div>
   <div class="ovl" id="oPause"><h2>Paused</h2><button class="btn" id="bResume">Resume</button></div>
 </div>
@@ -112,7 +112,7 @@ prog.p=Object.assign({start:0,rate:0,dmg:0,gun:0},prog.p||{});
 if(typeof prog.best!=='number')prog.best=0;
 if(typeof prog.level!=='number'||prog.level<1)prog.level=1;
 const save=()=>{try{localStorage.setItem('splitlane',JSON.stringify(prog))}catch(e){}};
-const AD_COINS=100;
+Wallet.link(prog,'coins','splitlane');Wallet.onChange(()=>coinUI());
 
 // weapons: every soldier carries the same gun; gold supply walls step it up
 const GUNS=[
@@ -184,7 +184,7 @@ function newWall(){
 }
 const wallMen=w=>3+w.k+level();
 function breakWall(){
-  const w=S.wall,L=level();burst((RL+MID)/2,w.y,'#9aa6b8',18);earn(1);
+  const w=S.wall,L=level();burst((RL+MID)/2,w.y,'#9aa6b8',18);
   const col=rnd(RL+35,MID-MW-35);
   if(w.kind==='men'){
     // the stream gets longer with every wall and every wave
@@ -201,7 +201,7 @@ function collect(d){
   if(d.kind==='gun'){S.gun=Math.min(GUNS.length-1,S.gun+1);float(d.x,PY-60,GUNS[S.gun].n+'!','#ffd23f',22);return;}
   if(d.kind==='rapid'){S.rate*=1.25;}
   else{ // airstrike: wipes the regular zombies on screen and dents the boss
-    for(const z of S.zs){if(!z.dead&&z.y>0&&!z.brute){z.dead=true;S.kills++;earn(.25);burst(z.x,z.y,'#ff9a3c',5);}else if(z.brute)z.hp*=.5;}
+    for(const z of S.zs){if(!z.dead&&z.y>0&&!z.brute){z.dead=true;S.kills++;burst(z.x,z.y,'#ff9a3c',5);}else if(z.brute)z.hp*=.5;}
     if(S.boss){S.boss.hp-=S.boss.mhp*.15;if(S.boss.hp<=0)bossDown();}
     S.shake=.3;
   }
@@ -217,15 +217,15 @@ function burst(x,y,c,k=6){for(let i=0;i<k;i++)S.fx.push({x,y,vx:rnd(-70,70),vy:r
 function lose(){
   state='over';
   save();
-  $('overP').innerHTML=`You fell at ${Math.round(S.dist/S.len*100)}% of wave ${level()} and dropped ${S.kills} zombies.<br><span class="gain">+${Math.floor(S.earned)} coins earned</span>. Spend them in the armory and try again.`;
+  $('overP').innerHTML=`You fell at ${Math.round(S.dist/S.len*100)}% of wave ${level()} and dropped ${S.kills} zombies.<br>Clear the wave to earn coins. Upgrade in the armory and try again.`;
   $('oOver').classList.add('on');
 }
 function win(){
   const L=level();
-  const bonus=20+L*15;earn(bonus);
+  const bonus=Wallet.EARN.lane(L);if(S)S.earned+=bonus;Wallet.award(bonus,'wave '+L);
   if(L>prog.best)prog.best=L;
   prog.level=L+1;save();
-  armory(`Wave ${L} cleared`,`<span class="gain">+${Math.floor(S.earned)} coins</span> this wave, with a ${bonus} coin clear bonus.`);
+  armory(`Wave ${L} cleared`,`<span class="gain">+${bonus} coins</span> for clearing the wave.`);
 }
 function armory(title,msg){
   state='shop';
@@ -247,11 +247,6 @@ $('bGo').onclick=()=>{$('oShop').classList.remove('on');startLevel();};
 $('bNew').onclick=()=>{prog.level=1;save();armory();};
 $('bStart').onclick=()=>{$('oStart').classList.remove('on');armory();};
 $('bAgain').onclick=()=>{$('oOver').classList.remove('on');armory();};
-// placeholder ad: instant coins for now, swap in a real ad network later
-board.addEventListener('click',e=>{
-  if(!e.target.closest('[data-ad]'))return;
-  earn(AD_COINS);save();if(state==='shop')armory($('shopT').textContent,$('shopP').innerHTML);
-});
 $('bResume').onclick=()=>{$('oPause').classList.remove('on');state='run';};
 function pause(){if(state==='run'){state='pause';save();$('oPause').classList.add('on');}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();save();}});
@@ -305,7 +300,7 @@ function update(dt){
     const bo=S.boss;if(bo&&Math.hypot(b.x-bo.x,b.y-bo.y)<bo.r){bo.hp-=b.d;b.dead=true;if(Math.random()<.2)burst(b.x,b.y,'#5fae38',2);if(bo.hp<=0)bossDown();continue;}
     for(const z of S.zs){if(z.dead||z===b.last)continue;
       const dx=b.x-z.x,dy=b.y-z.y;if(dx*dx+dy*dy<(z.r+3)*(z.r+3)){
-        z.hp-=b.d;if(z.hp<=0){z.dead=true;S.kills++;earn(z.brute?1:.25);burst(z.x,z.y,'#6cc23f',z.brute?12:6);}
+        z.hp-=b.d;if(z.hp<=0){z.dead=true;S.kills++;burst(z.x,z.y,'#6cc23f',z.brute?12:6);}
         b.last=z;if(--b.p<0){b.dead=true;break;}}}
   }
   S.bs=S.bs.filter(b=>!b.dead);
@@ -339,7 +334,7 @@ function update(dt){
   S.txt=S.txt.filter(t=>t.life>0);
   S.shake=Math.max(0,S.shake-dt);S.flash=Math.max(0,S.flash-dt);
 }
-function bossDown(){if(!S.boss)return;const b=S.boss;earn(10*level());float(b.x,b.y-30,'+'+10*level()+' coins','#ffd23f',22);for(let i=0;i<4;i++)burst(b.x+rnd(-20,20),b.y+rnd(-20,20),'#6cc23f',14);
+function bossDown(){if(!S.boss)return;const b=S.boss;float(b.x,b.y-30,'Boss down!','#ffd23f',22);for(let i=0;i<4;i++)burst(b.x+rnd(-20,20),b.y+rnd(-20,20),'#6cc23f',14);
   for(const z of S.zs){z.dead=true;burst(z.x,z.y,'#6cc23f',4);}S.kills++;S.boss=null;state='won';setTimeout(()=>{if(state==='won')win();},1000);}
 
 // drawing

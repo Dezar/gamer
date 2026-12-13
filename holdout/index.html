@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Holdout: Zombie Defense</title>
+<script src="../wallet.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -301,7 +302,7 @@ function update(dt){
   for(const f of S.fx)f.ttl-=dt;
   S.zs=S.zs.filter(z=>!z.dead);S.shots=S.shots.filter(s=>!s.dead);S.fx=S.fx.filter(f=>f.ttl>0);
   if(S.lives<=0&&!S.over){S.lives=0;end(false)}
-  else if(S.live&&!S.queue.length&&!S.zs.length){S.live=false;S.autoT=3;S.cash+=25+S.wave*5;recordBest();save();if(S.wave>=MAXW)end(true)}
+  else if(S.live&&!S.queue.length&&!S.zs.length){S.live=false;S.autoT=3;S.cash+=25+S.wave*5;Wallet.award(Wallet.EARN.wave(S.wave),'wave '+S.wave);recordBest();save();if(S.wave>=MAXW)end(true)}
   ui();
 }
 function recordBest(){const id=M.id;if(S.wave>(P.best[id]||0))P.best[id]=S.wave}
