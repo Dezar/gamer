@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Grand Stay</title>
+<script src="../wallet.js"></script>
+<meta name="claude:search" content="Grand Stay is a hotel manager tycoon game. Check guests into rooms, clean rooms after they leave, upgrade rooms from Basic to Penthouse, build new floors, add a pool, spa and more to charge more per night, hire a receptionist and housekeepers, and finish hotel goals to earn arcade coins.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cheerful boutique hotel at dusk; busy front desk, rooms filling up
+   LAYOUT: cash header, hotel goal, the building (top floor first), staff and amenities, lobby queue fixed at the bottom for thumbs */
+:root{color-scheme:dark;--bg:#141a30;--panel:#222a4a;--line:#39426e;--ink:#fff8ec;--dim:#b7b9d6;--acc:#ff8fb1;--cash:#6ee7a0;--coin:#ffd23f;--warn:#ff6b6b;--dirty:#ffb340}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(120% 50% at 50% 0,#3a2b5c,var(--bg));color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;min-height:100vh;-webkit-tap-highlight-color:transparent;padding-bottom:calc(132px + env(safe-area-inset-bottom))}
+.wrap{max-width:560px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 10px 10px;display:flex;flex-direction:column;gap:10px}
+.top{display:flex;align-items:center;gap:8px}
+h1{font:400 26px/1 'Lilita One',Impact,sans-serif;margin:0;color:var(--acc);letter-spacing:.5px}
+.chip{font:400 17px 'Lilita One',sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px;white-space:nowrap}
+.chip.coin{margin-left:auto;color:var(--coin);border-color:#6d5a1a}
+.cashbox{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px 12px}
+.cashbox .l{flex:1}
+#cash{font:400 clamp(30px,9vw,42px)/1.05 'Lilita One',sans-serif;color:var(--cash)}
+#rate{color:var(--dim);font-size:13px}
+.stars{text-align:right}
+#stars{font-size:18px;letter-spacing:1px;color:var(--coin);white-space:nowrap}
+#rtxt{font-size:12px;color:var(--dim)}
+#bus{color:var(--coin);font-weight:800;font-size:13px}
+button{font:800 15px Nunito,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--acc);color:#2a0716;border-color:var(--acc)}
+button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
+.goal{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#3a2f17,#2a2540);border:1px solid #6d5a1a;border-radius:16px;padding:8px 10px}
+.goal .gt{flex:1}
+.goal .lv{font:400 13px 'Lilita One',sans-serif;color:var(--coin);letter-spacing:.5px}
+.goal .gd{font-weight:800;font-size:15px}
+.bar{height:8px;border-radius:99px;background:#0006;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;width:0;background:var(--coin);border-radius:99px}
+.hotel{background:linear-gradient(#2c2547,#1f2340);border:1px solid var(--line);border-radius:18px 18px 8px 8px;padding:8px;display:flex;flex-direction:column;gap:6px;position:relative}
+.roof{display:flex;align-items:center;gap:8px;justify-content:center;font:400 18px 'Lilita One',sans-serif;color:var(--acc);padding:2px 0 4px}
+.roof button{min-height:36px;font-size:13px}
+.floor{display:grid;grid-template-columns:22px repeat(4,1fr);gap:6px;align-items:stretch}
+.fl{font:400 13px 'Lilita One',sans-serif;color:var(--dim);display:grid;place-items:center;writing-mode:vertical-rl;transform:rotate(180deg)}
+.room{position:relative;min-height:86px;padding:4px 3px 6px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:1px;background:#2b3460;border:2px solid #4a5590;overflow:hidden}
+.room .no{font:400 12px 'Lilita One',sans-serif;color:var(--dim);line-height:1}
+.room .em{font-size:28px;line-height:1.15}
+.room .tx{font-size:11px;font-weight:800;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.room .tr{font-size:10px;color:var(--coin);letter-spacing:-1px;line-height:1}
+.room .pb{position:absolute;left:4px;right:4px;bottom:3px;height:4px;border-radius:9px;background:#0006;overflow:hidden}
+.room .pb i{display:block;height:100%;width:0;background:var(--cash)}
+.room.free{border-color:#3fae73;background:#24443f}
+.room.free .tx{color:var(--cash)}
+.room.occ{background:#2b2f55;border-color:#6a6fb0}
+.room.dirty{border-color:var(--dirty);background:#4a3620;animation:pulse 1.2s infinite}
+.room.dirty .tx{color:var(--dirty)}
+.room.cln .pb i{background:#7cc8ff}
+.room.empty{background:#0002;border:2px dashed var(--line);justify-content:center}
+.room.empty .tx{color:var(--dim)}
+.room.empty.can{border-color:var(--acc)}
+.room.empty.can .tx{color:var(--acc)}
+.room.lock{opacity:.35}
+.room.t1{box-shadow:inset 0 -14px 0 #ffffff08}.room.t2{box-shadow:inset 0 0 0 1px #ffd23f33}.room.t3{box-shadow:inset 0 0 0 2px #ffd23f55}.room.t4{box-shadow:inset 0 0 0 2px #ffd23f99,0 0 10px #ffd23f44}
+@keyframes pulse{50%{box-shadow:0 0 0 4px #ffb34044}}
+.ground{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding-top:4px;border-top:3px solid #4a5590;font-size:20px;text-align:center}
+.ground span{background:#0003;border-radius:8px;padding:2px 0;filter:grayscale(1) brightness(.5)}
+.ground span.on{filter:none;background:#ffffff14}
+h3{font:400 18px 'Lilita One',sans-serif;margin:4px 0 0;color:var(--acc)}
+.cards{display:flex;flex-direction:column;gap:6px}
+.it{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px 8px 6px 10px}
+.it .ic{font-size:28px;width:36px;text-align:center}
+.it .tt{flex:1}
+.it .nm{font:400 16px 'Lilita One',sans-serif}
+.it .ds{font-size:12px;color:var(--dim);line-height:1.25}
+.it button{flex:none;min-width:96px}
+.it.own{border-color:#3fae73}
+.it.own button{background:#2d4a3a;border-color:#3fae73;color:var(--cash)}
+.lobby{position:fixed;left:0;right:0;bottom:0;z-index:30;background:linear-gradient(#2a2148f2,#1a1530f8);border-top:2px solid var(--acc);padding:6px 10px calc(8px + env(safe-area-inset-bottom));backdrop-filter:blur(6px)}
+.lobby .in{max-width:560px;margin:0 auto}
+.lobby .lh{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}
+.lobby .lh b{font:400 15px 'Lilita One',sans-serif;color:var(--acc)}
+.lobby .lh .bus{margin-left:auto;min-height:32px;font-size:13px;padding:0 10px}
+.q{display:flex;gap:6px;margin-top:5px;min-height:76px}
+.gst{position:relative;width:64px;height:76px;flex:none;border-radius:14px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#ffffff10;border:2px solid var(--line)}
+.gst .e{font-size:30px;line-height:1}
+.gst .w{font-size:10px;font-weight:800;color:var(--dim);margin-top:2px}
+.gst.vip{border-color:var(--coin);background:#ffd23f1a}
+.gst.vip .w{color:var(--coin)}
+.gst.ok{border-color:var(--cash);animation:pulse2 1.2s infinite}
+.gst .pt{position:absolute;left:5px;right:5px;bottom:4px;height:4px;border-radius:9px;background:#0006;overflow:hidden}
+.gst .pt i{display:block;height:100%;background:var(--cash)}
+@keyframes pulse2{50%{box-shadow:0 0 0 4px #6ee7a033}}
+.q .none{align-self:center;color:var(--dim);font-size:14px}
+.ovl{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0c0d1ee8;padding:20px;text-align:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;max-width:360px;width:100%}
+.card h2{font:400 30px/1.1 'Lilita One',sans-serif;margin:0 0 8px;color:var(--acc)}
+.card p{margin:0 0 12px;color:var(--dim)}
+.card .big{font:400 34px 'Lilita One',sans-serif;color:var(--cash);margin:4px 0 14px}
+.card .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.how{list-style:none;padding:0;margin:0 0 16px;text-align:left;display:grid;gap:6px}
+.how li{background:#0003;border-radius:12px;padding:7px 11px;font-size:15px}
+.how b{color:var(--acc)}
+.tiers{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0 0 12px}
+.tiers div{background:#0003;border-radius:10px;padding:4px 0;font-size:11px;color:var(--dim)}
+.tiers div b{display:block;font-size:20px}
+.tiers div.cur{background:#3fae7333;color:var(--cash);outline:2px solid #3fae73}
+.pop{position:fixed;pointer-events:none;font:400 18px 'Lilita One',sans-serif;color:var(--cash);text-shadow:0 1px 3px #000;transition:transform .9s ease-out,opacity .9s;z-index:40}
+.pop.bad{color:var(--warn)}
+.foot{text-align:center;color:var(--dim);font-size:13px}
+.foot button{min-height:34px;font-size:13px;background:none}
+@media (max-width:400px){h1{font-size:21px}.room{min-height:80px}.room .em{font-size:24px}.gst{width:54px}.it button{min-width:84px;padding:0 8px}}
+@media (prefers-reduced-motion:reduce){.room.dirty,.gst.ok{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>🏨 Grand Stay</h1>
+    <span class="chip coin" id="coins" title="Arcade coins, shared by every game">🪙 0</span>
+  </div>
+  <div class="cashbox">
+    <div class="l"><div id="cash">$0</div><div id="rate">$0 / min</div><div id="bus" hidden></div></div>
+    <div class="stars"><div id="stars">★★★☆☆</div><div id="rtxt">3.0 guest rating</div></div>
+  </div>
+  <div class="goal">
+    <div class="gt">
+      <div class="lv" id="gLv">HOTEL GOAL 1 · 🪙 25</div>
+      <div class="gd" id="gDesc">…</div>
+      <div class="bar"><i id="gBar"></i></div>
+    </div>
+    <button class="cn" id="gClaim" disabled>Claim</button>
+  </div>
+  <div class="hotel">
+    <div class="roof"><span>GRAND STAY</span><button id="bFloor" class="go">+ Floor</button></div>
+    <div id="floors"></div>
+    <div class="ground" id="ground"></div>
+  </div>
+  <h3>Staff</h3>
+  <div class="cards" id="staff"></div>
+  <h3>Amenities</h3>
+  <div class="cards" id="amen"></div>
+  <div class="foot"><button id="bHow">How to play</button> · <button id="bReset">Start over</button></div>
+</div>
+
+<div class="lobby"><div class="in">
+  <div class="lh"><b>🛎️ Lobby</b><span id="lTip">Tap a guest to check them in</span><button class="cn bus" id="bBus" title="Spend arcade coins on a tour bus">🚌 Tour bus</button></div>
+  <div class="q" id="queue"></div>
+</div></div>
+
+<div class="ovl" id="how" hidden><div class="card">
+  <h2>Grand Stay</h2>
+  <p>Turn a two-room inn into a five-star tower.</p>
+  <ul class="how">
+    <li>Tap a <b>guest</b> in the lobby to give them a room. They pay when they check out.</li>
+    <li>Tap a <b>🧹 dirty room</b> to clean it for the next guest. Guests who wait too long walk out.</li>
+    <li>Tap a <b>room</b> to upgrade it. Fancier rooms charge more, and 🤵 VIPs only take Deluxe or better.</li>
+    <li>Build rooms and floors, add <b>amenities</b>, and hire <b>staff</b> to run the place for you.</li>
+    <li>Finish <b>hotel goals</b> for arcade 🪙 coins. Spend coins on a <b>🚌 tour bus</b> of guests.</li>
+  </ul>
+  <div class="btns"><button class="go" id="bGo">Open the doors</button></div>
+</div></div>
+
+<div class="ovl" id="roomO" hidden><div class="card">
+  <h2 id="rTitle">Room 101</h2>
+  <p id="rDesc"></p>
+  <div class="tiers" id="rTiers"></div>
+  <div class="btns"><button class="go" id="rUp">Upgrade</button><button id="rClose">Close</button></div>
+</div></div>
+
+<div class="ovl" id="away" hidden><div class="card">
+  <h2>Welcome back!</h2>
+  <p id="awayT">Your staff kept the hotel running.</p>
+  <div class="big" id="awayN">$0</div>
+  <div class="btns"><button class="go" id="bTake">Collect</button><button class="cn" id="bAd">▶ Watch ad: ×2</button></div>
+</div></div>
+
+<div class="ovl" id="busO" hidden><div class="card">
+  <h2>🚌 Tour bus</h2>
+  <p>For 5 minutes, guests arrive twice as fast and every stay pays double. Buy again to add time (up to 30 minutes).</p>
+  <div class="btns"><button class="cn" id="bBusBuy">🪙 40 · Send it</button><button id="bBusNo">Not now</button></div>
+</div></div>
+
+<div class="ovl" id="resetO" hidden><div class="card">
+  <h2>Start over?</h2>
+  <p>This wipes your hotel and cash. Arcade coins and claimed goals stay paid.</p>
+  <div class="btns"><button class="go" id="bResetYes" style="background:var(--warn);border-color:var(--warn)">Wipe hotel</button><button id="bResetNo">Keep playing</button></div>
+</div></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+// Room tiers: name, icon, pay per stay, seconds per stay, cost to upgrade INTO this tier
+const TIERS=[['Basic','🛏️',10,12,0],['Cozy','🛋️',30,16,150],['Deluxe','🌙',80,20,900],['Suite','🥂',220,24,5000],['Penthouse','👑',600,28,25000]]
+  .map(a=>({name:a[0],icon:a[1],pay:a[2],stay:a[3],cost:a[4]}));
+const PER_FLOOR=4,MAX_FLOORS=6,FLOOR_COST=[0,600,6000,40000,250000,1.5e6];
+const roomCost=n=>Math.round(40*Math.pow(1.45,Math.max(0,n-2))); // n = rooms already built
+// Amenities: one-time buys that raise pay, bring more guests and more VIPs
+const AMEN=[
+  ['bfast','Breakfast bar','🥐',300,.10,.05,0,'+10% pay, +5% guests'],
+  ['pool','Pool','🏊',2500,.20,.10,.05,'+20% pay, +10% guests, more VIPs'],
+  ['spa','Spa','🧖',15000,.25,.10,.08,'+25% pay, +10% guests, more VIPs'],
+  ['rest','Restaurant','🍽️',80000,.30,.15,.05,'+30% pay, +15% guests'],
+  ['bar','Rooftop bar','🍸',400000,.40,.15,.08,'+40% pay, +15% guests, more VIPs'],
+  ['ball','Ballroom','🎭',2e6,.60,.25,.10,'+60% pay, +25% guests, more VIPs']
+].map(a=>({id:a[0],name:a[1],icon:a[2],cost:a[3],pay:a[4],gst:a[5],vip:a[6],ds:a[7]}));
+const DESK_COST=[500,5000,50000,500000],DESK_T=[0,3,1.8,1.1,.6]; // receptionist levels: seconds per check-in
+const hkCost=n=>Math.round(250*Math.pow(2.2,n)),HK_MAX=12;
+const CLEAN_ME=1.6,CLEAN_HK=4,PATIENCE=30,QMAX=5,VIP_PAY=2.5;
+const OFFLINE_CAP=3*3600,BUS_COST=40,BUS_T=300,BUS_MAX=1800;
+const KEY='grandstay.v1';
+const GUESTS=['🧑','👩','👨','🧔','👵','👴','👩‍🦰','🧑‍🦱','👨‍👩‍👧','🧳','👩‍💼','🧑‍🎤','🏄','🧑‍🍳'];
+
+// Hotel goals: the only way this game pays arcade coins. Claimed by tapping, one at a time.
+const GOALS=[
+  {t:'serve',n:5},{t:'rooms',n:3},{t:'tier',n:1},{t:'rooms',n:4},{t:'am',b:0},
+  {t:'hk',n:1},{t:'earn',n:2000},{t:'floors',n:2},{t:'desk',n:1},{t:'rating',n:4},
+  {t:'tier',n:2},{t:'vip',n:5},{t:'rooms',n:8},{t:'am',b:1},{t:'serve',n:250},
+  {t:'hk',n:3},{t:'floors',n:3},{t:'tier',n:3},{t:'am',b:2},{t:'earn',n:2e5},
+  {t:'rooms',n:12},{t:'desk',n:3},{t:'floors',n:4},{t:'am',b:3},{t:'tier',n:4},
+  {t:'rating',n:4.8},{t:'floors',n:5},{t:'am',b:4},{t:'earn',n:2e7},{t:'floors',n:6},
+  {t:'rooms',n:24},{t:'am',b:5},{t:'serve',n:5000},{t:'all',n:4}
+];
+function goal(i){if(i<GOALS.length)return GOALS[i];const j=i-GOALS.length; // endless: lifetime cash and guests
+  return j%2?{t:'serve',n:5000+5000*((j+1)/2)}:{t:'earn',n:2e7*Math.pow(10,j/2+1)}}
+const goalPay=i=>Math.min(25+5*i,100);
+
+const F=['','K','M','B','T','Qa','Qi'];
+function fmt(n){if(!isFinite(n))return '∞';if(n<1000)return Math.floor(n).toLocaleString();let e=Math.min(Math.floor(Math.log10(n)/3),F.length-1);return (n/Math.pow(1000,e)).toFixed(2).replace(/\.?0+$/,'')+F[e]}
+const money=n=>'$'+fmt(n);
+function dur(s){s=Math.ceil(s);if(s<60)return s+'s';const m=Math.floor(s/60);if(m<60)return m+'m '+(s%60)+'s';return Math.floor(m/60)+'h '+(m%60)+'m'}
+
+// ---------- state ----------
+// room: null = not built; {t:tier, s:0 free|1 guest|2 dirty|3 cleaning, p:progress 0..1, g:{e,v,pay}, hk:cleaned by housekeeper}
+function fresh(){const rooms=Array(PER_FLOOR*MAX_FLOORS).fill(null);rooms[0]={t:0,s:0,p:0};rooms[1]={t:0,s:0,p:0};
+  return {cash:0,life:0,served:0,vips:0,rating:3,floors:1,rooms,am:AMEN.map(()=>0),desk:0,hk:0,q:[],spawn:2,deskT:0,bus:0,ema:0,goal:0,last:Date.now(),seen:0}}
+let S=fresh();
+try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.rooms)){S=Object.assign(fresh(),v);
+  S.am=AMEN.map((a,i)=>+v.am?.[i]||0);S.rooms=fresh().rooms.map((r,i)=>v.rooms[i]||null);if(!Array.isArray(S.q))S.q=[]}}catch(e){}
+function save(){S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+const built=()=>S.rooms.filter(Boolean).length;
+const maxTier=()=>S.rooms.reduce((m,r)=>r?Math.max(m,r.t):m,0);
+const payMul=()=>1+AMEN.reduce((a,x,i)=>a+(S.am[i]?x.pay:0),0);
+const gstMul=()=>1+AMEN.reduce((a,x,i)=>a+(S.am[i]?x.gst:0),0);
+// VIPs only show up in proportion to rooms that can take them, and never more than 2 wait at once
+function vipChance(){let n=0,d=0;for(const r of S.rooms)if(r){n++;if(r.t>=2)d++}
+  if(!d||S.q.filter(g=>g.v).length>=2)return 0;return Math.min(1,d/n*1.5)*(.10+AMEN.reduce((a,x,i)=>a+(S.am[i]?x.vip:0),0))}
+const tip=()=>.8+.08*S.rating; // 1.04 at 3 stars, 1.2 at 5 stars
+const busOn=()=>S.bus>0;
+function arriveEvery(){ // supply roughly keeps pace with rooms so more rooms means more guests
+  let st=0,n=0;for(const r of S.rooms)if(r){st+=TIERS[r.t].stay;n++}
+  const cyc=(st/Math.max(1,n)+3)/Math.max(1,n);
+  return Math.max(.35,cyc*1.05/gstMul()/(.6+.12*S.rating)/(busOn()?2:1))}
+const fits=(g,r)=>r&&r.s===0&&(!g.v||r.t>=2);
+function bestRoom(g){let b=-1;S.rooms.forEach((r,i)=>{if(fits(g,r)&&(b<0||r.t>S.rooms[b].t))b=i});return b}
+
+// ---------- offline earnings: only when the desk and housekeeping can run without you ----------
+let awayCash=0;
+(function(){const dt=Math.min(OFFLINE_CAP,Math.max(0,(Date.now()-S.last)/1000));
+  if(dt>30&&S.desk&&S.hk){awayCash=S.ema*.5*dt;
+    if(awayCash>=1){$('awayN').textContent=money(awayCash);$('awayT').textContent='Your staff kept the hotel running for '+dur(dt)+(dt>=OFFLINE_CAP?' (3 hour max)':'')+'. Guests pay half rate while you are away.';$('away').hidden=false}}
+  S.bus=Math.max(0,S.bus-dt)})();
+$('bTake').onclick=()=>{S.cash+=awayCash;S.life+=awayCash;awayCash=0;$('away').hidden=true;save()};
+$('bAd').onclick=()=>{const n=awayCash;Wallet.watchAd(()=>{S.cash+=n*2;S.life+=n*2;awayCash=0;$('away').hidden=true;save()})};
+
+// ---------- guests ----------
+function spawn(){if(S.q.length>=QMAX)return;const v=Math.random()<vipChance();
+  S.q.push({e:v?'🤵':GUESTS[Math.floor(Math.random()*GUESTS.length)],v:v?1:0,w:0,id:Math.random()})}
+function checkIn(qi,quiet){const g=S.q[qi];if(!g)return false;const ri=bestRoom(g);
+  if(ri<0){if(!quiet){Wallet.toast(g.v?'🤵 VIPs need a clean Deluxe room or better':'No clean room free. Clean one first!');blip(200,.12)}return false}
+  const r=S.rooms[ri];r.s=1;r.p=0;r.g={e:g.e,v:g.v};S.q.splice(qi,1);if(!quiet)blip(620+r.t*60,.07);return true}
+function checkout(i){const r=S.rooms[i],T=TIERS[r.t];let x=T.pay*payMul()*tip()*(r.g?.v?VIP_PAY:1)*(busOn()?2:1);
+  S.cash+=x;S.life+=x;earned+=x;S.served++;if(r.g?.v)S.vips++;
+  S.rating=Math.min(5,S.rating+(5-S.rating)*.05);r.s=2;r.p=0;r.g=null;
+  if(!document.hidden)pop(roomEls[i].el,'+'+money(x))}
+function walkout(qi){S.q.splice(qi,1);S.rating=Math.max(1,S.rating-.25);if(!document.hidden)pop($('queue'),'Guest left! −★',1);blip(160,.2)}
+function startClean(i,hk){const r=S.rooms[i];if(!r||r.s!==2)return;r.s=3;r.p=0;r.hk=hk?1:0;if(!hk)blip(500,.05)}
+
+// ---------- build the hotel ----------
+const roomEls=[];
+for(let f=MAX_FLOORS-1;f>=0;f--){const row=document.createElement('div');row.className='floor';row.dataset.f=f;
+  row.innerHTML='<div class="fl">F'+(f+1)+'</div>';
+  for(let k=0;k<PER_FLOOR;k++){const i=f*PER_FLOOR+k,b=document.createElement('button');b.className='room';
+    b.innerHTML='<span class="no">'+(f+1)+'0'+(k+1)+'</span><span class="em"></span><span class="tx"></span><span class="tr"></span><span class="pb"><i></i></span>';
+    b.onclick=()=>tapRoom(i);row.appendChild(b);
+    roomEls[i]={el:b,em:b.querySelector('.em'),tx:b.querySelector('.tx'),tr:b.querySelector('.tr'),pb:b.querySelector('.pb'),bar:b.querySelector('.pb i')}}
+  $('floors').appendChild(row);roomEls.floorRows=(roomEls.floorRows||[]);roomEls.floorRows[f]=row}
+$('ground').innerHTML=AMEN.map(a=>'<span title="'+a.name+'">'+a.icon+'</span>').join('');
+
+function tapRoom(i){const r=S.rooms[i];
+  if(!r){const c=roomCost(built());if(Math.floor(i/PER_FLOOR)>=S.floors||S.cash<c)return;S.cash-=c;S.rooms[i]={t:0,s:0,p:0};
+    Wallet.toast('🛏️ New room ready!');blip(880,.1);save();ui(true);return}
+  if(r.s===2){startClean(i,0);ui(true);return}
+  openRoom(i)}
+let openI=-1;
+function openRoom(i){openI=i;$('roomO').hidden=false;roomUI()}
+function roomUI(){const i=openI,r=S.rooms[i];if(!r)return;const T=TIERS[r.t],N=TIERS[r.t+1];
+  $('rTitle').textContent='Room '+(Math.floor(i/PER_FLOOR)+1)+'0'+(i%PER_FLOOR+1)+' · '+T.name;
+  $('rDesc').textContent='Earns about '+money(T.pay*payMul()*tip())+' per stay ('+T.stay+'s).'+(N?' '+N.name+' earns '+money(N.pay*payMul()*tip())+(r.t+1===2?' and welcomes 🤵 VIPs.':'.'):' Top of the line!')+(r.s===1&&N?' Wait for the guest to check out to upgrade.':'');
+  $('rTiers').innerHTML=TIERS.map((t,k)=>'<div class="'+(k===r.t?'cur':'')+'"><b>'+t.icon+'</b>'+t.name+'</div>').join('');
+  const u=$('rUp');u.hidden=!N;if(N){u.textContent='Upgrade · '+money(N.cost);u.disabled=S.cash<N.cost||r.s===1}}
+$('rUp').onclick=()=>{const r=S.rooms[openI];if(!r||r.s===1)return;const N=TIERS[r.t+1];if(!N||S.cash<N.cost)return;
+  S.cash-=N.cost;r.t++;Wallet.toast(N.icon+' Upgraded to '+N.name+'!');blip(990,.12);save();roomUI();ui(true)};
+$('rClose').onclick=()=>{$('roomO').hidden=true;openI=-1};
+$('bFloor').onclick=()=>{if(S.floors>=MAX_FLOORS)return;const c=FLOOR_COST[S.floors];if(S.cash<c)return;
+  S.cash-=c;S.floors++;Wallet.toast('🏗️ Floor '+S.floors+' built! Add rooms to it.');blip(880,.15);save();ui(true)};
+
+// staff + amenities cards
+function card(parent,icon){const d=document.createElement('div');d.className='it';d.innerHTML='<span class="ic">'+icon+'</span><div class="tt"><div class="nm"></div><div class="ds"></div></div><button class="go"></button>';
+  parent.appendChild(d);return {d,nm:d.querySelector('.nm'),ds:d.querySelector('.ds'),b:d.querySelector('button')}}
+const deskC=card($('staff'),'💁'),hkC=card($('staff'),'🧹');
+deskC.b.onclick=()=>{if(S.desk>=DESK_COST.length)return;const c=DESK_COST[S.desk];if(S.cash<c)return;S.cash-=c;S.desk++;
+  Wallet.toast(S.desk===1?'💁 Receptionist hired. Guests check in on their own now!':'💁 Front desk is faster!');blip(780,.1);save();ui(true)};
+hkC.b.onclick=()=>{if(S.hk>=HK_MAX)return;const c=hkCost(S.hk);if(S.cash<c)return;S.cash-=c;S.hk++;
+  Wallet.toast('🧹 Housekeeper hired. Dirty rooms get cleaned on their own!');blip(780,.1);save();ui(true)};
+const amC=AMEN.map((a,i)=>{const c=card($('amen'),a.icon);c.b.onclick=()=>{if(S.am[i]||S.cash<a.cost)return;S.cash-=a.cost;S.am[i]=1;
+  Wallet.toast(a.icon+' '+a.name+' is open!');blip(990,.15);save();ui(true)};return c});
+
+// ---------- goals ----------
+function goalInfo(i){const g=goal(i);
+  switch(g.t){
+    case 'serve':return {d:'Host '+g.n.toLocaleString()+' guests',p:S.served/g.n};
+    case 'rooms':return {d:'Have '+g.n+' rooms',p:built()/g.n};
+    case 'tier':return {d:'Upgrade a room to '+TIERS[g.n].name+' '+TIERS[g.n].icon,p:maxTier()>=g.n?1:Math.min(.99,S.cash/TIERS[g.n].cost)};
+    case 'am':return {d:'Open the '+AMEN[g.b].name+' '+AMEN[g.b].icon,p:S.am[g.b]?1:Math.min(.99,S.cash/AMEN[g.b].cost)};
+    case 'hk':return {d:'Hire '+g.n+' housekeeper'+(g.n>1?'s':'')+' 🧹',p:S.hk/g.n};
+    case 'desk':return {d:g.n===1?'Hire a receptionist 💁':'Upgrade the front desk to level '+g.n,p:S.desk/g.n};
+    case 'floors':return {d:'Build floor '+g.n+' 🏗️',p:S.floors>=g.n?1:Math.min(.99,S.cash/FLOOR_COST[g.n-1])};
+    case 'rating':return {d:'Reach a '+g.n.toFixed(1)+'★ guest rating',p:S.rating>=g.n-.001?1:Math.max(0,(S.rating-1)/(g.n-1))};
+    case 'vip':return {d:'Host '+g.n+' 🤵 VIP guests',p:S.vips/g.n};
+    case 'earn':return {d:'Earn '+money(g.n)+' in total',p:S.life/g.n};
+    case 'all':return {d:'Make all 24 rooms Penthouses 👑',p:S.rooms.reduce((a,r)=>a+(r?r.t:0),0)/(24*4)};
+  }}
+$('gClaim').onclick=()=>{if(goalInfo(S.goal).p<1)return;Wallet.award(goalPay(S.goal),'hotel goal '+(S.goal+1));S.goal++;blip(990,.15);save();ui(true)};
+
+// ---------- tour bus ----------
+$('bBus').onclick=()=>{$('busO').hidden=false;ui(true)};
+$('bBusNo').onclick=()=>$('busO').hidden=true;
+$('bBusBuy').onclick=()=>{if(S.bus+BUS_T>BUS_MAX+1)return;if(!Wallet.spend(BUS_COST))return;S.bus+=BUS_T;
+  Wallet.toast('🚌 Tour bus arriving! Double guests and pay  ·  '+Math.floor(Wallet.coins)+' coins left');$('busO').hidden=true;save();ui(true)};
+
+// ---------- misc ----------
+$('bHow').onclick=()=>$('how').hidden=false;$('bGo').onclick=()=>{$('how').hidden=true;S.seen=1;save()};
+if(!S.seen&&!awayCash)$('how').hidden=false;
+$('bReset').onclick=()=>$('resetO').hidden=false;$('bResetNo').onclick=()=>$('resetO').hidden=true;
+$('bResetYes').onclick=()=>{const g=S.goal;S=fresh();S.goal=g;S.seen=1;$('resetO').hidden=true;save();qSig='';ui(true)};
+// after a reset the goal ladder continues where it was, so already-paid goals can't be claimed twice
+
+let AC=null;function blip(f,d){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(.06,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+function pop(el,txt,bad){const r=el.getBoundingClientRect();const p=document.createElement('div');p.className='pop'+(bad?' bad':'');p.textContent=txt;
+  p.style.left=(r.left+r.width/2-24)+'px';p.style.top=(r.top+4)+'px';document.body.appendChild(p);
+  requestAnimationFrame(()=>{p.style.transform='translateY(-40px)';p.style.opacity='0'});setTimeout(()=>p.remove(),950)}
+
+// ---------- loop ----------
+let earned=0,emaT=0;
+function tick(dt){
+  if(S.bus>0)S.bus=Math.max(0,S.bus-dt);
+  S.spawn-=dt;if(S.spawn<=0){spawn();S.spawn=arriveEvery()*(.6+.8*Math.random())}
+  for(let k=S.q.length-1;k>=0;k--){S.q[k].w+=dt;if(S.q[k].w>=PATIENCE)walkout(k)}
+  if(S.desk){S.deskT+=dt;if(S.deskT>=DESK_T[S.desk]){let done=false;for(let k=0;k<S.q.length&&!done;k++)done=checkIn(k,1);S.deskT=done?0:DESK_T[S.desk]}}
+  let busy=0;
+  S.rooms.forEach((r,i)=>{if(!r)return;
+    if(r.s===1){r.p+=dt/TIERS[r.t].stay;if(r.p>=1)checkout(i)}
+    else if(r.s===3){if(r.hk)busy++;r.p+=dt/(r.hk?CLEAN_HK:CLEAN_ME);if(r.p>=1){r.s=0;r.p=0;r.hk=0}}});
+  for(let i=0;i<S.rooms.length&&busy<S.hk;i++)if(S.rooms[i]&&S.rooms[i].s===2){startClean(i,1);busy++}
+  emaT+=dt;while(emaT>=1){emaT-=1;S.ema=S.ema*.97+earned*.03;earned=0}
+}
+let lastUI=0,qSig='';
+const starStr=r=>{const n=Math.round(r);return '★'.repeat(n)+'☆'.repeat(5-n)};
+function ui(force){
+  const now=performance.now();if(!force&&now-lastUI<100)return;lastUI=now;
+  $('cash').textContent=money(S.cash);
+  $('rate').textContent='about '+money(S.ema*60)+' / min · '+S.served.toLocaleString()+' guests hosted';
+  $('stars').textContent=starStr(S.rating);$('rtxt').textContent=S.rating.toFixed(1)+' guest rating';
+  $('bus').hidden=!busOn();if(busOn())$('bus').textContent='🚌 Tour bus ×2 · '+dur(S.bus)+' left';
+  $('coins').textContent='🪙 '+Math.floor(Wallet.coins);
+  const gi=goalInfo(S.goal),gp=Math.min(1,Math.max(0,gi.p));
+  $('gLv').textContent='HOTEL GOAL '+(S.goal+1)+' · 🪙 '+goalPay(S.goal);$('gDesc').textContent=gi.d;
+  $('gBar').style.width=(gp*100)+'%';$('gClaim').disabled=gp<1;$('gClaim').classList.toggle('go',gp>=1);
+  // floors
+  const fc=FLOOR_COST[S.floors];$('bFloor').hidden=S.floors>=MAX_FLOORS;
+  if(S.floors<MAX_FLOORS){$('bFloor').textContent='+ Floor '+(S.floors+1)+' · '+money(fc);$('bFloor').disabled=S.cash<fc}
+  const rc=roomCost(built());let shownBuild=false;
+  for(let f=0;f<MAX_FLOORS;f++)roomEls.floorRows[f].hidden=f>=S.floors;
+  S.rooms.forEach((r,i)=>{const e=roomEls[i];if(Math.floor(i/PER_FLOOR)>=S.floors)return;
+    let cls='room',em='',tx='',tr='',bar=-1;
+    if(!r){cls+=' empty';if(!shownBuild){shownBuild=true;em='＋';tx=money(rc);if(S.cash>=rc)cls+=' can'}else{cls+=' lock';em='·';tx='empty'}}
+    else{const T=TIERS[r.t];cls+=' t'+r.t;tr='★'.repeat(r.t+1);
+      if(r.s===0){cls+=' free';em=T.icon;tx='Ready'}
+      else if(r.s===1){cls+=' occ';em=r.g?.e||'🧑';tx=dur((1-r.p)*T.stay);bar=r.p}
+      else if(r.s===2){cls+=' dirty';em='🧹';tx='Tap to clean'}
+      else{cls+=' cln';em=r.hk?'🧹':'🧽';tx='Cleaning';bar=r.p}}
+    if(e.el.className!==cls)e.el.className=cls;if(e.em.textContent!==em)e.em.textContent=em;if(e.tx.textContent!==tx)e.tx.textContent=tx;if(e.tr.textContent!==tr)e.tr.textContent=tr;
+    e.pb.hidden=bar<0;if(bar>=0)e.bar.style.width=(bar*100)+'%';
+    e.el.setAttribute('aria-label',(!r?'Build room':TIERS[r.t].name+' room, '+tx))});
+  // lobby queue (rebuild only when the guests change)
+  const sig=S.q.map(g=>g.id).join();
+  if(sig!==qSig){qSig=sig;const qe=$('queue');qe.innerHTML='';
+    if(!S.q.length)qe.innerHTML='<span class="none">Waiting for guests…</span>';
+    S.q.forEach((g,k)=>{const b=document.createElement('button');b.className='gst'+(g.v?' vip':'');b.dataset.id=g.id;
+      b.innerHTML='<span class="e">'+g.e+'</span><span class="w">'+(g.v?'VIP ×2.5':'Guest')+'</span><span class="pt"><i></i></span>';
+      b.onclick=()=>{const qi=S.q.findIndex(x=>x.id===g.id);if(qi>=0&&checkIn(qi,0)){save();ui(true)}};qe.appendChild(b)})}
+  document.querySelectorAll('#queue .gst').forEach(b=>{const g=S.q.find(x=>String(x.id)===b.dataset.id);if(!g)return;
+    const left=1-g.w/PATIENCE,i=b.querySelector('.pt i');i.style.width=(left*100)+'%';i.style.background=left<.3?'var(--warn)':left<.6?'var(--dirty)':'var(--cash)';
+    b.classList.toggle('ok',bestRoom(g)>=0)});
+  $('lTip').textContent=S.desk?'Receptionist on duty':'Tap a guest to check them in';
+  $('ground').querySelectorAll('span').forEach((s,i)=>s.classList.toggle('on',!!S.am[i]));
+  $('bBus').disabled=Wallet.coins<BUS_COST&&!busOn();$('bBusBuy').disabled=Wallet.coins<BUS_COST||S.bus+BUS_T>BUS_MAX+1;
+  // staff
+  deskC.nm.textContent=S.desk?'Receptionist · level '+S.desk:'Receptionist';
+  deskC.ds.textContent=S.desk?'Checks in a guest every '+DESK_T[S.desk]+'s'+(S.desk<DESK_COST.length?'. Next: every '+DESK_T[S.desk+1]+'s':''):'Checks guests in for you, even while you are away';
+  if(S.desk>=DESK_COST.length){deskC.d.classList.add('own');deskC.b.textContent='Max';deskC.b.disabled=false}
+  else{deskC.b.textContent=(S.desk?'Upgrade ':'Hire ')+money(DESK_COST[S.desk]);deskC.b.disabled=S.cash<DESK_COST[S.desk]}
+  hkC.nm.textContent='Housekeepers · '+S.hk;hkC.ds.textContent='Each cleans one room at a time ('+CLEAN_HK+'s per room)';
+  if(S.hk>=HK_MAX){hkC.d.classList.add('own');hkC.b.textContent='Full team';hkC.b.disabled=false}
+  else{hkC.b.textContent='Hire '+money(hkCost(S.hk));hkC.b.disabled=S.cash<hkCost(S.hk)}
+  let shownLocked=false;
+  AMEN.forEach((a,i)=>{const c=amC[i],own=S.am[i];const hide=!own&&shownLocked;c.d.hidden=hide;if(!own)shownLocked=true;if(hide)return;
+    c.nm.textContent=a.name;c.ds.textContent=a.ds;c.d.classList.toggle('own',!!own);
+    c.b.textContent=own?'✓ Open':money(a.cost);c.b.disabled=!own&&S.cash<a.cost});
+  if(openI>=0&&!$('roomO').hidden)roomUI();
+}
+Wallet.onChange(()=>ui(true));
+let prev=performance.now(),saveT=0;
+function frame(t){const dt=Math.min(1,(t-prev)/1000);prev=t;tick(dt);ui();saveT+=dt;if(saveT>5){saveT=0;save()}requestAnimationFrame(frame)}
+// background tabs pause rAF: catch up in small steps so staff keep working while the tab is open but hidden
+setInterval(()=>{const t=performance.now();if(t-prev>900){let left=Math.min(600,(t-prev)/1000);while(left>0){const d=Math.min(.5,left);tick(d);left-=d}prev=t;save()}},1000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+window.addEventListener('pagehide',save);
+ui(true);requestAnimationFrame(frame);
+window.__S=()=>S;window.__tick=tick; // for testing
+</script>
+<a href="../" aria-label="Arcade home" style="position:fixed;left:6px;bottom:calc(140px + env(safe-area-inset-bottom));z-index:2147483647;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font:16px/30px system-ui;text-align:center;text-decoration:none">⌂</a>
+</body>
+</html>
