@@ -537,15 +537,20 @@ function youGo(tx,ty,dt){const y=crew,sp=youSpeed(),inK=y.y<PASS_Y,toK=ty<PASS_Y
   if(inK===toK)return toK?moveTo(y,tx,ty,sp,dt):walkTo(y,tx,ty,sp,dt);
   if(toK){if(walkTo(y,30,PASS_Y+12,sp,dt)){y.y=PASS_Y-14;y.nav=null}return false}
   if(moveTo(y,30,PASS_Y-14,sp,dt)){y.y=PASS_Y+12;y.nav=null}return false}
-function youPick(){const y=crew;
-  if(isCounter()){if(custs.some(c=>(c.st==='reg'||c.st==='toreg')&&(c.ri||0)===0)){y.job='reg';return}}
-  if(!isCounter()&&!S.waiters){
-    const o=orders.find(o=>o.st==='ready'&&!o.w&&!o.c.phone);if(o){o.w=y;y.o=o;y.job='deliver';y.ph=0;return}
-    const r=hasRefill()&&custs.find(c=>c.want&&!c.rw&&seated(c));if(r){r.rw=y;y.c=r;y.job='refill';y.ph=0;return}
-    const c=custs.find(c=>c.st==='order'&&!c.w);if(c){c.w=y;y.c=c;y.job='take';y.ph=0;return}}
-  if(!S.chefs){const o=orders.find(o=>o.st==='q'&&ovenBusy(o.item)<ovenCap(o.item));if(o){o.st='cook';o.chef=y;y.o=o;y.job='cook';return}}
-  if(!(S.bussers||0)&&(isCounter()||!S.waiters)){const d=dirt.find(d=>!d.w);if(d){d.w=y;y.d=d;y.job='clean';return}}
-  y.job=isCounter()?'reg':'idle'}
+// you work on your own: with no staff you do everything, and once you hire people you float to whatever is most backed up
+function youPick(){const y=crew,regQ=isCounter()?custs.filter(c=>(c.st==='reg'||c.st==='toreg')&&(c.ri||0)===0).length:0;
+  const ready=!isCounter()?orders.filter(o=>o.st==='ready'&&!o.w&&!o.c.phone):[],take=!isCounter()?custs.filter(c=>c.st==='order'&&!c.w):[],ref=!isCounter()&&hasRefill()?custs.filter(c=>c.want&&!c.rw&&seated(c)):[],
+    q=orders.filter(o=>o.st==='q'&&ovenBusy(o.item)<ovenCap(o.item)),dd=dirt.filter(d=>!d.w);
+  // backlog size for each job; staff covering a job shrink its backlog, so you go where help is needed most
+  const opts=[['deliver',ready.length*1.3],['take',take.length*1.2],['reg',regQ*1.25],['refill',ref.length],['cook',q.length*1.1],['clean',dd.length*.9]].filter(o=>o[1]>0).sort((a,b)=>b[1]-a[1]);
+  const k=opts.length?opts[0][0]:null;
+  if(k==='deliver'){const o=ready[0];o.w=y;y.o=o;y.job='deliver';y.ph=0}
+  else if(k==='take'){const c=take[0];c.w=y;y.c=c;y.job='take';y.ph=0}
+  else if(k==='reg')y.job='reg';
+  else if(k==='refill'){const c=ref[0];c.rw=y;y.c=c;y.job='refill';y.ph=0}
+  else if(k==='cook'){const o=q[0];o.st='cook';o.chef=y;y.o=o;y.job='cook'}
+  else if(k==='clean'){const d=dd[0];d.w=y;y.d=d;y.job='clean'}
+  else y.job=isCounter()?'reg':'idle'}
 function youStep(dt,cleanStep){if(!crew){const h=youHome();crew={x:h.x,y:h.y,job:'idle',at:0,ph:0}}const y=crew;y.at=0;
   if(y.job==='idle'||y.job==='reg'&&!custs.some(c=>(c.st==='reg'||c.st==='toreg')&&(c.ri||0)===0))youPick();
   if(y.job==='reg'||y.job==='idle'){const h=youHome();y.at=youGo(h.x,h.y,dt)&&y.job==='reg';return}
