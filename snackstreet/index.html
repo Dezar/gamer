@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Snack Street</title>
 <script src="../wallet.js"></script>
+<script src="../boosts.js"></script>
 <meta name="claude:search" content="Snack Street is an idle tycoon game. Start with one lemonade stand, tap to sell, buy more stands and open bigger food businesses down the street, hire managers so they keep earning while you are away, and hit street goals to earn arcade coins.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
@@ -99,7 +100,7 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
     <div class="seg" id="mult">
       <button data-m="1" class="on">×1</button><button data-m="10">×10</button><button data-m="100">×100</button><button data-m="max">Max</button>
     </div>
-    <button id="bRush" class="cn" title="Watch an ad or spend arcade coins for double cash">⚡ Rush</button>
+    <button id="bRush" class="cn" title="Watch an ad or spend arcade coins for double cash">⚡ Boosts</button>
   </div>
   <div class="list" id="list"></div>
   <div class="foot"><button id="bHow">How to play</button> · <button id="bReset">Start over</button></div>
@@ -185,7 +186,7 @@ try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.
 function save(){S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
 const speed=i=>{let m=1;for(const x of MILES)if(S.own[i]>=x)m*=2;return m};
-const cycle=i=>BIZ[i].t/speed(i);
+const cycle=i=>BIZ[i].t/speed(i)/(Boosts.speed()*(Boosts.on('crowd')?1.5:1));
 const mult=()=>S.rush>0?2:1;
 const perSale=i=>BIZ[i].rev*S.own[i];
 const rateOf=i=>S.own[i]&&S.mgr[i]?perSale(i)/cycle(i):0;
@@ -287,9 +288,9 @@ const Street=(()=>{
   function update(dt){
     clock+=dt;const sl=slots();
     // keep a line at each shop: one customer waits for your tap, managed shops get a short queue
-    spawnT-=dt;if(spawnT<=0){spawnT=.35+Math.random()*.4;
+    spawnT-=dt;if(spawnT<=0){spawnT=(.35+Math.random()*.4)/(Boosts.on('crowd')?2.5:1);
       const want=shown().filter(i=>S.own[i]&&queue(i).length<(S.mgr[i]?3:2));
-      if(want.length&&peeps.length<24)spawn(want[Math.random()*want.length|0],sl)}
+      if(want.length&&peeps.length<(Boosts.on('crowd')?40:24))spawn(want[Math.random()*want.length|0],sl)}
     for(const p of peeps){
       const s=sl[p.shop];if(!s&&p.st!=='out'){p.st='out'}
       if(p.st==='in'||p.st==='wait'){
@@ -408,6 +409,7 @@ function frame(t){const dt=Math.min(1,(t-prev)/1000);prev=t;tick(dt);Street.fram
 setInterval(()=>{const t=performance.now();if(t-prev>900){tick(Math.min(OFFLINE_CAP,(t-prev)/1000));prev=t;save()}},1000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 window.addEventListener('pagehide',save);
+Boosts.init({state:()=>S,save,refresh:ui,open:[$('bRush')],items:[{k:'rush',ico:'⚡',name:'Rush Hour',tag:'2× cash',d:'Every sale pays double',cost:RUSH_COST,T:RUSH_T,max:RUSH_MAX},{k:'speed',ico:'⏩',name:'Speed Up',tag:'2× speed',d:'Every shop works twice as fast',cost:30,T:120,max:600,tick:true},{k:'crowd',ico:'👥',name:'Lunch Crowd',tag:'more customers',d:'Crowds flood the street: shops sell 1.5× as often',cost:30,T:120,max:600,tick:true}],cash:{life:()=>S.life,give:n=>{S.cash+=n}}});
 ui(true);requestAnimationFrame(frame);
 window.__S=()=>S; // for testing
 </script>

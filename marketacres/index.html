@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Market Acres</title>
 <script src="../wallet.js"></script>
+<script src="../boosts.js"></script>
 <meta name="claude:search" content="Market Acres is a farm to market tycoon game. Watch your farm come alive: plant crops, raise animals, cook in a farm kitchen, and sell to customers at a market stall you keep expanding. Hit market goals to earn arcade coins.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
@@ -143,7 +144,7 @@ button.ok{background:#2f7a4c;border-color:#4fbf7a}
   </div>
   <div class="cashbox">
     <div class="l"><div id="cash">$0</div><div id="sub">Farm cash</div><div id="sunT" hidden></div></div>
-    <button class="cn" id="bSun" title="Watch an ad or spend arcade coins for a sunny spell">☀️ Sun</button>
+    <button class="cn" id="bSun" title="Watch an ad or spend arcade coins for a sunny spell">⚡ Boosts</button>
   </div>
   <div class="goal">
     <div class="gt">
@@ -304,7 +305,7 @@ const sunX=()=>S.sun>0?2:1;
 const growX=()=>Math.pow(1.25,S.up.spr)*sunX();
 const priceX=()=>1+.2*S.up.awn;
 const slots=()=>2+S.up.ctr;
-const arriveT=()=>12*Math.pow(.8,S.up.sign);
+const arriveT=()=>12*Math.pow(.8,S.up.sign)/(Boosts.on('crowd')?3:1);
 const have=k=>S.inv[k]||0;
 const addInv=(k,n)=>{S.inv[k]=have(k)+n};
 const animCost=a=>Math.round(a.c0*Math.pow(1.35,S.an[a.id].n));
@@ -343,8 +344,8 @@ function newCustomer(){const av=available();if(!av.length)return;
 // ---------- simulation ----------
 let cashierT=0,LIVE=false;
 function plotTap(i){const pl=S.plots[i];if(!pl)return;if(!pl.c){if(!plant(i,S.sel)&&S.cash<cropOf(S.sel).seed)Wallet.toast('Not enough cash for '+cropOf(S.sel).name+' seeds')}else if(pl.p>=1)harvest(i)}
-function step(dt,quiet){
-  if(S.sun>0)S.sun=Math.max(0,S.sun-dt);
+function step(dt,quiet,real=dt){
+  if(S.sun>0)S.sun=Math.max(0,S.sun-real);
   const g=growX();
   S.plots.forEach((pl,i)=>{if(pl.c&&pl.p<1)pl.p=Math.min(1,pl.p+dt*g/cropOf(pl.c).t)});
   ANIMALS.forEach(a=>{const s=S.an[a.id];if(!s.n)return;const cap=s.n*PEN_HOLD;if(s.st>=cap){s.p=0;return}
@@ -682,11 +683,12 @@ function ui(force){
 }
 Wallet.onChange(()=>ui(true));
 let prev=performance.now(),saveT=0;
-function frame(t){const dt=Math.min(1,(t-prev)/1000);prev=t;LIVE=true;step(dt);scene(dt);draw();ui();saveT+=dt;if(saveT>5){saveT=0;save()}requestAnimationFrame(frame)}
+function frame(t){const dt=Math.min(1,(t-prev)/1000);prev=t;LIVE=true;const sp=Boosts.speed();step(dt*sp,false,dt);scene(dt*sp);draw();ui();saveT+=dt;if(saveT>5){saveT=0;save()}requestAnimationFrame(frame)}
 // background tabs pause rAF: catch up with a timer so the farm keeps going while the tab is open but hidden
 setInterval(()=>{const t=performance.now();if(t-prev>900){let d=Math.min(OFFLINE_CAP,(t-prev)/1000);prev=t;LIVE=false;while(d>0){const x=Math.min(1,d);step(x,true);d-=x}LIVE=true;save()}},1000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 window.addEventListener('pagehide',save);
+Boosts.init({state:()=>S,save,refresh:ui,open:[$('bSun')],items:[{k:'sun',ico:'☀️',name:'Sunny Spell',tag:'2× farm',d:'Crops grow and everything pays double',cost:SUN_COST,T:SUN_T,max:SUN_MAX},{k:'speed',ico:'⏩',name:'Speed Up',tag:'2× speed',d:'Crops, animals, cooking and customers all move twice as fast',cost:30,T:120,max:600,tick:true},{k:'crowd',ico:'👥',name:'Market Day',tag:'more customers',d:'Market day: three times as many customers come to your stall',cost:30,T:120,max:600,tick:true}],cash:{life:()=>S.life,give:n=>{S.cash+=n}}});
 ui(true);requestAnimationFrame(frame);
 window.__S=()=>S; // for testing
 </script>

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Suds Empire</title>
 <script src="../wallet.js"></script>
+<script src="../boosts.js"></script>
 <meta name="claude:search" content="Suds Empire is a car wash tycoon game. Start with one wash bay, tap bays to wash cars as they pull in, add tire shine, wax, detailing and ceramic coats to raise the price of every wash, hire attendants so bays run themselves, buy more bays and a bigger lot, then open car washes in new towns. Finish empire goals to earn arcade coins.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
@@ -101,7 +102,7 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
   <div class="lot"><canvas id="cv" width="360" height="250" aria-label="Your car wash lot. Tap a bay to wash the car in it."></canvas><div class="hint" id="hint">Tap a bay to wash the car 🧽</div></div>
   <div class="tabs">
     <div class="seg" id="tabs"><button data-t="wash" class="on">🚿 Wash</button><button data-t="menu">🧾 Menu</button><button data-t="emp">🌎 Empire</button></div>
-    <button id="bPromo" class="cn" title="Watch an ad or spend arcade coins for double cash">☀️ Promo</button>
+    <button id="bPromo" class="cn" title="Watch an ad or spend arcade coins for double cash">⚡ Boosts</button>
   </div>
   <div class="amt" id="amtRow" hidden>Level up by <div class="seg" id="amt"><button data-m="1" class="on">×1</button><button data-m="10">×10</button><button data-m="max">Max</button></div></div>
   <div class="list" id="lWash"></div>
@@ -264,7 +265,7 @@ function finish(b){const B=bays[b],c=B.car;const pay=gain(ticket()*(c.vip?VIP_X:
   B.car=null;B.prog=0;B.run=false;popAt(bayX(b),BAY_CY,'+'+money(pay),c.vip);blip(c.vip?1100:760,.09)}
 function tickLot(dt){
   // arrivals
-  spawnT-=dt;if(spawnT<=0){spawn();spawnT+=(.6+Math.random()*.8)/arrival()}
+  spawnT-=dt;if(spawnT<=0){spawn();spawnT+=(.6+Math.random()*.8)/arrival()/(Boosts.on('crowd')?3:1)}
   sendToBays();
   for(let i=cars.length-1;i>=0;i--){const c=cars[i],done=step(c,dt);
     if(c.shine)c.shine=Math.max(0,c.shine-dt*.6);
@@ -444,19 +445,20 @@ function ui(force){
 Wallet.onChange(()=>ui(true));
 
 // ---------- loop ----------
-function tick(dt){
-  if(S.promo>0)S.promo=Math.max(0,S.promo-dt);
+function tick(dt,real=dt){
+  if(S.promo>0)S.promo=Math.max(0,S.promo-real);
   const lr=locsRate();if(lr>0)gain(lr*dt);
   tickLot(dt);
   earnAcc+=dt;if(earnAcc>=1){earnAcc-=1;earnLog.unshift(0);if(earnLog.length>11)earnLog.pop()}
 }
 let prev=performance.now(),saveT=0;
-function frame(t){const dt=Math.min(.1,(t-prev)/1000);prev=t;tNow+=dt;tick(dt);draw();ui();saveT+=dt;if(saveT>5){saveT=0;save()}requestAnimationFrame(frame)}
+function frame(t){const dt=Math.min(.1,(t-prev)/1000);prev=t;tNow+=dt;tick(dt*Boosts.speed(),dt);draw();ui();saveT+=dt;if(saveT>5){saveT=0;save()}requestAnimationFrame(frame)}
 // background tabs pause rAF: credit what runs without you for the gap
 setInterval(()=>{const t=performance.now();if(t-prev>900){const g=Math.min(OFFLINE_CAP,(t-prev)/1000);prev=t;
   const x=autoRate()*g;if(x>0){gain(x)}if(S.promo>0)S.promo=Math.max(0,S.promo-g);save()}},1000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 window.addEventListener('pagehide',save);
+Boosts.init({state:()=>S,save,refresh:ui,open:[$('bPromo')],items:[{k:'promo',ico:'☀️',name:'Sunny Saturday',tag:'2× cash',d:'Every wash pays double',cost:PROMO_COST,T:PROMO_T,max:PROMO_MAX},{k:'speed',ico:'⏩',name:'Speed Up',tag:'2× speed',d:'Washing, attendants and cars all move twice as fast',cost:30,T:120,max:600,tick:true},{k:'crowd',ico:'🚗',name:'Car Rush',tag:'more customers',d:'A line around the block: three times as many cars show up',cost:30,T:120,max:600,tick:true}],cash:{life:()=>S.life,give:n=>{S.cash+=n}}});
 fitCanvas();ui(true);requestAnimationFrame(frame);
 window.__S=()=>S; // for testing
 </script>
