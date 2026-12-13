@@ -104,6 +104,10 @@ button.bigb{min-height:54px;font-size:19px;width:100%}
 .flow span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 .flow span.hot{border-color:var(--warn);color:#ffc9c9}
 .flow .tip{grid-column:1/-1;white-space:normal;color:var(--coin);font-weight:800;background:none;border:0;padding:0 2px;text-align:left;height:2.6em;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.flow .tip{cursor:pointer}.flow .tip i{font-style:normal;opacity:.6;font-size:.85em}
+.tlog{max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.tlog div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 8px;display:flex;gap:8px;align-items:baseline}
+.tlog div b{flex:1;font-weight:700;line-height:1.3}.tlog div small{color:var(--dim);white-space:nowrap}.tlog div:first-child{border-color:var(--coin)}
 .flow .tip.calm{color:var(--dim);font-weight:600}
 #happy,#rate{height:18px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .goal .gd{min-height:2.5em;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -208,6 +212,13 @@ button.bigb{min-height:54px;font-size:19px;width:100%}
   <div class="gsum"><div class="gn" id="todoS"></div><div class="bar"><i id="todoB"></i></div></div>
   <div class="gls" id="todoL"></div>
   <div class="btns"><button id="bTodoNo">Close</button></div>
+</div></div>
+
+<div class="ovl" id="tipO" hidden><div class="card">
+  <h2>📜 Tip log</h2>
+  <p>Recent tips, newest at the top. Repeats are grouped with a count.</p>
+  <div class="tlog" id="tipL"></div>
+  <div class="btns"><button id="bTipNo">Close</button></div>
 </div></div>
 
 <div class="ovl" id="resetO" hidden><div class="card">
@@ -1035,6 +1046,13 @@ function goalsHTML(){const L=LV(),a=maxList(),mp=Math.min(1,S.earn/L.target),don
   $('todoL').innerHTML=items.filter(x=>!x.ok).concat(items.filter(x=>x.ok)).map(x=>x.h).join('')}
 $('goalBox').onclick=e=>{if(e.target.closest('button')&&e.target.id!=='gGoals')return;goalsHTML();$('todoO').hidden=false};
 $('bTodoNo').onclick=()=>$('todoO').hidden=true;
+let tipLog=[];
+function logTip(t){if(!t)return;const top=tipLog[0];if(top&&top.t===t){top.at=Date.now();return}
+  const k=tipLog.findIndex(e=>e.t===t);let e;if(k>=0){e=tipLog.splice(k,1)[0];e.n++}else e={t,n:1};e.at=Date.now();tipLog.unshift(e);if(tipLog.length>30)tipLog.pop()}
+function ago(ms){const s=Math.max(0,Math.round(ms/1000));return s<5?'now':s<60?s+'s ago':Math.floor(s/60)+'m ago'}
+function tipLogHTML(){const now=Date.now(),h=tipLog.length?tipLog.map(e=>'<div><b>'+e.t+'</b><small>'+(e.n>1?'×'+e.n+' · ':'')+ago(now-e.at)+'</small></div>').join(''):'<div><b>No tips yet. Tips show up here when something backs up.</b></div>';if($('tipL').innerHTML!==h)$('tipL').innerHTML=h}
+$('flow').onclick=e=>{if(!e.target.closest('.tip'))return;tipLogHTML();$('tipO').hidden=false};
+$('bTipNo').onclick=()=>$('tipO').hidden=true;
 let winPay=0;
 function showWin(){if(!beaten()||!$('lvlO').hidden)return;const pay=levelPay(S.level),nx=level(S.level+1),rg=regionOf(S.level),last=S.level===rg.end,nrg=regionOf(S.level+1);
   const first=!S.paid[S.level];winPay=first?pay:0;
@@ -1051,7 +1069,7 @@ $('gClaim').onclick=showWin;
 $('bStay').onclick=()=>{$('lvlO').hidden=true};
 $('bWinAd').onclick=()=>{const n=winPay;if(!n)return;$('bWinAd').disabled=true;Wallet.watchAd(()=>{Wallet.add(n);winPay=0;$('wCoins').textContent='+'+(n*2);$('bWinAd').textContent='✅ Doubled!';blip(1320,.15)})};
 function carry(){return {winSeen:0,seen:1,mute:S.mute,happy:S.happy,speed:S.speed,rush:S.rush,served:S.served,life:S.life,paid:S.paid,maxLevel:S.maxLevel,rate:0}}
-function goLevel(g){S=Object.assign(fresh(g),carry());useLevel();custs=[];orders=[];waiters=[];chefs=[];bussers=[];dirt=[];drivers=[];winStaff=[];crew=null;incomeWin=[];document.querySelectorAll('.ovl').forEach(o=>o.hidden=true);fit();save();setTab('menu');
+function goLevel(g){S=Object.assign(fresh(g),carry());useLevel();custs=[];orders=[];waiters=[];chefs=[];bussers=[];dirt=[];drivers=[];winStaff=[];crew=null;incomeWin=[];tipLog=[];document.querySelectorAll('.ovl').forEach(o=>o.hidden=true);fit();save();setTab('menu');
   Wallet.toast('🍽️ Welcome to '+LV().name+'!')}
 $('bNext').onclick=()=>goLevel(S.level+1);
 // ---------- region map ----------
@@ -1142,8 +1160,10 @@ function ui(force){
     else if(plate>=2&&busy>=S.chefs)tip=isCounter()?'🛎️ Chefs spend time walking food to the pickup counter: hire another chef':'🛎️ Chefs spend time carrying plates to the pass: hire another chef';
     else if(line>=3)tip='🚪 People are waiting at the door: add tables'+(LV().mix[2]>0?' (some groups need a table for 4)':'');
     const h=(cls,t)=>'<span'+(cls?' class="hot"':'')+'>'+t+'</span>';
-    const html=(S.tablet||isCounter()?'':h(walking>=2,'📝 '+walking+' tickets out'))+h(wait>=2,'🧾 '+cook+' in kitchen')+(isCounter()?h(regQ>=3,'🧾 '+regQ+' at register'):'')+(hasDelivery()?h(phoneReady>=2,'📞 '+phone+' delivery'):'')+(hasRefill()?h(wants>=2,refIco()+' '+wants+' refills'):'')+(isOutdoor()?h(wx.on,wx.on?'🌧️ Raining':'☀️ Sunny'):'')+(hasWaves()?h(wave.on,wave.on?LV().waves[0]+' Rush!':LV().waves[0]+' Rush in '+Math.ceil(wave.t)+'s'):'')+h(0,'👑 You: '+(crew?{reg:'register',idle:'free',cook:'cooking',clean:'wiping',take:'orders',deliver:'serving',refill:'refills'}[crew.job]:'free'))+h(0,'👨‍🍳 '+busy+'/'+S.chefs+' cooking')+(carryOut()?h(plate>=2,isCounter()?'🚶 '+plate+' to pickup':'🛎️ '+plate+' to the pass'):'')+(isCounter()?h(0,'🙋 '+custs.filter(c=>c.st==='fetch'||c.st==='back').length+' picking up'):h(wbusy>=S.waiters&&ready+toOrder>=2,'🤵 '+wbusy+'/'+S.waiters+' serving'))+h(ready>=2,isCounter()?'🛎️ '+ready+' at pickup':'🍽️ '+ready+' ready')+h(toOrder>=2,'✋ '+toOrder+' to order')+(hasDirt()?h(dirty>=2,'🧽 '+dirty+' dirty'):'')+h(line>=3,'🚪 '+line+' in line')+(tip?'<span class="tip">'+tip+'</span>':'<span class="tip calm">✅ No bottlenecks right now</span>');
-    if($('flow').innerHTML!==html)$('flow').innerHTML=html}
+    const html=(S.tablet||isCounter()?'':h(walking>=2,'📝 '+walking+' tickets out'))+h(wait>=2,'🧾 '+cook+' in kitchen')+(isCounter()?h(regQ>=3,'🧾 '+regQ+' at register'):'')+(hasDelivery()?h(phoneReady>=2,'📞 '+phone+' delivery'):'')+(hasRefill()?h(wants>=2,refIco()+' '+wants+' refills'):'')+(isOutdoor()?h(wx.on,wx.on?'🌧️ Raining':'☀️ Sunny'):'')+(hasWaves()?h(wave.on,wave.on?LV().waves[0]+' Rush!':LV().waves[0]+' Rush in '+Math.ceil(wave.t)+'s'):'')+h(0,'👑 You: '+(crew?{reg:'register',idle:'free',cook:'cooking',clean:'wiping',take:'orders',deliver:'serving',refill:'refills'}[crew.job]:'free'))+h(0,'👨‍🍳 '+busy+'/'+S.chefs+' cooking')+(carryOut()?h(plate>=2,isCounter()?'🚶 '+plate+' to pickup':'🛎️ '+plate+' to the pass'):'')+(isCounter()?h(0,'🙋 '+custs.filter(c=>c.st==='fetch'||c.st==='back').length+' picking up'):h(wbusy>=S.waiters&&ready+toOrder>=2,'🤵 '+wbusy+'/'+S.waiters+' serving'))+h(ready>=2,isCounter()?'🛎️ '+ready+' at pickup':'🍽️ '+ready+' ready')+h(toOrder>=2,'✋ '+toOrder+' to order')+(hasDirt()?h(dirty>=2,'🧽 '+dirty+' dirty'):'')+h(line>=3,'🚪 '+line+' in line')+(tip?'<span class="tip">'+tip+' <i>📜</i></span>':'<span class="tip calm">✅ No bottlenecks right now'+(tipLog.length?' <i>· 📜 tap for tip log</i>':'')+'</span>');
+    logTip(tip);
+    if($('flow').innerHTML!==html)$('flow').innerHTML=html;
+    if(!$('tipO').hidden)tipLogHTML()}
   const act=BOOSTS.filter(b=>S[b.k]>0);
   $('happy').textContent=act.map(b=>b.ico+' '+b.name+' '+dur(S[b.k])).join(' · ');
   $('coins').textContent='🪙 '+Math.floor(Wallet.coins);
