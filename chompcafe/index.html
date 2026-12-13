@@ -191,6 +191,13 @@ button.bigb{min-height:54px;font-size:19px;width:100%}
   <div class="btns"><button class="go" id="bTblDel" style="background:#e03131">🗑️ Remove table</button><button id="bTblNo">Keep it</button></div>
 </div></div>
 
+<div class="ovl" id="adO" hidden><div class="card">
+  <h2>📣 Advertise a dish</h2>
+  <p id="adP">Pick a dish to put on billboards. For 2 minutes most customers come in wanting it.</p>
+  <div class="bxl" id="adL"></div>
+  <div class="btns"><button id="bAdNo">Close</button></div>
+</div></div>
+
 <div class="ovl" id="todoO" hidden><div class="card">
   <h2 id="todoH">🎯 Goals</h2>
   <p>Hit every goal below to beat this restaurant: earn the money target <b>and</b> max out everything.</p>
@@ -447,7 +454,10 @@ function walkTo(e,tx,ty,sp,dt){const sig=navSig;if(!e.nav||e.nav.tx!==tx||e.nav.
   return true}
 function navSync(){const sig=S.level+'|'+S.tbl.join(',')+'|'+S.rows+'|'+S.bar+'|'+S.win+'|'+H+'|'+PASS_Y;if(sig!==navSig||!NAV){navSig=sig;navBuild()}}
 function moveTo(e,tx,ty,sp,dt){const dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy),s=sp*dt;if(d<=s){e.x=tx;e.y=ty;return true}e.x+=dx/d*s;e.y+=dy/d*s;return false}
-function pickItem(){const own=[];let tot=0;MENU.forEach((m,i)=>{if(owned(i)){const w=1+i*.6;own.push([i,w]);tot+=w}});let r=Math.random()*tot;for(const [i,w] of own){if((r-=w)<=0)return i}return own[own.length-1][0]}
+// advertising: for 2 minutes, 70% of orders are the advertised dish
+const AD_MS=120000,AD_SHARE=.7,adOn=()=>S.ad&&S.ad.until>Date.now()&&owned(S.ad.i),adLeft=()=>adOn()?(S.ad.until-Date.now())/1000:0;
+const adCost=()=>Math.max(LV().f*150,(S.rate||0)*40);
+function pickItem(){if(adOn()&&Math.random()<AD_SHARE)return S.ad.i;const own=[];let tot=0;MENU.forEach((m,i)=>{if(owned(i)){const w=1+i*.6;own.push([i,w]);tot+=w}});let r=Math.random()*tot;for(const [i,w] of own){if((r-=w)<=0)return i}return own[own.length-1][0]}
 function pay(c){const p=c.items.reduce((a,i)=>a+price(i),0)*mult()*(1+Math.random()*.15);S.cash+=p;S.life+=p;S.earn+=p;S.served+=c.n;winAcc+=p;
   const q=tablePos(c.table);pops.push({x:q.x,y:q.y-26,t:0,txt:'+'+money(p)});ching()}
 
@@ -528,6 +538,12 @@ function editTable(k){editK=k;const z=S.tbl[k];if(!z)return;const busy=custs.som
   $('bTblDel').disabled=busy;$('tblO').hidden=false}
 $('bTblDel').onclick=()=>{const k=editK;if(k==null||!S.tbl[k]||custs.some(c=>c.table===k&&c.st!=='leave'))return;S.tbl[k]=0;blip(500,.1);save();ui(true);$('tblO').hidden=true};
 $('bTblNo').onclick=()=>$('tblO').hidden=true;
+function openAd(){const c=adCost();let h='';MENU.forEach((m,i)=>{if(!owned(i))return;
+    h+='<div class="bx"><div class="bi">'+m.icon+'</div><div><div class="bn">'+m.name+'</div><div class="bd">Sells for <b>'+money(price(i))+'</b> · cooks in '+cookTime(i).toFixed(1)+'s</div></div><div class="bb"><button class="go" data-i="'+i+'"'+(S.cash<c?' disabled':'')+'>Advertise · '+money(c)+'</button></div></div>'});
+  $('adL').innerHTML=h;$('adP').textContent='Pick a dish to put on billboards. For 2 minutes most customers come in wanting it.'+(adOn()?' This replaces the '+MENU[S.ad.i].name+' ad.':'');
+  $('adL').querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,c=adCost();if(S.cash<c)return;S.cash-=c;S.ad={i,until:Date.now()+AD_MS};save();ui(true);$('adO').hidden=true;blip(990,.15);Wallet.toast('📣 Advertising '+MENU[i].icon+' '+MENU[i].name+' for 2 minutes!')});
+  $('adO').hidden=false}
+$('bAdNo').onclick=()=>$('adO').hidden=true;
 function help(x,y){
   let best=null,bd=30;
   for(const c of custs){if(c.st==='line'||c.st==='leave')continue;let d=Math.hypot(c.x-x,c.y-6-y);if(seated(c)){const p=tablePos(c.table);d=Math.min(d,Math.hypot(p.x-x,p.y-y)-6)}if(d<bd){bd=d;best=c}}
@@ -574,7 +590,7 @@ function draw(){
   ctx.fillStyle='#c98a4b';ctx.fillRect(48,PASS_Y-8,W-48,14);ctx.fillStyle='#e6a868';ctx.fillRect(48,PASS_Y-8,W-48,4);
   for(const o of orders)if(o.st==='ready')emo(MENU[o.item].icon,stationX(o.item)+(orders.filter(x=>x.st==='ready'&&x.item===o.item).indexOf(o))*7,PASS_Y-6,15);
   // door
-  ctx.fillStyle='#22324a';ctx.fillRect(4,H-8,40,8);ctx.fillStyle='#7a5a3a';ctx.fillRect(0,PASS_Y-8,46,6);
+  ctx.fillStyle='#22324a';ctx.fillRect(4,H-8,40,8);if(adOn()){ctx.fillStyle='#000a';rr(W-92,PASS_Y+6,84,24,8);ctx.fill();emo('📣',W-78,PASS_Y+18,14);emo(MENU[S.ad.i].icon,W-58,PASS_Y+18,15);ctx.fillStyle='#ffd23f';ctx.font='800 11px Nunito,sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(dur(adLeft()),W-46,PASS_Y+18)}ctx.fillStyle='#7a5a3a';ctx.fillRect(0,PASS_Y-8,46,6);
   // tables
   const L=LV();
   for(let k=0;k<S.rows*L.cols;k++){const p=tablePos(k);
@@ -653,6 +669,8 @@ function rowsFor(t){const R=[];
     R.push(staffRow('👨‍🍳','Chefs',()=>S.chefs,MAXCHEF_,()=>chefCost(S.chefs),()=>'Cook '+S.chefs+' order'+(S.chefs>1?'s':'')+' at once',()=>{S.chefs++}));
     R.push(levelRow('🔪','Sharper Knives','knife',()=>CAP('knife'),knifeCost,()=>'Cooking '+Math.round(S.knife*18)+'% faster'));
   }else{
+    R.push({ico:'📣',badge:null,name:()=>'Advertise a Dish',sub:()=>adOn()?'Now advertising '+MENU[S.ad.i].icon+' '+MENU[S.ad.i].name+': '+dur(adLeft())+' left':'Pick a dish: for 2 minutes most customers order it',
+      btn:()=>[adOn()?'Change':'Pick dish',money(adCost())],can:()=>S.cash>=adCost(),buy:()=>openAd()});
     R.push(expRow('🧱','Expand Dining Room','rows',()=>LV().rmax,rowCost,()=>'Room for '+maxTables()+' tables and '+MAXWAIT_()+' waiters'+(S.rows<LV().rmax?' → '+(maxTables()+LV().cols-LV().block.filter(k=>Math.floor(k/LV().cols)===S.rows).length)+' tables':''),'Dining room expanded! Room for more tables'));
     R.push({note:'Crowd at '+LV().name+': '+mixText(LV())+'. Groups only sit at a table big enough for all of them. Tap any table in the restaurant to remove it.'});
     for(const z of SIZES)R.push({ico:SIZE_ICO[z],badge:()=>''+S.tbl.filter((t,k)=>t===z&&isOpen(k)).length,name:()=>SIZE_NAME[z],
