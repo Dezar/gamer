@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Market Acres</title>
 <script src="../wallet.js"></script>
-<meta name="claude:search" content="Market Acres is a farm to market tycoon game. Plant crops, raise animals, cook in a farm kitchen, and sell to customers at a market stall you keep expanding. Hit market goals to earn arcade coins.">
+<meta name="claude:search" content="Market Acres is a farm to market tycoon game. Watch your farm come alive: plant crops, raise animals, cook in a farm kitchen, and sell to customers at a market stall you keep expanding. Hit market goals to earn arcade coins.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
@@ -36,6 +36,7 @@ button.ok{background:#2f7a4c;border-color:#4fbf7a}
 .goal .gd{font-weight:800;font-size:15px}
 .bar{height:8px;border-radius:99px;background:#0006;overflow:hidden;margin-top:4px}
 .bar i{display:block;height:100%;width:0;background:var(--coin);border-radius:99px}
+#scene{display:block;width:100%;border-radius:16px;border:1px solid var(--line);touch-action:manipulation;cursor:pointer;background:#3f7a3a}
 .barn{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;align-items:center;background:#0002;border:1px dashed var(--line);border-radius:14px;padding:5px 6px;min-height:46px}
 .barn::-webkit-scrollbar{display:none}
 .barn .lab{font:400 14px 'Lilita One',sans-serif;color:var(--dim);flex:none;padding:0 4px}
@@ -152,6 +153,7 @@ button.ok{background:#2f7a4c;border-color:#4fbf7a}
     </div>
     <button class="cn" id="gClaim" disabled>Claim</button>
   </div>
+  <canvas id="scene" aria-label="Your farm. Tap crops to plant or harvest, tap the pen to collect, tap a customer to sell."></canvas>
   <div class="barn" id="barn"></div>
   <div class="tabs" id="tabs">
     <button data-t="field" class="on"><b>🌱</b>Field<span class="bdg g" id="bdField" hidden></span></button>
@@ -321,12 +323,12 @@ const canServe=c=>Object.entries(c.w).every(([k,q])=>have(k)>=q);
 // ---------- actions ----------
 function plant(i,id,quiet){const pl=S.plots[i],c=cropOf(id);if(pl.c||!c||!S.unl[id]||S.cash<c.seed)return false;
   S.cash-=c.seed;pl.c=id;pl.p=0;if(!quiet)blip(520,.05);return true}
-function harvest(i,quiet){const pl=S.plots[i];if(!pl.c||pl.p<1)return false;addInv(pl.c,1);S.harv[pl.c]=(S.harv[pl.c]||0)+1;
+function harvest(i,quiet){const pl=S.plots[i];if(!pl.c||pl.p<1)return false;if(LIVE)fly(ITEMS[pl.c].icon,plotPos(i),barnPos());addInv(pl.c,1);S.harv[pl.c]=(S.harv[pl.c]||0)+1;
   if(!quiet){pop(document.querySelector('[data-plot="'+i+'"]'),'+1 '+ITEMS[pl.c].icon);blip(700,.06)}pl.c=null;pl.p=0;return true}
-function collect(a,quiet){const s=S.an[a.id];if(!s.st)return false;addInv(a.prod,s.st);if(!quiet){pop(document.querySelector('[data-an="'+a.id+'"]'),'+'+s.st+' '+ITEMS[a.prod].icon);blip(640,.06)}s.st=0;return true}
+function collect(a,quiet){const s=S.an[a.id];if(!s.st)return false;if(LIVE){const sp=animS.find(x=>x.k===a.id);fly(ITEMS[a.prod].icon,sp||{x:PEN.x+PEN.w/2,y:PEN.y+PEN.h/2},barnPos())}addInv(a.prod,s.st);if(!quiet){pop(document.querySelector('[data-an="'+a.id+'"]'),'+'+s.st+' '+ITEMS[a.prod].icon);blip(640,.06)}s.st=0;return true}
 function serve(ci,quiet){const c=S.cust[ci];if(!c||!canServe(c))return false;
   for(const [k,q] of Object.entries(c.w))S.inv[k]-=q;
-  const pay=orderPay(c);earn(pay);S.served++;S.cust.splice(ci,1);
+  const pay=orderPay(c);earn(pay);if(LIVE){gone.set(c.id,pay);fly(ITEMS[Object.keys(c.w)[0]].icon,barnPos(),{x:300,y:178})}S.served++;S.cust.splice(ci,1);
   if(!quiet){blip(880,.1);pop($('cash'),'+'+money(pay))}return true}
 function cook(r){const free=S.stoves.findIndex(x=>!x);if(free<0||!canMake(r))return false;
   for(const [k,n] of Object.entries(r.ing))S.inv[k]-=n;S.stoves[free]={r:r.id,p:0};blip(600,.06);return true}
@@ -339,7 +341,8 @@ function newCustomer(){const av=available();if(!av.length)return;
   const pat=50+20*nk;S.cust.push({id:S.cid++,f:FACES[Math.floor(Math.random()*FACES.length)],w,pat,pat0:pat})}
 
 // ---------- simulation ----------
-let cashierT=0;
+let cashierT=0,LIVE=false;
+function plotTap(i){const pl=S.plots[i];if(!pl)return;if(!pl.c){if(!plant(i,S.sel)&&S.cash<cropOf(S.sel).seed)Wallet.toast('Not enough cash for '+cropOf(S.sel).name+' seeds')}else if(pl.p>=1)harvest(i)}
 function step(dt,quiet){
   if(S.sun>0)S.sun=Math.max(0,S.sun-dt);
   const g=growX();
@@ -347,10 +350,11 @@ function step(dt,quiet){
   ANIMALS.forEach(a=>{const s=S.an[a.id];if(!s.n)return;const cap=s.n*PEN_HOLD;if(s.st>=cap){s.p=0;return}
     s.p+=dt*sunX()/a.t;if(s.p>=1){const k=Math.floor(s.p);s.p-=k;s.st=Math.min(cap,s.st+k*s.n)}});
   S.stoves.forEach((st,i)=>{if(!st)return;const r=recOf(st.r);st.p+=dt*sunX()/r.t;
-    if(st.p>=1){addInv(r.id,1);S.made[r.id]=(S.made[r.id]||0)+1;S.stoves[i]=null;if(!quiet){blip(760,.08);Wallet.toast(r.icon+' '+r.name+' is ready')}}});
-  if(S.up.hand){S.plots.forEach((pl,i)=>{if(pl.c&&pl.p>=1){const c=pl.c;harvest(i,true);plant(i,c,true)}});ANIMALS.forEach(a=>collect(a,true))}
+    if(st.p>=1){addInv(r.id,1);S.made[r.id]=(S.made[r.id]||0)+1;S.stoves[i]=null;if(LIVE){blip(760,.08);fly(r.icon,{x:KIT.x+35,y:KIT.y+40},barnPos())}}});
+  // live, the farmhand walks to the work (see the scene); offline and in background tabs it's instant
+  if(S.up.hand&&!LIVE){S.plots.forEach((pl,i)=>{if(pl.c&&pl.p>=1){const c=pl.c;harvest(i,true);plant(i,c,true)}});ANIMALS.forEach(a=>collect(a,true))}
   // customers
-  for(let i=S.cust.length-1;i>=0;i--){S.cust[i].pat-=dt;if(S.cust[i].pat<=0)S.cust.splice(i,1)}
+  for(let i=S.cust.length-1;i>=0;i--){S.cust[i].pat-=dt;if(S.cust[i].pat<=0){if(LIVE)gone.set(S.cust[i].id,0);S.cust.splice(i,1)}}
   S.nextC-=dt;if(S.nextC<=0){S.nextC=arriveT()*(.7+Math.random()*.6);if(S.cust.length<slots())newCustomer()}
   if(S.up.cashier){cashierT-=dt;if(cashierT<=0){const ci=S.cust.findIndex(canServe);if(ci>=0){serve(ci,true);cashierT=2}}}
 }
@@ -459,7 +463,7 @@ document.querySelector('.wrap').addEventListener('click',ev=>{const b=ev.target.
   switch(a){
     case 'sel':S.sel=k;break;
     case 'unl':{const c=cropOf(k);if(S.cash<c.unl)return;S.cash-=c.unl;S.unl[k]=1;S.sel=k;Wallet.toast(c.icon+' '+c.name+' seeds unlocked!');blip(880,.12);break}
-    case 'plot':{const i=+b.dataset.plot,pl=S.plots[i];if(!pl.c){if(!plant(i,S.sel)&&S.cash<cropOf(S.sel).seed)Wallet.toast('Not enough cash for '+cropOf(S.sel).name+' seeds')}else if(pl.p>=1)harvest(i);break}
+    case 'plot':plotTap(+b.dataset.plot);break;
     case 'plantall':{let n=0;S.plots.forEach((p,i)=>{if(plant(i,S.sel,true))n++});if(n)blip(520,.08);break}
     case 'harvall':{let n=0;S.plots.forEach((p,i)=>{if(p.c&&p.p>=1){harvest(i,true);n++}});if(n){blip(700,.1);pop(b,'+'+n+' crops')}break}
     case 'buyplot':{const c=plotCost(S.plots.length);if(S.cash<c||S.plots.length>=PLOT_MAX)return;S.cash-=c;S.plots.push({c:null,p:0});blip(780,.1);break}
@@ -518,6 +522,140 @@ function pop(el,txt){if(!el||document.hidden)return;const r=el.getBoundingClient
   p.style.left=(r.left+r.width/2-24)+'px';p.style.top=(r.top)+'px';document.body.appendChild(p);
   requestAnimationFrame(()=>{p.style.transform='translateY(-40px)';p.style.opacity='0'});setTimeout(()=>p.remove(),850)}
 
+// ---------- live scene ----------
+// A little farm you can watch: crops grow in the field, animals wander the pen, the farmhand walks to the work,
+// goods fly to the barn, and customers walk up the road to the stall, pay, and head home.
+const W=360,H=236;
+const BARN={x:8,y:6,w:58,h:44},PEN={x:150,y:8,w:122,h:96},KIT={x:282,y:8,w:70,h:66},STALL={x:246,y:112,w:108,h:72},ROAD_Y=212;
+const plotPos=i=>({x:8+(i%4)*34+16,y:58+Math.floor(i/4)*34+16});
+const barnPos=()=>({x:BARN.x+BARN.w/2,y:BARN.y+BARN.h-8});
+const queuePos=k=>k===0?{x:300,y:198}:{x:300-30*k,y:ROAD_Y+6};
+const cv=$('scene'),ctx=cv.getContext('2d');let scl=1;
+function fit(){const w=cv.clientWidth||360,dpr=Math.min(3,window.devicePixelRatio||1);cv.style.height=(w*H/W)+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(w*H/W*dpr);scl=w/W*dpr}
+window.addEventListener('resize',fit);fit();
+const flyers=[],fxs=[],puffs=[],cs=new Map(),gone=new Map(),animS=[];
+const hand={x:150,y:200,job:null,t:0,bob:0,face:1};
+const COLS=['#e8584a','#4a90e2','#f5a623','#9b59b6','#2ecc71','#e67e22','#1abc9c','#ec6fa8'];
+function fly(e,a,b){flyers.push({e,x0:a.x,y0:a.y,x1:b.x,y1:b.y,t:0})}
+function fx(txt,x,y,em){fxs.push({txt,x,y,t:0,em})}
+function moveTo(o,tx,ty,sp,dt){const dx=tx-o.x,dy=ty-o.y,d=Math.hypot(dx,dy);if(d<1.5){o.x=tx;o.y=ty;return true}
+  const m=Math.min(d,sp*dt);o.x+=dx/d*m;o.y+=dy/d*m;o.bob=(o.bob||0)+dt*12;if(Math.abs(dx)>.5)o.face=dx>0?1:-1;return false}
+function penSpot(k){if(k==='bee')return {x:PEN.x+PEN.w-22+Math.random()*16-8,y:PEN.y+20+Math.random()*16-8};
+  return {x:PEN.x+14+Math.random()*(PEN.w-28),y:PEN.y+22+Math.random()*(PEN.h-32)}}
+function scene(dt){
+  // customers: one walker per customer in line; served ones leave right with a bag, upset ones leave left
+  S.cust.forEach((c,k)=>{let sp=cs.get(c.id);if(!sp){sp={x:-14-Math.random()*20,y:ROAD_Y+6,f:c.f,col:COLS[c.id%COLS.length],bob:0,face:1};cs.set(c.id,sp)}
+    const q=queuePos(k);sp.here=moveTo(sp,q.x,q.y,70,dt)});
+  for(const [id,sp] of cs){if(S.cust.some(c=>c.id===id))continue;
+    if(!sp.st){const pay=gone.get(id);sp.st=pay?'paid':'mad';gone.delete(id);if(pay){fx('+'+money(pay),sp.x,sp.y-34);fx('💵',sp.x+14,sp.y-14,1)}}
+    const out=sp.st==='paid'?W+30:-30;moveTo(sp,out,ROAD_Y+6+(sp.st==='paid'?4:-2),80,dt);if(Math.abs(sp.x-out)<2)cs.delete(id)}
+  // animals: up to 3 walkers per kind
+  ANIMALS.forEach(a=>{const want=Math.min(3,S.an[a.id].n);let have=animS.filter(x=>x.k===a.id);
+    while(have.length<want){const p=penSpot(a.id);const n={k:a.id,x:p.x,y:p.y,tx:p.x,ty:p.y,wait:Math.random()*2,bob:0,face:1};animS.push(n);have.push(n);fx('❤️',p.x,p.y-12,1)}
+    while(have.length>want){animS.splice(animS.indexOf(have.pop()),1)}});
+  for(const s of animS){const bee=s.k==='bee';
+    if(s.wait>0){s.wait-=dt;if(bee){s.x+=Math.sin(performance.now()/90+s.tx)*.6;s.y+=Math.cos(performance.now()/110+s.ty)*.6}continue}
+    if(moveTo(s,s.tx,s.ty,bee?40:14,dt)){const p=penSpot(s.k);s.tx=p.x;s.ty=p.y;s.wait=bee?.3+Math.random():1+Math.random()*3}}
+  // farmhand: walk to ripe crops (harvest + replant everything ripe nearby), then to the pen when goods wait
+  if(S.up.hand){
+    if(!hand.job){let best=-1,bd=1e9;S.plots.forEach((pl,i)=>{if(pl.c&&pl.p>=1){const p=plotPos(i),d=Math.hypot(p.x-hand.x,p.y-hand.y);if(d<bd){bd=d;best=i}}});
+      if(best>=0){const p=plotPos(best);hand.job={k:'plot',x:p.x,y:p.y+12}}
+      else if(ANIMALS.some(a=>S.an[a.id].st>0))hand.job={k:'pen',x:PEN.x+PEN.w/2,y:PEN.y+PEN.h+6};
+      else if(Math.hypot(hand.x-150,hand.y-196)>4)hand.job={k:'idle',x:150,y:196}}
+    if(hand.job&&moveTo(hand,hand.job.x,hand.job.y,110,dt)){hand.t+=dt;
+      if(hand.t>.2){hand.t=0;const j=hand.job;hand.job=null;
+        if(j.k==='plot')S.plots.forEach((pl,i)=>{const p=plotPos(i);if(pl.c&&pl.p>=1&&Math.hypot(p.x-j.x,p.y+12-j.y)<40){const c=pl.c;harvest(i,true);plant(i,c,true)}});
+        if(j.k==='pen')ANIMALS.forEach(a=>collect(a,true))}}}
+  // kitchen smoke
+  if(S.kit&&S.stoves.some(x=>x)&&Math.random()<dt*3)puffs.push({x:KIT.x+52,y:KIT.y+2,t:0});
+  for(let i=puffs.length-1;i>=0;i--){puffs[i].t+=dt;if(puffs[i].t>1.6)puffs.splice(i,1)}
+  for(let i=flyers.length-1;i>=0;i--){flyers[i].t+=dt/.7;if(flyers[i].t>=1)flyers.splice(i,1)}
+  for(let i=fxs.length-1;i>=0;i--){fxs[i].t+=dt;if(fxs[i].t>1.1)fxs.splice(i,1)}
+  if(flyers.length>40)flyers.splice(0,flyers.length-40);
+}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
+function emo(e,x,y,s,flip){ctx.font=s+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  if(flip){ctx.save();ctx.translate(x,y);ctx.scale(-1,1);ctx.fillText(e,0,0);ctx.restore()}else ctx.fillText(e,x,y)}
+function person(x,y,body,head,bob){const b=Math.sin(bob||0)*1.2;
+  ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(x,y+10,9,3.5,0,0,7);ctx.fill();
+  ctx.fillStyle=body;ctx.beginPath();ctx.arc(x,y+2+Math.abs(b),8,0,7);ctx.fill();
+  emo(head,x,y-10+Math.abs(b),17)}
+function bubble(x,y,icons,col){const w=8+icons.length*17;ctx.fillStyle=col;rr(x-w/2,y-12,w,22,8);ctx.fill();
+  ctx.beginPath();ctx.moveTo(x-4,y+9);ctx.lineTo(x+4,y+9);ctx.lineTo(x,y+14);ctx.fill();icons.forEach((e,i)=>emo(e,x-w/2+12.5+i*17,y-1,13))}
+function draw(){
+  ctx.setTransform(scl,0,0,scl,0,0);
+  ctx.fillStyle='#3f7a3a';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#467f3f';for(let i=0;i<40;i++){const x=(i*73)%W,y=(i*41)%200;ctx.fillRect(x,y,3,2)}
+  // road
+  ctx.fillStyle='#8a7357';ctx.fillRect(0,ROAD_Y-12,W,H-ROAD_Y+12);ctx.fillStyle='#9c8464';ctx.fillRect(0,ROAD_Y-12,W,3);
+  ctx.fillStyle='#b9a27f';for(let x=4;x<W;x+=26)ctx.fillRect(x,ROAD_Y+18,12,2);
+  // barn
+  ctx.fillStyle='#b8402e';ctx.fillRect(BARN.x,BARN.y+14,BARN.w,BARN.h-14);
+  ctx.fillStyle='#7a2a1e';ctx.beginPath();ctx.moveTo(BARN.x-3,BARN.y+16);ctx.lineTo(BARN.x+BARN.w/2,BARN.y);ctx.lineTo(BARN.x+BARN.w+3,BARN.y+16);ctx.fill();
+  ctx.fillStyle='#f3e6c8';ctx.fillRect(BARN.x+18,BARN.y+24,22,20);ctx.strokeStyle='#b8402e';ctx.lineWidth=2;ctx.beginPath();
+  ctx.moveTo(BARN.x+18,BARN.y+24);ctx.lineTo(BARN.x+40,BARN.y+44);ctx.moveTo(BARN.x+40,BARN.y+24);ctx.lineTo(BARN.x+18,BARN.y+44);ctx.stroke();
+  const tot=Object.values(S.inv).reduce((a,b)=>a+b,0);
+  ctx.fillStyle='#0008';rr(BARN.x+BARN.w+2,BARN.y+20,44,18,9);ctx.fill();ctx.fillStyle='#fbf7e8';ctx.font='800 11px Nunito,sans-serif';ctx.textAlign='center';ctx.fillText('📦 '+fmt(tot),BARN.x+BARN.w+24,BARN.y+30);
+  // field
+  const g=growX();
+  for(let i=0;i<PLOT_MAX;i++){const p=plotPos(i),x=p.x-15,y=p.y-15;
+    if(i>=S.plots.length){ctx.strokeStyle='#ffffff26';ctx.setLineDash([3,3]);ctx.lineWidth=1;rr(x,y,30,30,6);ctx.stroke();ctx.setLineDash([]);continue}
+    const pl=S.plots[i];ctx.fillStyle='#5b3c24';rr(x,y,30,30,6);ctx.fill();ctx.fillStyle='#452c19';for(let k=1;k<4;k++)ctx.fillRect(x+3,y+k*7.5,24,2);
+    if(!pl.c)continue;const c=cropOf(pl.c);
+    if(pl.p>=1){ctx.strokeStyle='#ffc94a';ctx.lineWidth=2;rr(x,y,30,30,6);ctx.stroke();emo(c.icon,p.x,p.y-1+Math.sin(performance.now()/250+i)*1.5,22)}
+    else{emo(pl.p<.2?'🌱':c.icon,p.x,p.y-2,pl.p<.2?13:10+pl.p*10);ctx.fillStyle='#0008';ctx.fillRect(x+3,y+25,24,3);ctx.fillStyle='#8ef0a5';ctx.fillRect(x+3,y+25,24*pl.p,3)}}
+  // pen
+  ctx.fillStyle='#5a9447';rr(PEN.x,PEN.y,PEN.w,PEN.h,8);ctx.fill();
+  ctx.strokeStyle='#c9a46a';ctx.lineWidth=2;ctx.strokeRect(PEN.x+2,PEN.y+2,PEN.w-4,PEN.h-4);ctx.strokeRect(PEN.x+2,PEN.y+10,PEN.w-4,0);
+  ctx.fillStyle='#8a6a3e';for(let x=PEN.x+2;x<=PEN.x+PEN.w-2;x+=20){ctx.fillRect(x-2,PEN.y,4,PEN.h)}
+  if(S.an.bee.n){ctx.fillStyle='#e7b84a';rr(PEN.x+PEN.w-30,PEN.y+14,16,18,4);ctx.fill();ctx.fillStyle='#b8862a';ctx.fillRect(PEN.x+PEN.w-30,PEN.y+20,16,2);ctx.fillRect(PEN.x+PEN.w-30,PEN.y+26,16,2)}
+  if(!ANIMALS.some(a=>S.an[a.id].n)){ctx.fillStyle='#ffffffaa';ctx.font='800 11px Nunito,sans-serif';ctx.textAlign='center';ctx.fillText('Empty pen',PEN.x+PEN.w/2,PEN.y+PEN.h/2+4)}
+  const sorted=[...animS].sort((a,b)=>a.y-b.y);const shownProd={};
+  for(const s of sorted){const a=animOf(s.k);
+    if(S.an[s.k].st>0&&!shownProd[s.k]){shownProd[s.k]=1;emo(ITEMS[a.prod].icon,s.x+(s.k==='bee'?-12:10),s.y+6,11)}
+    emo(a.icon,s.x,s.y+(s.wait>0?0:Math.sin(s.bob)*1),s.k==='bee'?11:19,s.face>0)}
+  // kitchen
+  if(S.kit){ctx.fillStyle='#f0e2c0';ctx.fillRect(KIT.x,KIT.y+22,KIT.w,KIT.h-22);ctx.fillStyle='#8a4b2a';ctx.beginPath();ctx.moveTo(KIT.x-4,KIT.y+24);ctx.lineTo(KIT.x+KIT.w/2,KIT.y+4);ctx.lineTo(KIT.x+KIT.w+4,KIT.y+24);ctx.fill();
+    ctx.fillStyle='#6b3a22';ctx.fillRect(KIT.x+48,KIT.y,9,14);
+    const act=S.stoves.find(x=>x);ctx.fillStyle=act?'#ffcf70':'#5d6b7a';rr(KIT.x+8,KIT.y+32,28,22,4);ctx.fill();if(act)emo(recOf(act.r).icon,KIT.x+22,KIT.y+43,15);
+    ctx.fillStyle='#6b3a22';ctx.fillRect(KIT.x+44,KIT.y+36,18,30)}
+  else{ctx.strokeStyle='#ffffff40';ctx.setLineDash([4,4]);ctx.lineWidth=1.5;rr(KIT.x,KIT.y+10,KIT.w,KIT.h-10,6);ctx.stroke();ctx.setLineDash([]);
+    emo('🍳',KIT.x+KIT.w/2,KIT.y+32,18);ctx.fillStyle='#ffffffaa';ctx.font='800 10px Nunito,sans-serif';ctx.textAlign='center';ctx.fillText('Kitchen '+money(KITCHEN_COST),KIT.x+KIT.w/2,KIT.y+55)}
+  for(const p of puffs){ctx.globalAlpha=Math.max(0,.6-p.t*.37);ctx.fillStyle='#ddd';ctx.beginPath();ctx.arc(p.x+Math.sin(p.t*3)*4,p.y-p.t*18,3+p.t*4,0,7);ctx.fill();ctx.globalAlpha=1}
+  // stall
+  const sx=STALL.x,sy=STALL.y;
+  ctx.fillStyle='#7a5530';ctx.fillRect(sx+6,sy+14,5,STALL.h-14);ctx.fillRect(sx+STALL.w-11,sy+14,5,STALL.h-14);
+  for(let i=0;i<6;i++){ctx.fillStyle=i%2?'#fbf7e8':'#e8584a';ctx.fillRect(sx+i*STALL.w/6,sy,STALL.w/6,16)}
+  for(let i=0;i<6;i++){ctx.fillStyle=i%2?'#fbf7e8':'#e8584a';ctx.beginPath();ctx.arc(sx+(i+.5)*STALL.w/6,sy+16,STALL.w/12,0,Math.PI);ctx.fill()}
+  if(S.up.cashier)person(sx+STALL.w/2+12,sy+38,'#4a90e2','💁',0);
+  ctx.fillStyle='#a0703f';ctx.fillRect(sx,sy+50,STALL.w,22);ctx.fillStyle='#c48a4f';ctx.fillRect(sx,sy+50,STALL.w,5);
+  const disp=ORDER.filter(k=>have(k)>0).slice(-5);disp.forEach((k,i)=>emo(ITEMS[k].icon,sx+14+i*20,sy+46,15));
+  ctx.fillStyle='#ffc94a';ctx.font='400 11px "Lilita One",sans-serif';ctx.textAlign='center';ctx.fillText('MARKET',sx+STALL.w/2,sy+64);
+  // customers
+  const cus=[...cs.values()].sort((a,b)=>a.y-b.y);
+  for(const sp of cus){const walking=!sp.here||sp.st;person(sp.x,sp.y,sp.col,sp.f,walking?sp.bob:0);
+    if(sp.st==='paid')emo('🛍️',sp.x+12,sp.y+2,12);else if(sp.st==='mad')emo('💢',sp.x+10,sp.y-20,12)}
+  S.cust.forEach((c,k)=>{const sp=cs.get(c.id);if(!sp||!sp.here)return;
+    if(k===0){const ok=canServe(c);bubble(sp.x-28-Object.keys(c.w).length*8,sp.y-26,Object.keys(c.w).map(i=>ITEMS[i].icon),ok?'#d8ffe2':'#fff')}
+    if(c.pat<12)emo('😠',sp.x+11,sp.y-18,11)});
+  // farmhand
+  if(S.up.hand)person(hand.x,hand.y,'#3f8a4a','🧑‍🌾',hand.job?hand.bob:0);
+  // sun
+  if(S.sun>0){ctx.globalAlpha=.12+.04*Math.sin(performance.now()/400);ctx.fillStyle='#ffe27a';ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;emo('☀️',W-18,H-16,20)}
+  for(const f of flyers){const t=f.t,x=f.x0+(f.x1-f.x0)*t,y=f.y0+(f.y1-f.y0)*t-Math.sin(t*Math.PI)*30;ctx.globalAlpha=t>.85?(1-t)/.15:1;emo(f.e,x,y,15);ctx.globalAlpha=1}
+  for(const p of fxs){ctx.globalAlpha=Math.max(0,1-p.t/1.1);
+    if(p.em)emo(p.txt,p.x,p.y-p.t*20,14);
+    else{ctx.font='400 15px "Lilita One",sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#0008';ctx.strokeText(p.txt,p.x,p.y-p.t*26);ctx.fillStyle='#8ef0a5';ctx.fillText(p.txt,p.x,p.y-p.t*26)}
+    ctx.globalAlpha=1}
+}
+cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
+  for(let i=0;i<S.plots.length;i++){const p=plotPos(i);if(Math.abs(x-p.x)<17&&Math.abs(y-p.y)<17){plotTap(i);save();ui(true);return}}
+  for(let k=0;k<S.cust.length;k++){const sp=cs.get(S.cust[k].id);if(sp&&Math.abs(x-sp.x)<16&&y>sp.y-28&&y<sp.y+14){if(!serve(k)){S.tab='market';Wallet.toast('Not enough goods for that order yet')}save();ui(true);return}}
+  if(x>PEN.x&&x<PEN.x+PEN.w&&y>PEN.y&&y<PEN.y+PEN.h){let any=false;ANIMALS.forEach(a=>{if(collect(a,true))any=true});if(any)blip(640,.08);else S.tab='animals';save();ui(true);return}
+  if(x>KIT.x&&y<KIT.y+KIT.h){S.tab='kitchen';ui(true);return}
+  if(x>STALL.x&&y>STALL.y&&y<STALL.y+STALL.h){S.tab='market';ui(true);return}
+  if(x<BARN.x+BARN.w+46&&y<BARN.y+BARN.h){$('barnO').hidden=false;barnList();return}});
+
 // ---------- draw ----------
 let lastUI=0;
 function ui(force){
@@ -544,9 +682,9 @@ function ui(force){
 }
 Wallet.onChange(()=>ui(true));
 let prev=performance.now(),saveT=0;
-function frame(t){const dt=Math.min(1,(t-prev)/1000);prev=t;step(dt);ui();saveT+=dt;if(saveT>5){saveT=0;save()}requestAnimationFrame(frame)}
+function frame(t){const dt=Math.min(1,(t-prev)/1000);prev=t;LIVE=true;step(dt);scene(dt);draw();ui();saveT+=dt;if(saveT>5){saveT=0;save()}requestAnimationFrame(frame)}
 // background tabs pause rAF: catch up with a timer so the farm keeps going while the tab is open but hidden
-setInterval(()=>{const t=performance.now();if(t-prev>900){let d=Math.min(OFFLINE_CAP,(t-prev)/1000);prev=t;while(d>0){const x=Math.min(1,d);step(x,true);d-=x}save()}},1000);
+setInterval(()=>{const t=performance.now();if(t-prev>900){let d=Math.min(OFFLINE_CAP,(t-prev)/1000);prev=t;LIVE=false;while(d>0){const x=Math.min(1,d);step(x,true);d-=x}LIVE=true;save()}},1000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 window.addEventListener('pagehide',save);
 ui(true);requestAnimationFrame(frame);
