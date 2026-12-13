@@ -67,6 +67,14 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
 .how{list-style:none;padding:0;margin:0 0 16px;text-align:left;display:grid;gap:6px}
 .how li{background:#0003;border-radius:12px;padding:7px 11px;font-size:15px}
 .how b{color:var(--acc)}
+.bxl{display:grid;gap:8px;margin:0 0 14px;text-align:left}
+.bx{display:grid;grid-template-columns:36px 1fr;gap:6px 10px;align-items:center;background:#0003;border-radius:14px;padding:8px 10px}
+.bx .bi{font-size:26px;text-align:center}
+.bx .bn{font:400 17px/1.1 'Lilita One',sans-serif}
+.bx .bd{font-size:13px;color:var(--dim)}
+.bx .bd b{color:var(--coin)}
+.bx .bb{grid-column:1/-1;display:flex;gap:6px}
+.bx .bb button{flex:1;min-height:40px;font-size:14px}
 .foot{text-align:center;color:var(--dim);font-size:13px}
 .foot button{min-height:34px;font-size:13px;background:none}
 @media (max-width:400px){h1{font-size:22px}.it{grid-template-columns:44px 1fr auto}.it .ico{width:44px;height:44px;font-size:23px}.it button{min-width:84px;padding:4px 8px}}
@@ -81,7 +89,7 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
   <canvas id="scene" aria-label="Your restaurant. Tap a customer to help serve them."></canvas>
   <div class="cashrow">
     <div class="cv"><div id="cash">$0</div><div id="rate">$0 / sec</div><div id="happy" hidden></div></div>
-    <button class="cn" id="bHappy" title="Spend arcade coins: double prices for a while">🎉 Happy Hour</button>
+    <button class="cn" id="bBoost" title="Boosts: watch an ad or spend arcade coins">⚡ Boosts</button>
   </div>
   <div class="goal">
     <div class="gt">
@@ -106,7 +114,7 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
     <li><b>Tap a customer</b> to pitch in: take their order, hurry the kitchen or rush their food over.</li>
     <li><b>Upgrade menu items</b> so they sell for more. Every 10 levels a dish gets a fancy new name and a price jump.</li>
     <li>Buy <b>kitchen equipment</b> to add new dishes, then more <b>tables, waiters and chefs</b> to serve more people.</li>
-    <li>Finish <b>goals</b> to earn arcade 🪙 coins. Spend coins on <b>🎉 Happy Hour</b> for double prices.</li>
+    <li>Finish <b>goals</b> to earn arcade 🪙 coins. Tap <b>⚡ Boosts</b> to watch an ad or spend coins for Happy Hour, Speed Up, a Customer Rush, or a bag of cash.</li>
   </ul>
   <div class="btns"><button class="go" id="bGo">Open the doors</button></div>
 </div></div>
@@ -118,10 +126,11 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
   <div class="btns"><button class="go" id="bTake">Collect</button><button class="cn" id="bAd">▶ Watch ad: ×2</button></div>
 </div></div>
 
-<div class="ovl" id="happyO" hidden><div class="card">
-  <h2>🎉 Happy Hour</h2>
-  <p>Every customer pays double for 2 minutes. Buy again to add more time (up to 10 minutes).</p>
-  <div class="btns"><button class="go" id="bHappyAd">▶ Watch ad · Start</button><button class="cn" id="bHappyBuy">🪙 30 · Start</button><button id="bHappyNo">Not now</button></div>
+<div class="ovl" id="boostO" hidden><div class="card">
+  <h2>⚡ Boosts</h2>
+  <p>Each boost lasts 2 minutes. Start one again to add time, up to 10 minutes.</p>
+  <div class="bxl" id="boostList"></div>
+  <div class="btns"><button id="bBoostNo">Close</button></div>
 </div></div>
 
 <div class="ovl" id="resetO" hidden><div class="card">
@@ -148,7 +157,12 @@ const MENU=[
 ].map(a=>({name:a[0],icon:a[1],eq:a[2],eqIcon:a[3],eqCost:a[4],base:a[5],cook:a[6]}));
 const TIERS=['','Classic ','Deluxe ','Gourmet ','Royal ','Legendary '];
 const MAXLV=60,MAXTABLES=10,MAXWAIT=6,MAXCHEF=6,MAXSIGN=12,MAXTRAIN=10,MAXKNIFE=10;
-const OFFLINE_CAP=2*3600,HAPPY_COST=30,HAPPY_T=120,HAPPY_MAX=600;
+const OFFLINE_CAP=2*3600,BOOST_T=120,BOOST_MAX=600,CASH_COINS=10;
+// Boosts: each can be started by watching an ad or spending arcade coins
+const BOOSTS=[
+  {k:'happy',ico:'🎉',name:'Happy Hour',d:'Customers pay double',cost:30},
+  {k:'speed',ico:'⏩',name:'Speed Up',d:'Everything in the restaurant moves twice as fast',cost:30},
+  {k:'rush',ico:'👥',name:'Customer Rush',d:'Three times as many customers show up',cost:30}];
 const KEY='chompcafe.v1';
 
 // Restaurant goals: the only way this game pays arcade coins. Claimed one at a time.
@@ -174,10 +188,10 @@ const money=n=>'$'+fmt(n);
 function dur(s){s=Math.ceil(s);if(s<60)return s+'s';const m=Math.floor(s/60);if(m<60)return m+'m '+(s%60)+'s';return Math.floor(m/60)+'h '+(m%60)+'m'}
 
 // ---------- state ----------
-function fresh(){return {cash:0,life:0,served:0,lv:MENU.map((m,i)=>i<2?1:0),tables:2,waiters:1,chefs:1,sign:0,train:0,knife:0,goal:0,happy:0,rate:0,last:Date.now(),seen:0,mute:0}}
+function fresh(){return {cash:0,life:0,served:0,lv:MENU.map((m,i)=>i<2?1:0),tables:2,waiters:1,chefs:1,sign:0,train:0,knife:0,goal:0,happy:0,speed:0,rush:0,rate:0,last:Date.now(),seen:0,mute:0}}
 let S=fresh();
 try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.lv)){S=Object.assign(fresh(),v);S.lv=MENU.map((m,i)=>Math.max(i<2?1:0,Math.min(MAXLV,+v.lv[i]||0)))}}catch(e){}
-for(const k of ['cash','life','served','rate','happy'])if(!isFinite(S[k])||S[k]<0)S[k]=0;
+for(const k of ['cash','life','served','rate','happy','speed','rush'])if(!isFinite(S[k])||S[k]<0)S[k]=0;
 function save(){S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
 // ---------- economy ----------
@@ -193,7 +207,7 @@ const trainCost=l=>Math.round(180*Math.pow(2.4,l));
 const knifeCost=l=>Math.round(220*Math.pow(2.4,l));
 const walkSpeed=()=>78*(1+.14*S.train);
 const cookTime=i=>MENU[i].cook/(1+.18*S.knife);
-const arriveEvery=()=>4.2/(1+.25*S.sign);
+const arriveEvery=()=>4.2/(1+.25*S.sign)/(S.rush>0?3:1);
 const mult=()=>S.happy>0?2:1;
 const nextEq=()=>MENU.findIndex(m=>S.lv[MENU.indexOf(m)]===0);
 
@@ -223,14 +237,13 @@ function pay(c){const p=price(c.item)*mult()*(1+Math.random()*.15);S.cash+=p;S.l
 
 function tick(dt){
   syncStaff();
-  if(S.happy>0)S.happy=Math.max(0,S.happy-dt);
   // income rate over the last 30 seconds
   winT+=dt;if(winT>=1){incomeWin.push(winAcc/winT);winAcc=0;winT=0;if(incomeWin.length>30)incomeWin.shift();S.rate=incomeWin.reduce((a,b)=>a+b,0)/incomeWin.length}
   // arrivals: line up at the door, at most 4 waiting
   spawnT-=dt;
   if(spawnT<=0){spawnT=arriveEvery()*(.7+Math.random()*.6);
     const line=custs.filter(c=>c.st==='line').length;
-    if(line<4)custs.push({x:DOOR.x,y:DOOR.y,st:'line',table:-1,item:-1,t:0,pat:22,col:COLS[Math.random()*COLS.length|0],skin:SKIN[Math.random()*SKIN.length|0],bob:Math.random()*6})}
+    if(line<(S.rush>0?6:4))custs.push({x:DOOR.x,y:DOOR.y,st:'line',table:-1,item:-1,t:0,pat:22,col:COLS[Math.random()*COLS.length|0],skin:SKIN[Math.random()*SKIN.length|0],bob:Math.random()*6})}
   let li=0;
   for(const c of custs){
     c.bob+=dt*6;
@@ -340,8 +353,9 @@ function draw(){
   // waiters
   for(const w of waiters){person(w.x,w.y,'#222','#e0ac69',0);ctx.fillStyle='#fff';ctx.fillRect(w.x-3,w.y-3,6,9);ctx.fillStyle='#e03131';ctx.fillRect(w.x-3,w.y-4,6,2);
     if(w.dish!=null)emo(MENU[w.dish].icon,w.x+11,w.y-6,14)}
-  // happy hour banner
-  if(S.happy>0){ctx.fillStyle='#ffd23fcc';rr(W-104,PASS_Y+6,98,20,10);ctx.fill();ctx.fillStyle='#2a1d00';ctx.font='800 12px Nunito,sans-serif';ctx.textAlign='center';ctx.fillText('🎉 2× PRICES',W-55,PASS_Y+17)}
+  // active boost banners
+  let bx=W-6;for(const b of [...BOOSTS].reverse())if(S[b.k]>0){const w=b.k==='rush'?104:84;bx-=w;ctx.fillStyle='#ffd23fdd';rr(bx,H-26,w-4,20,10);ctx.fill();ctx.fillStyle='#2a1d00';ctx.font='800 11px Nunito,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(b.ico+' '+(b.k==='happy'?'2× PRICES':b.k==='speed'?'2× SPEED':'3× GUESTS'),bx+(w-4)/2,H-16)}
   // pops
   for(const p of pops){ctx.globalAlpha=Math.max(0,1-p.t/1.1);
     if(p.em)emo(p.txt,p.x,p.y-p.t*20,16);
@@ -422,12 +436,25 @@ function goalInfo(i){const g=goal(i);
   }}
 $('gClaim').onclick=()=>{const gi=goalInfo(S.goal);if(gi.p<1)return;Wallet.award(goalPay(S.goal),'goal '+(S.goal+1));S.goal++;blip(990,.15);save();ui()};
 
-// ---------- happy hour (spends arcade coins) ----------
-$('bHappy').onclick=()=>{$('happyO').hidden=false;ui()};
-$('bHappyNo').onclick=()=>$('happyO').hidden=true;
-$('bHappyBuy').onclick=()=>{if(S.happy+HAPPY_T>HAPPY_MAX+1)return;if(!Wallet.spend(HAPPY_COST))return;S.happy+=HAPPY_T;
-  Wallet.toast('🎉 Happy Hour! Double prices  ·  '+Math.floor(Wallet.coins)+' coins left');$('happyO').hidden=true;save();ui()};
-$('bHappyAd').onclick=()=>{if(S.happy+HAPPY_T>HAPPY_MAX+1)return;Wallet.watchAd(()=>{if(S.happy+HAPPY_T>HAPPY_MAX+1)return;S.happy+=HAPPY_T;Wallet.toast('🎉 Happy Hour! Double prices');$('happyO').hidden=true;save();ui(true)})};
+// ---------- boosts (watch an ad or spend arcade coins) and buying cash ----------
+const boostFull=k=>S[k]+BOOST_T>BOOST_MAX+1;
+function startBoost(b){if(boostFull(b.k))return;S[b.k]+=BOOST_T;Wallet.toast(b.ico+' '+b.name+'! '+b.d);blip(990,.15);save();ui()}
+// cash pack: about 5 minutes of normal earnings (boosts taken out), at least $100
+function cashPack(){const r=S.rate/(S.happy>0?2:1)/(S.speed>0?2:1)/(S.rush>0?1.5:1);const v=Math.max(100,r*300);const p=Math.pow(10,Math.floor(Math.log10(v))-1);return Math.round(v/p)*p}
+const boostEls=[];
+BOOSTS.forEach(b=>{const d=document.createElement('div');d.className='bx';
+  d.innerHTML=`<div class="bi">${b.ico}</div><div><div class="bn">${b.name}</div><div class="bd">${b.d}</div></div><div class="bb"><button class="go">▶ Watch ad</button><button class="cn">🪙 ${b.cost}</button></div>`;
+  const [ad,cn]=d.querySelectorAll('button');
+  ad.onclick=()=>{if(boostFull(b.k))return;Wallet.watchAd(()=>startBoost(b))};
+  cn.onclick=()=>{if(boostFull(b.k)||!Wallet.spend(b.cost))return;startBoost(b)};
+  $('boostList').appendChild(d);boostEls.push({b,ad,cn,bd:d.querySelector('.bd')})});
+{const d=document.createElement('div');d.className='bx';
+  d.innerHTML=`<div class="bi">💵</div><div><div class="bn">Bag of Cash</div><div class="bd"></div></div><div class="bb"><button class="cn">🪙 ${CASH_COINS} · Buy cash</button></div>`;
+  const cn=d.querySelector('button');
+  cn.onclick=()=>{if(!Wallet.spend(CASH_COINS))return;const n=cashPack();S.cash+=n;pops.push({x:W/2,y:H/2,t:0,txt:'+'+money(n)});Wallet.toast('💵 +'+money(n)+' cash  ·  '+Math.floor(Wallet.coins)+' coins left');ching();save();ui()};
+  $('boostList').appendChild(d);boostEls.push({cash:1,cn,bd:d.querySelector('.bd')})}
+$('bBoost').onclick=()=>{$('boostO').hidden=false;ui()};
+$('bBoostNo').onclick=()=>$('boostO').hidden=true;
 
 // ---------- offline earnings ----------
 let awayCash=0;
@@ -454,10 +481,13 @@ function ui(force){
   if(force){const s=tab+S.lv.map(l=>l>0?1:0).join('');if(s!==sig){build();return}}
   $('cash').textContent=money(S.cash);
   $('rate').textContent=money(S.rate)+' / sec · '+fmt(S.served)+' served';
-  $('happy').hidden=!(S.happy>0);$('happy').textContent='🎉 Happy Hour: 2× prices · '+dur(S.happy);
+  const act=BOOSTS.filter(b=>S[b.k]>0);
+  $('happy').hidden=!act.length;$('happy').textContent=act.map(b=>b.ico+' '+b.name+' '+dur(S[b.k])).join(' · ');
   $('coins').textContent='🪙 '+Math.floor(Wallet.coins);
-  $('bHappyAd').disabled=S.happy+HAPPY_T>HAPPY_MAX+1;
-  $('bHappyBuy').disabled=Wallet.coins<HAPPY_COST||S.happy+HAPPY_T>HAPPY_MAX+1;
+  if(!$('boostO').hidden)for(const e of boostEls){
+    if(e.cash){e.bd.innerHTML='Get <b>'+money(cashPack())+'</b> right now (about 5 minutes of earnings)';e.cn.disabled=Wallet.coins<CASH_COINS;continue}
+    const full=boostFull(e.b.k);e.ad.disabled=full;e.cn.disabled=full||Wallet.coins<e.b.cost;
+    e.bd.textContent=e.b.d+(S[e.b.k]>0?' · '+dur(S[e.b.k])+' left':'')+(full?' (max time)':'')}
   const gi=goalInfo(S.goal),gp=Math.min(1,gi.p);
   $('gLv').textContent='GOAL '+(S.goal+1)+' · 🪙 '+goalPay(S.goal);$('gDesc').textContent=gi.d;
   $('gBar').style.width=(gp*100)+'%';$('gClaim').disabled=gp<1;
@@ -472,7 +502,9 @@ function ui(force){
 Wallet.onChange(()=>ui());
 
 let prev=performance.now(),saveT=0;
-function frame(t){const dt=Math.min(.1,(t-prev)/1000);prev=t;tick(dt);draw();uiT+=dt;if(uiT>.25){uiT=0;ui(true)}saveT+=dt;if(saveT>5){saveT=0;save()}requestAnimationFrame(frame)}
+function frame(t){const dt=Math.min(.1,(t-prev)/1000);prev=t;
+  for(const b of BOOSTS)if(S[b.k]>0)S[b.k]=Math.max(0,S[b.k]-dt);
+  tick(S.speed>0?dt*2:dt);draw();uiT+=dt;if(uiT>.25){uiT=0;ui(true)}saveT+=dt;if(saveT>5){saveT=0;save()}requestAnimationFrame(frame)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else{checkAway();prev=performance.now()}});
 window.addEventListener('pagehide',save);
 syncStaff();fit();build();requestAnimationFrame(t=>{prev=t;frame(t)});
