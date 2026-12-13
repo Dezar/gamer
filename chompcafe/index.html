@@ -135,7 +135,7 @@ button.bigb{min-height:54px;font-size:19px;width:100%}
     <button class="cn" id="gClaim" disabled hidden>Win!</button>
   </div>
   <div class="tabs" role="tablist">
-    <button data-t="menu" class="on">Menu</button><button data-t="kitchen">Kitchen</button><button data-t="floor">Dining room</button>
+    <button data-t="menu" class="on">Menu</button><button data-t="kitchen">Kitchen</button><button data-t="floor">Dining</button><button data-t="staff">Staff</button>
   </div>
   <div class="list" id="list"></div>
   <div class="foot"><button id="bHow">How to play</button> · <button id="bSnd">Sound: on</button> · <button id="bReset">Start over</button></div>
@@ -321,7 +321,7 @@ const CAL={"Corner Coffee":[1.24,1],"Hot Dog Stand":[2.99,1],"Donut Shop":[3.21,
 const calRaw=(L,j)=>{const c=CAL[L.name.replace(/ \d+$/,'')];return c?c[j]:1},CHEF_SLOW=2.2;
 const capChef=(L,kit)=>{const base=Math.min(12,1+Math.floor(L.menu.length/2)+2*kit+Math.floor(L.lvlIndex/6)),sc=Math.max(1,calRaw(L,0)/CHEF_SLOW);return Math.max(1+kit,Math.round(base/sc))};
 // bussers clear dirty tables from the Burger Stand on; the big walk-around kitchen starts at Casa Mexicana
-const dirtLv=L=>L.lvlIndex>=3,bigKLv=L=>L.lvlIndex>=10;
+const dirtLv=L=>true,bigKLv=L=>L.lvlIndex>=10;
 const capBus=L=>dirtLv(L)?Math.min(5,1+Math.floor(L.rmax/2)+Math.floor(L.lvlIndex/8)):0;
 const capWait=(L,rows)=>Math.min(10,rows+1+Math.floor(L.lvlIndex/5));
 const targetCache={};
@@ -928,12 +928,10 @@ function rowsFor(t){const R=[];
       sub:()=>isNext?'Adds '+m.icon+' <b>'+m.name+'</b> to the menu, starts at '+money(m.base):'Buy the '+MENU[i-1].eq+' first',
       btn:()=>['Buy',money(m.eqCost)],can:()=>isNext&&S.cash>=m.eqCost,
       buy:()=>{if(S.cash<m.eqCost||nextEq()!==i)return;S.cash-=m.eqCost;S.lv[i]=1;Wallet.toast(m.eqIcon+' '+m.eq+' installed! '+m.icon+' '+m.name+' is on the menu');blip(880,.2);setTab('menu')}})});
-    R.push({sect:'Staff & tools'});
     if(CAP('kit'))R.push(expRow('🏗️','Bigger Kitchen','kit',()=>CAP('kit'),kitCost,()=>'Room for '+MAXCHEF_()+' chefs'+(S.kit<CAP('kit')?' → '+capChef(LV(),S.kit+1):''),'Kitchen expanded! Room for more chefs'));
-    R.push(staffRow('👨‍🍳',isCounter()?'Cooks':'Chefs',()=>S.chefs,MAXCHEF_,()=>chefCost(S.chefs),()=>!S.chefs?'You do the cooking for now. Hire one to take over the kitchen':'Cook '+S.chefs+' order'+(S.chefs>1?'s':'')+' at once',()=>{S.chefs++}));
     if(hasOven())R.push(cntRow(LV().oven[3],'Bigger '+LV().oven[2],'oven',()=>MAXOVEN,ovenCost,()=>'Holds '+ovenCap(LV().oven[0])+' orders at once. Extra tickets wait for room, however many chefs you have',LV().oven[2]+' upgraded! It holds more now'));
     R.push(levelRow('🔪','Sharper Knives','knife',()=>CAP('knife'),knifeCost,()=>'Chefs cook '+Math.round(S.knife*25)+'% faster'));
-  }else{
+  }else if(t==='floor'){
     R.push({ico:'📣',badge:null,name:()=>'Advertise a Dish',sub:()=>adOn()?'Now advertising '+MENU[S.ad.i].icon+' '+MENU[S.ad.i].name+': '+dur(adLeft())+' left':'Pick a dish: for 2 minutes most customers order it',
       btn:()=>[adOn()?'Change':'Pick dish',money(adCost())],can:()=>S.cash>=adCost(),buy:()=>openAd()});
     R.push(expRow('🧱','Expand Dining Room','rows',()=>LV().rmax,rowCost,()=>'Room for '+maxTables()+' tables and '+MAXWAIT_()+' waiters'+(S.rows<LV().rmax?' → '+(maxTables()+SP().filter(q=>q.r===S.rows&&!q.block).length)+' tables':''),'Dining room expanded! Room for more tables'));
@@ -959,17 +957,20 @@ function rowsFor(t){const R=[];
     if(hasBar())R.push({ico:'🍸',badge:()=>S.bar+'/'+maxBar(),name:()=>LV().bar+' Stools',sub:()=>'A long counter where solo customers sit, so your tables stay free for groups',
       max:()=>S.bar>=maxBar(),btn:()=>['Add stool',money(barCost())],can:()=>S.bar<maxBar()&&S.cash>=barCost(),buy:()=>{if(S.bar>=maxBar()||S.cash<barCost())return;S.cash-=barCost();S.bar++;fit();blip(780,.1);if(S.bar===1)Wallet.toast('🍸 '+LV().bar+' open! Solo customers will sit here')}});
     if(hasTO())R.push(expRow('🪟','Take-out Window','win',()=>MAXWIN,winCost,()=>S.win?S.win+' window'+(S.win>1?'s':'')+' serving grab-and-go customers who never need a table':'Grab-and-go customers order at the window and leave with a bag: no table needed','Take-out window open! Grab-and-go customers are on their way'));
-    if(isCounter())R.push(cntRow('🧾','Registers','regs',()=>MAXREG,regCost,()=>(S.regs||1)<2?'You run the first register yourself. Another register comes with its own cashier':'Customers order and pay here before they sit. More registers, shorter line','Another register open!'));
     if(isOutdoor())R.push(cntRow('⛱️','Umbrellas','umb',()=>umbMax(LV()),umbCost,()=>'When it rains, only tables with an umbrella can seat people · '+(S.umb||0)+' covered','Umbrella up!'));
-    if(hasDelivery())R.push(cntRow('🛵','Delivery Drivers','drivers',()=>MAXDRV,driverCost,()=>'Phone orders get cooked, then a driver takes them out. They pay 25% extra, but cancel if they wait too long','Driver hired! Deliveries are going out'));
-    if(hasDirt())R.push({ico:'🧽',badge:()=>(S.bussers||0)+'/'+capBus(LV()),name:()=>'Bussers',sub:()=>'Clear dirty tables fast so the next party can sit. Without them '+(isCounter()?'tables sit dirty for a while':'your waiters do it, slowly'),
+    R.push(levelRow('🪧','Neon Sign','sign',()=>CAP('sign'),signCost,()=>'A customer about every '+arriveEvery().toFixed(1)+'s'));
+  }else{
+    R.push({note:'Every job nobody is hired for, you (👑) do yourself. Each hire takes a job off you, and you float to whatever is most backed up.'});
+    if(isCounter())R.push(cntRow('🧾','Cashiers','regs',()=>MAXREG,regCost,()=>(S.regs||1)<2?'You run the first register yourself. Each cashier you hire opens another register':'Customers order and pay here before they sit. More registers, shorter line','Cashier hired! Another register is open'));
+    R.push(staffRow('👨‍🍳',isCounter()?'Cooks':'Chefs',()=>S.chefs,MAXCHEF_,()=>chefCost(S.chefs),()=>!S.chefs?'You do the cooking for now. Hire one to take over the kitchen':'Cook '+S.chefs+' order'+(S.chefs>1?'s':'')+' at once',()=>{S.chefs++}));
+    if(!isCounter())R.push(staffRow('🤵','Waiters',()=>S.waiters,MAXWAIT_,()=>waiterCost(S.waiters),()=>'Take orders and carry food',()=>{S.waiters++}));
+    if(hasDirt())R.push({ico:'🧽',badge:()=>(S.bussers||0)+'/'+capBus(LV()),name:()=>'Bussers',sub:()=>'Clear dirty tables fast so the next party can sit. Without them, you'+(isCounter()?'':' and your waiters')+' wipe tables between other jobs',
       max:()=>(S.bussers||0)>=capBus(LV()),btn:()=>['Hire',money(busserCost(S.bussers||0))],can:()=>(S.bussers||0)<capBus(LV())&&S.cash>=busserCost(S.bussers||0),
       buy:()=>{const n=S.bussers||0;if(n>=capBus(LV())||S.cash<busserCost(n))return;S.cash-=busserCost(n);S.bussers=n+1;blip(780,.1);if(!n)Wallet.toast('🧽 Busser hired! Dirty tables get cleared fast')}});
-    if(!isCounter())R.push(staffRow('🤵','Waiters',()=>S.waiters,MAXWAIT_,()=>waiterCost(S.waiters),()=>'Take orders and carry food',()=>{S.waiters++}));
+    if(hasDelivery())R.push(cntRow('🛵','Delivery Drivers','drivers',()=>MAXDRV,driverCost,()=>'Phone orders get cooked, then a driver takes them out. They pay 25% extra, but cancel if they wait too long','Driver hired! Deliveries are going out'));
+    R.push(levelRow('👟','Staff Training','train',()=>CAP('train'),trainCost,()=>(isCounter()?'Registers, windows and bussers work ':'Waiters move ')+Math.round(S.train*15)+'% faster'));
     if(!isCounter())R.push({ico:'📱',badge:null,name:()=>'Wireless Ordering',sub:()=>S.tablet?'Orders go straight to the kitchen the moment they are taken':'Waiters have to walk every ticket to the kitchen. Tablets send it instantly',
       max:()=>!!S.tablet,btn:()=>['Buy',money(tabletCost())],can:()=>!S.tablet&&S.cash>=tabletCost(),buy:()=>{if(S.tablet||S.cash<tabletCost())return;S.cash-=tabletCost();S.tablet=1;blip(990,.15);Wallet.toast('📱 Wireless ordering! Tickets go straight to the kitchen')}});
-    R.push(levelRow('👟','Staff Training','train',()=>CAP('train'),trainCost,()=>(isCounter()?'Registers, windows and bussers work ':'Waiters move ')+Math.round(S.train*15)+'% faster'));
-    R.push(levelRow('🪧','Neon Sign','sign',()=>CAP('sign'),signCost,()=>'A customer about every '+arriveEvery().toFixed(1)+'s'));
   }
   return R}
 // bigger table: the smallest table that isn't seating anyone right now
@@ -1017,7 +1018,7 @@ function maxList(){const L=LV(),c=L.caps,a=[],it=(i,n,cur,max,h)=>a.push({i,n,cu
   it('👨‍🍳','Chefs',S.kit>=c.kit?S.chefs:Math.min(S.chefs,capChef(L,c.kit)-1),capChef(L,c.kit),S.kit<c.kit?'Expand the kitchen for more chefs':'');
   if(!L.counter)it('🤵','Waiters',S.rows>=L.rmax?S.waiters:Math.min(S.waiters,capWait(L,L.rmax)-1),capWait(L,L.rmax),S.rows<L.rmax?'Expand the dining room for more waiters':'');
   if(dirtLv(L))it('🧽','Bussers',S.bussers||0,capBus(L));
-  if(L.counter)it('🧾','Registers',S.regs||1,MAXREG);if(L.oven)it(L.oven[3],'Bigger '+L.oven[2],S.oven||0,MAXOVEN);if(L.delivery)it('🛵','Delivery drivers',S.drivers||0,MAXDRV);if(L.outdoor)it('⛱️','Umbrellas',S.umb||0,umbMax(L));
+  if(L.counter)it('🧾','Cashiers',S.regs||1,MAXREG);if(L.oven)it(L.oven[3],'Bigger '+L.oven[2],S.oven||0,MAXOVEN);if(L.delivery)it('🛵','Delivery drivers',S.drivers||0,MAXDRV);if(L.outdoor)it('⛱️','Umbrellas',S.umb||0,umbMax(L));
   it('🔪','Sharper knives',S.knife,c.knife);it('👟','Staff training',S.train,c.train);it('🪧','Neon sign',S.sign,c.sign);
   if(L.mix[2]>0){const ct=ctList();it('🍻','Community table seats',ct.length?Math.min(...ct.map(ctSeats)):0,CT_MAX,ct.length?'':nextSlot()==null?'No free spot: tap a table to remove it, then buy one':'Buy one in the Dining room tab')}
   if(!L.counter)it('📱','Wireless ordering',S.tablet?1:0,1);
