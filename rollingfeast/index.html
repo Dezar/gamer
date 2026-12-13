@@ -173,8 +173,8 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
   <p id="shCash">$0 to spend</p>
   <div class="tabs"><button data-t="truck" class="on">🚚 Truck</button><button data-t="menu">🍽️ Recipes</button><button data-t="map">🗺️ Map</button></div>
   <div class="shop" id="shList"></div>
-  <div class="btns"><button class="go" id="bStart">Open for business ▶</button><button class="cn" id="bFest">🎪 Festival · 🪙 30</button></div>
-  <p id="festNote" style="font-size:12px;margin:8px 0 0">Festival: next day has 50% more customers and double tips.</p>
+  <div class="btns"><button class="go" id="bStart">Open for business ▶</button><button class="cn" id="bFest">🎪 Festival · 🪙 30</button><button class="cn" id="bFestAd">▶ Watch ad: 🎪 Festival</button></div>
+  <p id="festNote" style="font-size:12px;margin:8px 0 0">Festival: next day has 50% more customers and double tips. Book it with arcade coins or by watching an ad.</p>
 </div></div>
 
 <div class="ovl" id="driveO" hidden><div class="card">
@@ -418,10 +418,11 @@ function renderShop(){
       s.className='stop'+(i===S.city?' here':i===S.city+1?' next':i>S.city?' future':'');
       s.innerHTML='<span class="dot">'+(i<S.city?'✅':i===S.city?'🚚':'📍')+'</span><span>'+c.name+'</span><span class="rw">'+(i===S.city?money(S.cityEarn)+' / '+money(cityGoal(i)):i>S.city?(i>S.paidTo?'🪙 '+cityPay(i):'visited'):'')+'</span>';m.appendChild(s)}
     L.appendChild(m)}
-  $('bFest').disabled=S.fest>0||Wallet.coins<FEST_COST;$('bFest').textContent=S.fest>0?'🎪 Festival booked':'🎪 Festival · 🪙 '+FEST_COST;
+  $('bFest').disabled=S.fest>0||Wallet.coins<FEST_COST;$('bFestAd').hidden=S.fest>0;$('bFest').textContent=S.fest>0?'🎪 Festival booked':'🎪 Festival · 🪙 '+FEST_COST;
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;renderShop()});
 $('bFest').onclick=()=>{if(S.fest>0)return;if(!Wallet.spend(FEST_COST))return;S.fest=1;save();Wallet.toast('🎪 Festival booked for your next day  ·  '+Math.floor(Wallet.coins)+' coins left');renderShop()};
+$('bFestAd').onclick=()=>{if(S.fest>0)return;Wallet.watchAd(()=>{S.fest=1;save();Wallet.toast('🎪 Festival booked for your next day');renderShop()})};
 $('bStart').onclick=startDay;
 $('bArrive').onclick=()=>openShop('truck');
 
