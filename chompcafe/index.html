@@ -216,7 +216,7 @@ button.bigb{min-height:54px;font-size:19px;width:100%}
 
 <div class="ovl" id="tipO" hidden><div class="card">
   <h2>📜 Tip log</h2>
-  <p>Recent tips, newest at the top. Repeats are grouped with a count.</p>
+  <p>Recent tips, newest at the top, as of when you opened this. Repeats are grouped with a count.</p>
   <div class="tlog" id="tipL"></div>
   <div class="btns"><button id="bTipNo">Close</button></div>
 </div></div>
@@ -436,16 +436,18 @@ let lastChing=0;
 function ching(){const t=performance.now();if(t-lastChing<120)return;lastChing=t;blip(1320,.08,'square');setTimeout(()=>blip(1760,.1,'square'),60)}
 
 // ---------- scene layout (logical units) ----------
-const W=400;let H=330,PASS_Y=96,DOOR={x:24,y:336};
+// phones in portrait get a taller, roomier map (more space between rows, bigger people); the page scrolls
+const TALL=()=>window.matchMedia&&matchMedia('(max-width:600px) and (orientation:portrait)').matches;
+const W=400;let RH=96,PS=1,H=330,PASS_Y=96,DOOR={x:24,y:336};
 // the restaurant view grows as you expand: a taller kitchen and more rows of tables
-function geo(){PASS_Y=96+36*S.kit+(bigK()?70:0);H=PASS_Y+62+(visRows()-1)*96+76+(S.win||S.bar?40:0);DOOR={x:24,y:H+6};bussers.forEach((b,k)=>b.home=busHome(k));waiters.forEach((w,k)=>w.home={x:(isCounter()?190:150)+k*30-(k>=7?7*30-20:0),y:PASS_Y+22+(k>=7?22:0)});chefs.forEach((c,k)=>c.home=chefHome(k))}
+function geo(){const t=TALL();RH=t?124:96;PS=t?1.18:1;PASS_Y=(t?110:96)+36*S.kit+(bigK()?70:0);H=PASS_Y+(t?72:62)+(visRows()-1)*RH+(t?100:76)+(S.win||S.bar?40:0);if(t)H=Math.max(H,PASS_Y+380);DOOR={x:24,y:H+6};bussers.forEach((b,k)=>b.home=busHome(k));waiters.forEach((w,k)=>w.home={x:(isCounter()?190:150)+k*30-(k>=7?7*30-20:0),y:PASS_Y+22+(k>=7?22:0)});chefs.forEach((c,k)=>c.home=chefHome(k))}
 const busHome=k=>({x:driveLv(LV())?W-74:W-18,y:PASS_Y+34+k*26});
 // in the big kitchen plates go out through one pass window in the middle, so chefs have to carry them over
 // counter places hand finished food out at a separate pickup counter; big kitchens use one pass window
 const PASS_X=200,PICK_X=()=>driveLv(LV())?W-104:W-84,carryOut=()=>bigK()||isCounter(),outX=()=>isCounter()?PICK_X():PASS_X,pickX=o=>carryOut()?outX():stationX(o.item);
 const quick=i=>MENU[i].cook<=1.5;// drinks and the like are handed over at the register
 const chefHome=k=>({x:60+(k%6)*50+(k>=6?25:0),y:S.kit?62+36*S.kit-(k>=6?0:30):66});
-const tablePos=k=>{if(k>=BAR)return {x:112+(k-BAR)*46,y:H-16};if(k>=TO)return driveLv(LV())?{x:W-26,y:PASS_Y+78+(k-TO)*70}:{x:W-50-(k-TO)*90,y:H-16};const q=SP()[k]||{x:-99,dy:0,r:0};return {x:q.x,y:PASS_Y+62+q.r*96+q.dy}};
+const tablePos=k=>{if(k>=BAR)return {x:112+(k-BAR)*46,y:H-16};if(k>=TO)return driveLv(LV())?{x:W-26,y:PASS_Y+78+(k-TO)*70}:{x:W-50-(k-TO)*90,y:H-16};const q=SP()[k]||{x:-99,dy:0,r:0};return {x:q.x,y:PASS_Y+(TALL()?72:62)+q.r*RH+q.dy}};
 const SEATS={1:[[-25,2]],2:[[-25,2],[25,2]],4:[[-27,2],[27,2],[0,-25],[0,30]]};
 const seatPos=(k,i,c)=>{if(k>=TO)return tablePos(k);if(isCT(k)){const p=tablePos(k),o=ctOff(ctSeats(k),c&&c.seats?c.seats[i]:i);return {x:p.x+o[0],y:p.y+o[1]}}const p=tablePos(k),o=SEATS[S.tbl[k]||1][i]||[0,0];return {x:p.x+o[0],y:p.y+o[1]}};
 const waitSpot=(k,c)=>{if(k>=TO){const p=tablePos(k);return k<BAR&&driveLv(LV())?{x:p.x-44,y:p.y}:{x:p.x,y:p.y-40}}if(isCT(k)){const q=seatPos(k,0,c),p=tablePos(k);return {x:q.x,y:q.y<p.y?q.y-20:q.y+20}}const p=tablePos(k),z=S.tbl[k]||1;return z===1?{x:p.x+24,y:p.y}:z===2?{x:p.x,y:p.y+28}:{x:p.x+30,y:p.y+26}};
@@ -627,9 +629,11 @@ function twistTick(dt){const L=LV();selfTick(dt);
     if(c.want){c.wt+=dt;if(c.wt>10){c.want=0;c.rw=null;c.grump=1;c.refills=9;const p=tablePos(c.table);pops.push({x:p.x,y:p.y-30,t:0,txt:'😠',em:1})}}}
 }
 // customers at the register (counter-service places): queue, order, then go sit down
+let regSeq=0;
 function regStep(c,dt){const i=c.ri||0,rp=regPos(i);
-  if(c.st==='toreg'){if(walkTo(c,rp.x,PASS_Y+40,74,dt))c.st='reg';return}
-  const q=custs.filter(x=>x.st==='reg'&&x.ri===i),idx=q.indexOf(c);moveTo(c,rp.x+(idx?((idx%2)?-10:10):0),PASS_Y+36+idx*16,60,dt);
+  // join the back of the line: walk to the spot behind the last person, and keep your place by arrival order
+  if(c.st==='toreg'){const n=custs.filter(x=>x.st==='reg'&&x.ri===i).length;if(walkTo(c,rp.x+(n?((n%2)?-10:10):0),PASS_Y+36+n*16,74,dt)){c.st='reg';c.rq=++regSeq}return}
+  const q=custs.filter(x=>x.st==='reg'&&x.ri===i).sort((a,b)=>(a.rq||0)-(b.rq||0)),idx=q.indexOf(c);moveTo(c,rp.x+(idx?((idx%2)?-10:10):0),PASS_Y+36+idx*16,60,dt);
   if(idx===0&&(cashiers()>0||crew&&crew.job==='reg'&&crew.at)){c.rt=(c.rt||0)+dt/regTime(c);if(c.rt>=1){c.items=Array.from({length:c.n},pickItem);const slow=c.items.filter(i=>!quick(i));c.ordered=1;c.st='walk';c.nav=null;
     if(slow.length){c.slow=slow;sendTicket(c)}else{c.handed=1;spark(c,MENU[c.items[0]].icon)}}}}
 // drawing helpers for the restaurant's look
@@ -718,11 +722,11 @@ function tick(dt){
     for(const k of tableSlots())if(S.tbl[k]>=c.n&&!tableBusy(k)&&seatOK(k)&&(best<0||S.tbl[k]<S.tbl[best]))best=k;
     if(best<0)for(const k of ctList()){if(!seatOK(k))continue;const fr=ctFree(k);if(fr.length>=c.n){best=k;c.seats=fr.slice(0,c.n);break}}
     if(best>=0){c.table=best;c.st='walk'}}
-  let li=0,lc=0;
+  let li=0,lc=0;const nLine=custs.filter(c=>c.st==='line'&&!c.car).length,ly0=isCounter()?Math.min(H-40,PASS_Y+36+(custs.filter(c=>c.st==='reg'&&(c.ri||0)===0).length+1)*16+8):Math.max(PASS_Y+40,H-30-(nLine-1)*24),lsp=Math.min(isCounter()?22:24,(H-30-ly0)/Math.max(1,nLine-1));
   for(const c of custs){
     c.bob+=dt*6;
     if(c.st==='line'){
-      if(c.car){moveTo(c,W-36,H-6-lc*34,70,dt);lc++}else{moveTo(c,DOOR.x,H-30-li*24,60,dt);li++}c.pat-=dt;
+      if(c.car){moveTo(c,W-36,H-6-lc*34,70,dt);lc++}else{moveTo(c,DOOR.x,ly0+li*lsp,60,dt);li++}c.pat-=dt;
       if(c.pat<=0){c.st='leave';c.mad=1;if(c.n>1&&!tableSlots().some(k=>S.tbl[k]>=c.n||isCT(k)&&ctSeats(k)>=c.n))pops.push({x:DOOR.x+60,y:c.y-20,t:-1,txt:'Need a table for '+c.n+'!',c:'#ff8787'})}
     }
     if(c.st==='walk'&&isCounter()&&!c.to&&!c.ordered){c.st='toreg';c.ri=pickReg()}
@@ -826,10 +830,10 @@ function fit(){geo();const w=cv.clientWidth||360,dpr=Math.min(3,window.devicePix
 window.addEventListener('resize',fit);
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
 function emo(e,x,y,s){ctx.font=s+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(e,x,y)}
-function person(x,y,body,skin,bob){const b=Math.sin(bob||0)*1;
+function person(x,y,body,skin,bob){if(PS!==1){ctx.save();ctx.translate(x,y);ctx.scale(PS,PS);ctx.translate(-x,-y)}const b=Math.sin(bob||0)*1;
   ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(x,y+10,10,4,0,0,7);ctx.fill();
   ctx.fillStyle=body;ctx.beginPath();ctx.arc(x,y+2+b,9,0,7);ctx.fill();
-  ctx.fillStyle=skin;ctx.beginPath();ctx.arc(x,y-9+b,6.5,0,7);ctx.fill()}
+  ctx.fillStyle=skin;ctx.beginPath();ctx.arc(x,y-9+b,6.5,0,7);ctx.fill();if(PS!==1)ctx.restore()}
 function bubble(x,y,txt,col){ctx.fillStyle=col||'#fff';rr(x-13,y-13,26,22,8);ctx.fill();ctx.beginPath();ctx.moveTo(x-3,y+8);ctx.lineTo(x+3,y+8);ctx.lineTo(x,y+13);ctx.fill();emo(txt,x,y-1,15)}
 function draw(){
   ctx.setTransform(scl,0,0,scl,0,0);
@@ -858,7 +862,7 @@ function draw(){
   for(const ch of chefs)if(ch.o&&ch.o.st==='plate')emo(MENU[ch.o.item].icon,ch.x+11,ch.y-4,13);
   // door
   ctx.fillStyle='#22324a';ctx.fillRect(4,H-8,40,8);if(adOn()){ctx.fillStyle='#000a';rr(W-92,PASS_Y+6,84,24,8);ctx.fill();emo('📣',W-78,PASS_Y+18,14);emo(MENU[S.ad.i].icon,W-58,PASS_Y+18,15);ctx.fillStyle='#ffd23f';ctx.font='800 11px Nunito,sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(dur(adLeft()),W-46,PASS_Y+18)}ctx.fillStyle='#7a5a3a';ctx.fillRect(0,PASS_Y-8,46,6);
-  if(S.patio&&LV().patio){const pa=LV().patio,y0=PASS_Y+62+LV().rmax*96-46,y1=Math.min(H,y0+pa.rows.length*96);
+  if(S.patio&&LV().patio){const pa=LV().patio,y0=PASS_Y+(TALL()?72:62)+LV().rmax*RH-46,y1=Math.min(H,y0+pa.rows.length*RH);
     for(let y=y0;y<y1;y+=22)for(let x=0;x<W;x+=22){ctx.fillStyle=pa.floor[((x+y)/22)%2?0:1];ctx.fillRect(x,y,22,Math.min(22,y1-y))}
     ctx.fillStyle='#7a5230';ctx.fillRect(48,y0-3,W-48,4);for(let x=52;x<W;x+=26)ctx.fillRect(x,y0-10,3,12);
     ctx.font='800 9px Nunito,sans-serif';ctx.fillStyle='#fff';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText((pa.name||'PATIO').toUpperCase(),54,y0+9)}
@@ -1168,8 +1172,7 @@ function ui(force){
     const h=(cls,t)=>'<span'+(cls?' class="hot"':'')+'>'+t+'</span>';
     const html=(S.tablet||isCounter()?'':h(walking>=2,'📝 '+walking+' tickets out'))+h(wait>=2,'🧾 '+cook+' in kitchen')+(isCounter()?h(regQ>=3,'🧾 '+regQ+' at register'):'')+(hasDelivery()?h(phoneReady>=2,'📞 '+phone+' delivery'):'')+(hasRefill()?h(wants>=2,refIco()+' '+wants+' refills'):'')+(isOutdoor()?h(wx.on,wx.on?'🌧️ Raining':'☀️ Sunny'):'')+(hasWaves()?h(wave.on,wave.on?LV().waves[0]+' Rush!':LV().waves[0]+' Rush in '+Math.ceil(wave.t)+'s'):'')+h(0,'👑 You: '+(crew?{reg:'register',idle:'free',cook:'cooking',clean:'wiping',take:'orders',deliver:'serving',refill:'refills'}[crew.job]:'free'))+h(0,'👨‍🍳 '+busy+'/'+S.chefs+' cooking')+(carryOut()?h(plate>=2,isCounter()?'🚶 '+plate+' to pickup':'🛎️ '+plate+' to the pass'):'')+(isCounter()?h(0,'🙋 '+custs.filter(c=>c.st==='fetch'||c.st==='back').length+' picking up'):h(wbusy>=S.waiters&&ready+toOrder>=2,'🤵 '+wbusy+'/'+S.waiters+' serving'))+h(ready>=2,isCounter()?'🛎️ '+ready+' at pickup':'🍽️ '+ready+' ready')+h(toOrder>=2,'✋ '+toOrder+' to order')+(hasDirt()?h(dirty>=2,'🧽 '+dirty+' dirty'):'')+h(line>=3,'🚪 '+line+' in line')+(tip?'<span class="tip">'+tip+' <i>📜</i></span>':'<span class="tip calm">✅ No bottlenecks right now'+(tipLog.length?' <i>· 📜 tap for tip log</i>':'')+'</span>');
     logTip(tip);
-    if($('flow').innerHTML!==html)$('flow').innerHTML=html;
-    if(!$('tipO').hidden)tipLogHTML()}
+    if($('flow').innerHTML!==html)$('flow').innerHTML=html;}
   const act=BOOSTS.filter(b=>S[b.k]>0);
   $('happy').textContent=act.map(b=>b.ico+' '+b.name+' '+dur(S[b.k])).join(' · ');
   $('coins').textContent='🪙 '+Math.floor(Wallet.coins);
