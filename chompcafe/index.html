@@ -341,20 +341,23 @@ const VARIANTS={
   'Desert Freeze':{floor:['#f3d9b1','#ead0a6']},
   'Ranch Steakhouse':{scene:'ranch',refill:'🥤',floor:['#7a5230','#6e4a2b'],plan:[[[78,0,'b'],[180,0],[265,0],[350,0,'b']],[[120,0,'🐴'],[220,0],[330,0]],[[78,0,'b'],[180,0],[265,0],[350,0,'b']],[[130,0],[230,0,'🤠'],[330,0]]],patio:{name:'Porch',floor:['#a0703f','#946839'],rows:[[[100,0],[210,0],[320,0,'🌵']]]}}};
 const nice=x=>{const p=Math.pow(10,Math.floor(Math.log10(x))-1);return Math.round(x/p)*p};
+// cost scale per restaurant so that, fully upgraded, the money target takes about 15 minutes of sales (from a timing run)
+const PACE=[0.4033,0.4293,0.2242,0.2239,0.1773,0.1365,0.1421,0.1685,0.181,0.1292,0.1312,0.1349,0.0856,0.2707,0.134,0.135,0.1008,0.0922,0.1368,0.1221,0.124,0.1324,0.1663,0.1108];
 function level(i){let e,sfx='';if(i<SEQ.length)e=SEQ[i];else{const j=i-SEQ.length,c=ENDLESS.list;e=c[j%c.length];sfx=' '+(2+Math.floor(j/c.length))}
-  const L=TPL(e),f=i?(Math.pow(1.5,i)>=10?nice(Math.pow(1.5,i)):Math.round(Math.pow(1.5,i)*2)/2):1;
+  // prices stay realistic: later restaurants are a bit fancier (+10% per restaurant), no compounding
+  const L=TPL(e),f=Math.round((1+.1*i)*10)/10;
   // caps: how far each upgrade goes in this restaurant. Early places are small, so "maxed out" comes quickly
   const caps={dish:15*(i+1),knife:Math.min(10,2+Math.floor(i/2)),train:Math.min(10,2+Math.floor(i/2)),sign:Math.min(12,2+Math.floor(i/2)),kit:i<3?1:i<10?2:3,kitChef:i<3?0:i<10?1:2};
-  const nm=e.split('|')[1]||L.name,R=Object.assign({},L,VARIANTS[nm]||{},{name:nm+sfx,f,caps,lvlIndex:i});
+  const nm=e.split('|')[1]||L.name,R=Object.assign({},L,VARIANTS[nm]||{},{name:nm+sfx,f,cf:f*(i<PACE.length?PACE[i]:PACE[PACE.length-1]*Math.pow(1.14,i-PACE.length+1)*(1+.1*(PACE.length-1))/f),caps,lvlIndex:i});
   R.target=targetFor(R);return R}
 // the money target: a bit more than it costs to max out everything in that restaurant
 const COST={
-  up:(base,l)=>base*2.5*Math.pow(1.15,l-1),
+  up:(base,l,cap)=>base*4*(1+2*(l-1)/cap),
   eq:(rel,f,j)=>j<2?0:Math.round(rel*f*20*Math.pow(1.6,j-2)),
-  table:(f,n)=>Math.round(f*(n<10?40*Math.pow(1.7,n-2):40*Math.pow(1.7,8)*Math.pow(1.35,n-10))),
-  waiter:(f,n)=>Math.round(f*90*Math.pow(2.2,n-1)),patio:f=>Math.round(f*900),reg:(f,n)=>Math.round(f*150*Math.pow(2.4,n-1)),oven:(f,n)=>Math.round(f*400*Math.pow(3,n)),driver:(f,n)=>Math.round(f*120*Math.pow(2.2,n)),umb:(f,n)=>Math.round(f*30*Math.pow(1.25,n)),busser:(f,n)=>Math.round(f*70*Math.pow(2.1,n)),chef:(f,n)=>Math.round(f*140*Math.pow(2.3,n-1)),
-  sign:(f,l)=>Math.round(f*100*Math.pow(2,l)),train:(f,l)=>Math.round(f*180*Math.pow(2,l)),knife:(f,l)=>Math.round(f*220*Math.pow(2,l)),
-  row:(f,k)=>Math.round(f*350*Math.pow(3,k)),kit:(f,k)=>Math.round(f*600*Math.pow(3,k)),win:(f,k)=>Math.round(f*250*Math.pow(3,k)),
+  table:(f,n)=>Math.round(f*(n<10?40*Math.pow(1.4,n-2):40*Math.pow(1.4,8)*Math.pow(1.2,n-10))),
+  waiter:(f,n)=>Math.round(f*90*Math.pow(1.6,n-1)),patio:f=>Math.round(f*900),reg:(f,n)=>Math.round(f*150*Math.pow(1.8,n-1)),oven:(f,n)=>Math.round(f*400*Math.pow(2,n)),driver:(f,n)=>Math.round(f*120*Math.pow(1.6,n)),umb:(f,n)=>Math.round(f*30*Math.pow(1.25,n)),busser:(f,n)=>Math.round(f*70*Math.pow(1.6,n)),chef:(f,n)=>Math.round(f*140*Math.pow(1.7,n-1)),
+  sign:(f,l)=>Math.round(f*100*Math.pow(1.5,l)),train:(f,l)=>Math.round(f*180*Math.pow(1.5,l)),knife:(f,l)=>Math.round(f*220*Math.pow(1.5,l)),
+  row:(f,k)=>Math.round(f*350*Math.pow(2,k)),kit:(f,k)=>Math.round(f*600*Math.pow(2,k)),win:(f,k)=>Math.round(f*250*Math.pow(2,k)),
   bar:(f,k)=>Math.round(f*25*Math.pow(1.6,k)),tablet:f=>Math.round(f*300)};
 // where the tuning says the kitchen is far too fast, cap the chefs lower instead of making cooking crawl
 const CAL={"Corner Coffee":[1.24,1],"Hot Dog Stand":[2.99,1],"Donut Shop":[3.21,1],"Burger Stand":[4.82,1],"Sub & Sandwich":[4.68,1],"Pizza Joint":[2.72,0.6],"Classic Diner":[4.18,0.84],"Desert Freeze":[5,1],"Taco Stand":[5,1],"Cluck Shack":[5,1],"Casa Mexicana":[3.46,0.6],"Smoky Pit BBQ":[2.95,1],"Ranch Steakhouse":[3.86,0.65],"Boardwalk Dogs":[5,1],"Seafood Shack":[3.72,1],"Trattoria Bella":[3.7,0.68],"Sakura Sushi":[5,0.6],"Le Petit Bistro":[3.72,0.73],"Bangkok Garden":[4.94,0.6],"Golden Dragon":[5,0.6],"Seoul Kitchen":[5,0.6],"Taj Spice":[5,0.6],"Olive Grove":[4.74,0.6]};
@@ -367,8 +370,8 @@ const dirtLv=L=>true,bigKLv=L=>L.lvlIndex>=10;
 const capBus=L=>dirtLv(L)?Math.min(5,1+Math.floor(L.rmax/2)+Math.floor(L.lvlIndex/8)):0;
 const capWait=(L,rows)=>Math.min(10,rows+1+Math.floor(L.lvlIndex/5));
 const targetCache={};
-function targetFor(L){const i=L.lvlIndex;if(targetCache[i])return targetCache[i];const f=L.f,c=L.caps;let t=0,k;
-  L.menu.forEach((m,j)=>{t+=COST.eq(m[4],f,j);for(let l=1;l<c.dish;l++)t+=COST.up(m[4]*f,l)});
+function targetFor(L){const i=L.lvlIndex;if(targetCache[i])return targetCache[i];const f=L.cf,c=L.caps;let t=0,k;
+  L.menu.forEach((m,j)=>{t+=COST.eq(m[4],f,j);for(let l=1;l<c.dish;l++)t+=COST.up(m[4]*f,l,c.dish)});
   for(k=1;k<capChef(L,c.kit);k++)t+=COST.chef(f,k);if(!L.counter)for(k=1;k<capWait(L,L.rmax);k++)t+=COST.waiter(f,k);for(k=0;k<capBus(L);k++)t+=COST.busser(f,k);if(L.counter)for(k=1;k<3;k++)t+=COST.reg(f,k);if(L.patio)t+=COST.patio(f);if(L.oven)for(k=0;k<3;k++)t+=COST.oven(f,k);if(L.delivery)for(k=0;k<3;k++)t+=COST.driver(f,k);for(k=0;k<umbMax(L);k++)t+=COST.umb(f,k);
   const spots=spotsOf(L).filter(q=>!q.block).length;for(k=L.start.length;k<spots;k++)t+=COST.table(f,k);
   for(k=0;k<L.rmax-L.r0;k++)t+=COST.row(f,k);for(k=0;k<c.kit;k++)t+=COST.kit(f,k);
@@ -378,7 +381,7 @@ function targetFor(L){const i=L.lvlIndex;if(targetCache[i])return targetCache[i]
 // which region a level belongs to, and where that region starts and ends
 function regionOf(i){let s=0;for(let r=0;r<REGIONS.length;r++){const n=REGIONS[r].list.length;if(i<s+n)return {r,R:REGIONS[r],start:s,end:s+n-1};s+=n}
   const c=ENDLESS.list.length,k=Math.floor((i-s)/c);return {r:REGIONS.length+k,R:Object.assign({},ENDLESS,{name:ENDLESS.name+(k?' '+(k+1):'')}),start:s+k*c,end:s+k*c+c-1}}
-function useLevel(){const L=LV();MENU=L.menu.map((a,j)=>({name:a[0],icon:a[1],eq:a[2],eqIcon:a[3],base:a[4]*L.f,cook:a[5],eqCost:j<2?0:Math.round(a[4]*L.f*20*Math.pow(1.6,j-2))}))}
+function useLevel(){const L=LV();MENU=L.menu.map((a,j)=>({name:a[0],icon:a[1],eq:a[2],eqIcon:a[3],base:a[4]*L.f,cook:a[5],cbase:a[4]*L.cf,eqCost:j<2?0:Math.round(a[4]*L.cf*20*Math.pow(1.6,j-2))}))}
 const levelPay=i=>Math.min(50+25*i,250);
 // ---------- floor plans ----------
 // A restaurant can list its own table spots: rows of [x, dy, kind]. kind 'b' = booth, 'p' = picnic table,
@@ -404,7 +407,7 @@ function dur(s){s=Math.ceil(s);if(s<60)return s+'s';const m=Math.floor(s/60);if(
 
 // ---------- state ----------
 function fresh(lv=0){const L=level(lv),tbl=[],sp=spotsOf(L);let k=0;for(const z of L.start){while(sp[k]&&sp[k].block)k++;tbl[k++]=z}
-  return {level:lv,chefs:0,earn:0,tbl,cash:lv?Math.round(level(lv-1).target*.05):0,life:0,served:0,lv:L.menu.map((m,i)=>i<2?1:0),waiters:0,bussers:0,patio:0,regs:1,oven:0,drivers:0,umb:0,rows:L.r0,kit:0,win:0,bar:0,tablet:0,lvVer:3,paid:[],maxLevel:lv,sign:0,train:0,knife:0,goal:0,happy:0,speed:0,rush:0,rate:0,last:Date.now(),seen:0,mute:0}}
+  return {level:lv,chefs:0,earn:0,tbl,cash:lv?Math.round(level(lv-1).target*.05):0,life:0,served:0,lv:L.menu.map((m,i)=>i<2?1:0),waiters:0,bussers:0,patio:0,regs:1,oven:0,drivers:0,umb:0,rows:L.r0,kit:0,win:0,bar:0,tablet:0,lvVer:4,paid:[],maxLevel:lv,sign:0,train:0,knife:0,goal:0,happy:0,speed:0,rush:0,rate:0,last:Date.now(),seen:0,mute:0}}
 let S=fresh();
 try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.lv)){
   if(!Array.isArray(v.tbl)){
@@ -418,6 +421,8 @@ try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.
     S=Object.assign(fresh(+v.level||0),v);const n=level(S.level).menu.length;S.lv=Array.from({length:n},(x,i)=>Math.max(i<2?1:0,Math.min(MAXLV,+v.lv[i]||0)))}}}catch(e){}
 S.tbl=(S.tbl||[]).map(x=>SIZES.includes(x)||(x<=-CT_MIN&&x>=-CT_MAX)?x:0);
 for(const k of ['cash','life','served','rate','happy','speed','rush','earn','level','maxLevel'])if(!isFinite(S[k])||S[k]<0)S[k]=0;
+// money got rescaled to realistic numbers (v4): squeeze old saves into the new scale, keeping a share of the progress
+if((S.lvVer||0)<4){const T=level(S.level).target;S.earn=Math.min(S.earn,T*.5);S.cash=Math.min(S.cash,T*.3);S.life=Math.min(S.life,T*3);S.rate=0;S.ref=0;S.lvVer=4}
 if(!Array.isArray(S.paid))S.paid=[];S.maxLevel=Math.max(S.maxLevel,S.level);
 S.rows=Math.max(level(S.level).r0,Math.min(level(S.level).rmax,+S.rows||0));useLevel();
 {const c=level(S.level).caps;S.lv=S.lv.map(l=>Math.min(l,c.dish));for(const k of ['knife','train','sign','kit'])S[k]=Math.min(+S[k]||0,c[k])}
@@ -425,18 +430,19 @@ function save(){S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S)
 
 // ---------- economy ----------
 const owned=i=>S.lv[i]>0;
-const rep=()=>1+.1*S.level; // reputation: every restaurant you've opened makes prices 10% higher
-const price=(i,l=S.lv[i])=>rep()*MENU[i].base*Math.pow(1.13,l-1)*Math.pow(1.6,Math.floor(l/10));
-const upCost=(i,l=S.lv[i])=>COST.up(MENU[i].base,l);
+const rep=()=>1;
+// a dish tops out at 3x its starting price when fully upgraded
+const price=(i,l=S.lv[i])=>MENU[i].base*(1+2*(l-1)/Math.max(1,CAP('dish')-1));
+const upCost=(i,l=S.lv[i])=>COST.up(MENU[i].cbase,l,CAP('dish'));
 const dishName=(i,l=S.lv[i])=>TIERS[Math.min(TIERS.length-1,Math.floor(l/10))]+MENU[i].name;
-const tableCost=n=>COST.table(LV().f,n);       // cost of table number n+1
+const tableCost=n=>COST.table(LV().cf,n);       // cost of table number n+1
 // Expansions: more dining rows (5 tables each) and a bigger kitchen (room for more chefs)
-const rowCost=()=>COST.row(LV().f,S.rows-LV().r0),kitCost=()=>COST.kit(LV().f,S.kit);
+const rowCost=()=>COST.row(LV().cf,S.rows-LV().r0),kitCost=()=>COST.kit(LV().cf,S.kit);
 // take-out windows: counters at the bottom of the room; customers order, get a bag and leave without sitting
 // bar: a long counter of stools for solo customers (sit-down levels only)
-const tabletCost=()=>COST.tablet(LV().f);
-const BAR=200,maxBar=()=>LV().barMax||6,hasBar=()=>!!LV().bar,barCost=()=>COST.bar(LV().f,S.bar||0);
-const TO=100,winCost=()=>COST.win(LV().f,S.win||0),MAXWIN=2,hasTO=()=>!!LV().takeout;
+const tabletCost=()=>COST.tablet(LV().cf);
+const BAR=200,maxBar=()=>LV().barMax||6,hasBar=()=>!!LV().bar,barCost=()=>COST.bar(LV().cf,S.bar||0);
+const TO=100,winCost=()=>COST.win(LV().cf,S.win||0),MAXWIN=2,hasTO=()=>!!LV().takeout;
 const isOpen=k=>{const q=SP()[k];return !!q&&spVis(q)&&!q.block};
 const openSlots=()=>{const a=[];SP().forEach((q,k)=>{if(isOpen(k))a.push(k)});return a};
 const tableCount=()=>S.tbl.filter((z,k)=>z&&isOpen(k)).length;
@@ -444,11 +450,11 @@ const tableSlots=()=>openSlots().filter(k=>S.tbl[k]);
 const nextSlot=()=>openSlots().find(k=>!S.tbl[k]);
 const sizeCost=z=>tableCost(tableCount())*SIZE_MUL[z];
 const maxTables=()=>openSlots().length,MAXWAIT_=()=>capWait(LV(),S.rows),MAXCHEF_=()=>capChef(LV(),S.kit);
-const waiterCost=n=>COST.waiter(LV().f,n),busserCost=n=>COST.busser(LV().f,n),hasDirt=()=>dirtLv(LV()),bigK=()=>bigKLv(LV());
-const chefCost=n=>COST.chef(LV().f,n);
-const signCost=l=>COST.sign(LV().f,l);
-const trainCost=l=>COST.train(LV().f,l);
-const knifeCost=l=>COST.knife(LV().f,l);
+const waiterCost=n=>COST.waiter(LV().cf,n),busserCost=n=>COST.busser(LV().cf,n),hasDirt=()=>dirtLv(LV()),bigK=()=>bigKLv(LV());
+const chefCost=n=>COST.chef(LV().cf,n);
+const signCost=l=>COST.sign(LV().cf,l);
+const trainCost=l=>COST.train(LV().cf,l);
+const knifeCost=l=>COST.knife(LV().cf,l);
 const walkSpeed=()=>60*(1+.15*S.train)*calF(1);
 // each dish has its own cook time; Sharper Knives speed up every dish, and upgrading a dish makes that dish quicker too
 // chefs start slow: knives (and more chefs) are how the kitchen keeps up; dish upgrades help only a little
@@ -567,7 +573,7 @@ function navSync(){const sig=S.level+'|'+S.tbl.join(',')+'|'+S.rows+'|'+(S.patio
 function moveTo(e,tx,ty,sp,dt){const dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy),s=sp*dt;if(d<=s){e.x=tx;e.y=ty;return true}e.x+=dx/d*s;e.y+=dy/d*s;return false}
 // advertising: for 2 minutes, 70% of orders are the advertised dish
 const AD_MS=120000,AD_SHARE=.7,adOn=()=>S.ad&&S.ad.until>Date.now()&&owned(S.ad.i),adLeft=()=>adOn()?(S.ad.until-Date.now())/1000:0;
-const adCost=()=>Math.max(LV().f*150,(S.rate||0)*40);
+const adCost=()=>Math.max(LV().cf*150,(S.rate||0)*40);
 function pickItem(){if(adOn()&&Math.random()<AD_SHARE)return S.ad.i;const own=[];let tot=0;MENU.forEach((m,i)=>{if(owned(i)){const w=1+i*.6;own.push([i,w]);tot+=w}});let r=Math.random()*tot;for(const [i,w] of own){if((r-=w)<=0)return i}return own[own.length-1][0]}
 function pay(c){rateVisit(c);const p=c.items.reduce((a,i)=>a+price(i),0)*mult()*(1+Math.random()*.15)*(c.grump?.6:1)*(1+.1*(c.tip||0))*(c.car?1.2:1);S.cash+=p;S.life+=p;S.earn+=p;S.served+=c.n;winAcc+=p;bookSale(c.items,p/(1+.1*(c.tip||0)),p-p/(1+.1*(c.tip||0)),c.to||c.car?'to':'dine');
   const q=tablePos(c.table);pops.push({x:q.x,y:q.y-26,t:0,txt:'+'+money(p)});ching()}
@@ -579,8 +585,8 @@ const isCounter=()=>!!LV().counter,hasOven=()=>!!LV().oven,hasDelivery=()=>!!LV(
 const refIco=()=>LV().refill===1?'☕':LV().refill||'☕';
 const MAXREG=3,MAXOVEN=3,MAXDRV=3;
 const regPos=i=>({x:64+i*40,y:PASS_Y+16});
-const regCost=()=>COST.reg(LV().f,S.regs||1),ovenCap=i=>hasOven()&&i===LV().oven[0]?LV().oven[1]+(S.oven||0):99,ovenCost=()=>COST.oven(LV().f,S.oven||0);
-const driverCost=()=>COST.driver(LV().f,S.drivers||0),umbCost=()=>COST.umb(LV().f,S.umb||0);
+const regCost=()=>COST.reg(LV().cf,S.regs||1),ovenCap=i=>hasOven()&&i===LV().oven[0]?LV().oven[1]+(S.oven||0):99,ovenCost=()=>COST.oven(LV().cf,S.oven||0);
+const driverCost=()=>COST.driver(LV().cf,S.drivers||0),umbCost=()=>COST.umb(LV().cf,S.umb||0);
 function umbMax(L){return L.outdoor?spotsOf(L).filter(q=>!q.block).length:0}
 let crew=null,winStaff=[],wx={t:60,on:0},wave={t:40,on:0},drivers=[],phT=10;
 const covered=k=>tableSlots().indexOf(k)<(S.umb||0);
@@ -1058,7 +1064,7 @@ function rowsFor(t){const R=[];
       btn:()=>[adOn()?'Change':'Pick dish',money(adCost())],can:()=>S.cash>=adCost(),buy:()=>openAd()});
     R.push(expRow('🧱','Expand Dining Room','rows',()=>LV().rmax,rowCost,()=>'Room for '+maxTables()+' tables and '+MAXWAIT_()+' waiters'+(S.rows<LV().rmax?' → '+(maxTables()+SP().filter(q=>q.r===S.rows&&!q.block).length)+' tables':''),'Dining room expanded! Room for more tables'));
     if(LV().patio)R.push({ico:'🌿',badge:null,name:()=>'Open the '+(LV().patio.name||'Patio'),sub:()=>S.patio?'Open! '+SP().filter(q=>q.patio&&!q.block).length+' more table spots outside':S.rows<LV().rmax?'Expand the dining room all the way first':'Adds '+SP().filter(q=>q.patio&&!q.block).length+' table spots outside',
-      max:()=>!!S.patio,btn:()=>['Open',money(COST.patio(LV().f))],can:()=>!S.patio&&S.rows>=LV().rmax&&S.cash>=COST.patio(LV().f),buy:()=>{if(S.patio||S.rows<LV().rmax||S.cash<COST.patio(LV().f))return;S.cash-=COST.patio(LV().f);S.patio=1;fit();blip(880,.2);Wallet.toast('🌿 The '+(LV().patio.name||'patio')+' is open! Add tables out there')}});
+      max:()=>!!S.patio,btn:()=>['Open',money(COST.patio(LV().cf))],can:()=>!S.patio&&S.rows>=LV().rmax&&S.cash>=COST.patio(LV().cf),buy:()=>{if(S.patio||S.rows<LV().rmax||S.cash<COST.patio(LV().cf))return;S.cash-=COST.patio(LV().cf);S.patio=1;fit();blip(880,.2);Wallet.toast('🌿 The '+(LV().patio.name||'patio')+' is open! Add tables out there')}});
     R.push({note:'Crowd at '+LV().name+': '+mixText(LV())+'. Groups only sit at a table big enough for all of them. Tap any table in the restaurant to remove it.'});
     for(const z of SIZES)R.push({ico:SIZE_ICO[z],badge:()=>''+S.tbl.filter((t,k)=>t===z&&isOpen(k)).length,name:()=>SIZE_NAME[z],
       sub:()=>'Seats '+z+(z>1?' together':'')+' · '+tableCount()+'/'+maxTables()+' spots used'+(nextSlot()==null&&S.rows<LV().rmax?' · expand for more':''),
