@@ -28,6 +28,8 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 button:disabled{opacity:.45;cursor:default}
 button.go{background:var(--acc);color:#2a1700;border-color:var(--acc)}
 button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
+.scene{position:relative;height:clamp(150px,34vw,190px);border-radius:18px;overflow:hidden;border:1px solid var(--line);touch-action:manipulation}
+.scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .goal{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#3a2f17,#2a2540);border:1px solid #6d5a1a;border-radius:16px;padding:8px 10px}
 .goal .gt{flex:1}
 .goal .lv{font:400 13px 'Lilita One',sans-serif;color:var(--coin);letter-spacing:.5px}
@@ -84,6 +86,7 @@ button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
     <div id="rate">$0 / sec</div>
     <div id="rush" hidden></div>
   </div>
+  <div class="scene" id="scene"><canvas id="cv"></canvas></div>
   <div class="goal" id="goal">
     <div class="gt">
       <div class="lv" id="gLv">STREET GOAL 1 · 🪙 25</div>
@@ -202,6 +205,9 @@ let awayCash=0;
 $('bTake').onclick=()=>{S.cash+=awayCash;S.life+=awayCash;awayCash=0;$('away').hidden=true;save()};
 $('bAd').onclick=()=>{const n=awayCash;Wallet.watchAd(()=>{S.cash+=n*2;S.life+=n*2;awayCash=0;$('away').hidden=true;save()})};
 
+// tap a shop (its icon or its stall in the street) to start a sale
+function sell(i){if(!S.own[i]||S.mgr[i]||S.run[i])return;S.run[i]=1;S.prog[i]=0;blip(520+i*40,.05)}
+
 // ---------- build list ----------
 const els=[];
 BIZ.forEach((b,i)=>{
@@ -214,7 +220,7 @@ BIZ.forEach((b,i)=>{
   const q=s=>d.querySelector(s);
   const e={d,ico:q('.ico'),n:q('.n'),ms:q('.ms'),bar:q('.pbar i'),pv:q('.pv'),pt:q('.pt'),buy:q('.buy'),bl:q('.bl'),bc:q('.bc'),mgr:q('.mgr')};
   els.push(e);
-  e.ico.onclick=ev=>{if(!S.own[i]||S.mgr[i]||S.run[i])return;S.run[i]=1;S.prog[i]=0;blip(520+i*40,.05)};
+  e.ico.onclick=()=>sell(i);
   e.buy.onclick=()=>{const n=buyCount(i),c=costN(i,n);if(S.cash<c)return;S.cash-=c;const was=speed(i);S.own[i]+=n;
     if(speed(i)>was){Wallet.toast(b.icon+' '+b.name+' now sells twice as fast!');blip(880,.12)}else blip(660,.06);save();ui(true)};
   e.mgr.onclick=()=>{if(S.mgr[i]||!S.own[i]||S.cash<b.mc)return;S.cash-=b.mc;S.mgr[i]=1;S.run[i]=1;Wallet.toast('Manager hired at '+b.name+'. It runs itself now!');blip(780,.1);save();ui(true)};
@@ -253,6 +259,103 @@ function pop(i,x){const r=els[i].ico.getBoundingClientRect();const p=document.cr
   p.style.left=(r.left+r.width/2-20)+'px';p.style.top=(r.top)+'px';document.body.appendChild(p);
   requestAnimationFrame(()=>{p.style.transform='translateY(-40px)';p.style.opacity='0'});setTimeout(()=>p.remove(),850)}
 
+// ---------- the street: stalls, customers walking up, paying and leaving ----------
+const Street=(()=>{
+  const cv=$('cv'),cx=cv.getContext('2d');
+  const COL=['#ffd23f','#d9893b','#4fc36b','#ff7eb6','#ff9a3c','#e8483f','#4cc3d9','#8f7bff'];
+  const SHIRT=['#ff6b6b','#4dabf7','#69db7c','#ffd43b','#da77f2','#ffa94d','#38d9a9','#f783ac','#a9e34b','#748ffc'];
+  const SKIN=['#f1c27d','#e0ac69','#c68642','#8d5524','#ffdbac','#a0673f'];
+  let W=0,H=0,dpr=1,peeps=[],pops=[],cars=[],spawnT=0,carT=2,lastSale=BIZ.map(()=>0),clock=0;
+  function fit(){const r=cv.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);W=r.width;H=r.height;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  window.addEventListener('resize',fit);fit();
+  const shown=()=>{const v=[];for(let i=0;i<BIZ.length;i++){if(S.own[i])v.push(i);else{v.push(i);break}}return v};
+  function slots(){const v=shown(),n=Math.max(3,v.length),w=W/n,m={};v.forEach((i,k)=>m[i]={x:(k+.5)*w+(n>v.length?(n-v.length)*w/2:0),w});return m}
+  const yCounter=()=>H*.60, ySide=()=>H*.78, sc=()=>Math.max(.75,H/180);
+  const queue=i=>peeps.filter(p=>p.shop===i&&p.st!=='out');
+  function spawn(i,sl){const left=Math.random()<.5,s=sl[i];
+    peeps.push({x:left?-12:W+12,y:ySide()+(Math.random()-.5)*H*.08,shop:i,st:'in',spd:(28+Math.random()*18)*sc(),
+      shirt:SHIRT[Math.random()*SHIRT.length|0],skin:SKIN[Math.random()*SKIN.length|0],ph:Math.random()*6,hair:Math.random()<.6,dir:left?1:-1,item:null})}
+  function sale(i,x){
+    const t=clock;if(t-lastSale[i]<.45)return;lastSale[i]=t;
+    const sl=slots()[i];if(!sl)return;
+    const front=queue(i).filter(p=>p.st==='wait').sort((a,b)=>a.q-b.q)[0];
+    if(front){front.st='out';front.item=BIZ[i].icon;front.dir=front.x<W/2?-1:1;front.ty=ySide()+(Math.random()-.5)*H*.08}
+    pops.push({x:sl.x,y:yCounter()-H*.2,t:0,txt:'+'+money(x)});if(pops.length>12)pops.shift()}
+  function tap(ev){const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,sl=slots();
+    for(const i in sl)if(Math.abs(x-sl[i].x)<sl[i].w/2){if(S.own[i])sell(+i);return}}
+  cv.addEventListener('pointerdown',tap);
+  function update(dt){
+    clock+=dt;const sl=slots();
+    // keep a line at each shop: one customer waits for your tap, managed shops get a short queue
+    spawnT-=dt;if(spawnT<=0){spawnT=.35+Math.random()*.4;
+      const want=shown().filter(i=>S.own[i]&&queue(i).length<(S.mgr[i]?3:2));
+      if(want.length&&peeps.length<24)spawn(want[Math.random()*want.length|0],sl)}
+    for(const p of peeps){
+      const s=sl[p.shop];if(!s&&p.st!=='out'){p.st='out'}
+      if(p.st==='in'||p.st==='wait'){
+        const line=queue(p.shop);const q=line.indexOf(p);p.q=q;
+        const tx=s.x+(q?(q%2?1:-1)*Math.ceil(q/2)*s.w*.18:0),ty=yCounter()+H*.06+q*H*.025;
+        const dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy);
+        if(d>1.5){const m=Math.min(d,p.spd*dt);p.x+=dx/d*m;p.y+=dy/d*m;p.walk=1;if(Math.abs(dx)>1)p.dir=dx>0?1:-1;if(q===0&&d<6)p.st='wait'}else{p.walk=0;p.st='wait'}
+      }else{const tx=p.dir>0?W+20:-20,dy=(p.ty||p.y)-p.y;p.x+=p.dir*p.spd*1.1*dt;p.y+=Math.sign(dy)*Math.min(Math.abs(dy),p.spd*dt);p.walk=1}
+      p.ph+=dt*(p.walk?10:0)}
+    peeps=peeps.filter(p=>!(p.st==='out'&&(p.x<-16||p.x>W+16)));
+    for(const p of pops)p.t+=dt;pops=pops.filter(p=>p.t<1.1);
+    carT-=dt;if(carT<=0){carT=3+Math.random()*5;const l=Math.random()<.5;cars.push({x:l?-60:W+60,v:(l?1:-1)*(70+Math.random()*50)*sc(),c:SHIRT[Math.random()*SHIRT.length|0],lane:l?0:1})}
+    for(const c of cars)c.x+=c.v*dt;cars=cars.filter(c=>c.x>-80&&c.x<W+80);
+  }
+  function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h)}
+  function person(p){const k=sc(),x=p.x,y=p.y,sw=Math.sin(p.ph)*4*k*(p.walk?1:0),bob=p.walk?Math.abs(Math.sin(p.ph))*1.5*k:0;
+    cx.fillStyle='#0005';cx.beginPath();cx.ellipse(x,y+1,7*k,2.5*k,0,0,7);cx.fill();
+    cx.strokeStyle='#2b2d42';cx.lineWidth=2.6*k;cx.lineCap='round';
+    cx.beginPath();cx.moveTo(x-2*k,y-9*k-bob);cx.lineTo(x-2*k+sw,y);cx.moveTo(x+2*k,y-9*k-bob);cx.lineTo(x+2*k-sw,y);cx.stroke();
+    cx.fillStyle=p.shirt;rr(x-5.5*k,y-21*k-bob,11*k,13*k,4*k);cx.fill();
+    cx.fillStyle=p.skin;cx.beginPath();cx.arc(x,y-26*k-bob,5*k,0,7);cx.fill();
+    if(p.hair){cx.fillStyle='#3b2a20';cx.beginPath();cx.arc(x,y-27.5*k-bob,5*k,Math.PI,0);cx.fill()}
+    if(p.item){cx.font=`${11*k}px serif`;cx.textAlign='center';cx.fillText(p.item,x+p.dir*8*k,y-12*k-bob)}
+    if(p.st==='wait'&&p.q===0&&!S.mgr[p.shop]&&!S.run[p.shop]){cx.font=`${12*k}px serif`;cx.textAlign='center';cx.fillText('💬',x+8*k,y-34*k)}}
+  function stall(i,s){const k=sc(),b=BIZ[i],own=S.own[i],x=s.x,w=Math.min(s.w*.84,110*k),yc=yCounter(),top=yc-H*.42;
+    cx.globalAlpha=own?1:.45;
+    cx.fillStyle='#5b4636';cx.fillRect(x-w/2+3*k,top+10*k,4*k,yc-top-10*k);cx.fillRect(x+w/2-7*k,top+10*k,4*k,yc-top-10*k);
+    // worker behind the counter, bobbing while a sale runs
+    if(own){const busy=S.run[i]||S.mgr[i],wy=yc-16*k-(busy?Math.abs(Math.sin(clock*8+i))*2*k:0);
+      cx.fillStyle='#fff';rr(x-6*k,wy,12*k,14*k,4*k);cx.fill();cx.fillStyle=SKIN[i%SKIN.length];cx.beginPath();cx.arc(x,wy-5*k,5*k,0,7);cx.fill();
+      cx.fillStyle='#fff';rr(x-5*k,wy-13*k,10*k,5*k,2*k);cx.fill();
+      if(S.mgr[i]){cx.fillStyle='#e03131';cx.beginPath();cx.moveTo(x,wy+1*k);cx.lineTo(x-2*k,wy+7*k);cx.lineTo(x,wy+10*k);cx.lineTo(x+2*k,wy+7*k);cx.fill()}}
+    // awning with stripes
+    const aw=w+8*k,ah=14*k;for(let j=0;j<6;j++){cx.fillStyle=j%2?'#fff8ec':COL[i];cx.fillRect(x-aw/2+j*aw/6,top,aw/6+.5,ah)}
+    cx.fillStyle=COL[i];for(let j=0;j<6;j++){cx.beginPath();cx.arc(x-aw/2+(j+.5)*aw/6,top+ah,aw/12,0,Math.PI);cx.fillStyle=j%2?'#fff8ec':COL[i];cx.fill()}
+    // counter
+    cx.fillStyle='#7a5a44';rr(x-w/2,yc-12*k,w,14*k,3*k);cx.fill();cx.fillStyle='#9b7657';cx.fillRect(x-w/2,yc-12*k,w,3*k);
+    // sign
+    cx.font=`${18*k}px serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(b.icon,x,top-11*k);cx.textBaseline='alphabetic';
+    if(!own){cx.globalAlpha=1;cx.fillStyle='#ffb340';cx.font=`400 ${11*k}px 'Lilita One',sans-serif`;cx.fillText('FOR SALE',x,yc-20*k)}
+    else if(!S.mgr[i]&&!S.run[i]&&queue(i).some(p=>p.st==='wait')){cx.font=`${15*k}px serif`;cx.fillText('👆',x+w/2-6*k,yc-24*k+Math.sin(clock*6)*3*k)}
+    // sale progress under the counter
+    if(own&&(S.run[i]||S.mgr[i])&&cycle(i)>=.25){cx.fillStyle='#0007';cx.fillRect(x-w/2,yc+4*k,w,4*k);cx.fillStyle='#6ee7a0';cx.fillRect(x-w/2,yc+4*k,w*Math.min(1,S.prog[i]),4*k)}
+    cx.globalAlpha=1}
+  function draw(){
+    cx.setTransform(dpr,0,0,dpr,0,0);const k=sc();
+    const g=cx.createLinearGradient(0,0,0,H*.6);g.addColorStop(0,S.rush>0?'#5b2a6e':'#2b2350');g.addColorStop(1,S.rush>0?'#c0507a':'#8a4f7d');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+    // far buildings
+    cx.fillStyle='#211c3d';for(let j=0;j<12;j++){const bw=W/9,bh=H*(.16+((j*37)%10)/40);cx.fillRect(j*bw*0.85-10,H*.62-bh-H*.12,bw*.8,bh+H*.12)}
+    cx.fillStyle='#ffd23f55';for(let j=0;j<24;j++){const wx=(j*53)%W,wy=H*.18+((j*29)%7)*H*.04;cx.fillRect(wx,wy,3*k,4*k)}
+    // string lights
+    cx.strokeStyle='#0008';cx.lineWidth=1;cx.beginPath();cx.moveTo(0,H*.08);cx.quadraticCurveTo(W/2,H*.2,W,H*.08);cx.stroke();
+    for(let j=0;j<16;j++){const t=(j+.5)/16,lx=t*W,ly=H*.08+(1-(2*t-1)**2)*H*.06;cx.fillStyle=(j+Math.floor(clock*2))%3?'#ffe08a':'#ff8a5b';cx.beginPath();cx.arc(lx,ly+3,2.2*k,0,7);cx.fill()}
+    // sidewalk and road
+    cx.fillStyle='#4a4468';cx.fillRect(0,H*.6,W,H*.26);cx.fillStyle='#57507a';for(let j=0;j<W;j+=26*k)cx.fillRect(j,H*.6,1,H*.26);
+    cx.fillStyle='#1d1b2e';cx.fillRect(0,H*.86,W,H*.14);cx.fillStyle='#ffd23f88';for(let j=0;j<W;j+=30*k)cx.fillRect(j,H*.93,14*k,2);
+    for(const c of cars){const y=H*(c.lane?.955:.885),w=40*k;cx.fillStyle=c.c;rr(c.x-w/2,y-7*k,w,9*k,3*k);cx.fill();rr(c.x-w/4,y-12*k,w/2,6*k,3*k);cx.fill();
+      cx.fillStyle='#111';cx.beginPath();cx.arc(c.x-w/3,y+2*k,3*k,0,7);cx.arc(c.x+w/3,y+2*k,3*k,0,7);cx.fill();cx.fillStyle='#fff6';cx.fillRect(c.v>0?c.x+w/2-3*k:c.x-w/2,y-5*k,3*k,3*k)}
+    const sl=slots();for(const i in sl)stall(+i,sl[i]);
+    peeps.slice().sort((a,b)=>a.y-b.y).forEach(person);
+    cx.textAlign='center';cx.font=`400 ${15*k}px 'Lilita One',sans-serif`;
+    for(const p of pops){cx.globalAlpha=Math.max(0,1-p.t/1.1);cx.fillStyle='#000';cx.fillText(p.txt,p.x+1,p.y-p.t*26*k+1);cx.fillStyle='#6ee7a0';cx.fillText(p.txt,p.x,p.y-p.t*26*k)}
+    cx.globalAlpha=1}
+  return {sale,frame(dt){if(!W)fit();update(Math.min(dt,.1));draw()},fit};
+})();
+
 // ---------- loop ----------
 function tick(dt){
   if(S.rush>0)S.rush=Math.max(0,S.rush-dt);
@@ -260,8 +363,8 @@ function tick(dt){
     if(!S.own[i]||!S.run[i])continue;
     const c=cycle(i);S.prog[i]+=dt/c;
     if(S.prog[i]>=1){
-      const k=Math.floor(S.prog[i]);const x=perSale(i)*(S.mgr[i]?k:1);gain(x);
-      if(c>=.5&&!document.hidden)pop(i,x*mult());
+      const k=Math.floor(S.prog[i]);const x=perSale(i)*(S.mgr[i]?k:1);gain(x);Street.sale(i,x*mult());
+      
       if(S.mgr[i])S.prog[i]-=k;else{S.prog[i]=0;S.run[i]=0}
     }
   }
@@ -300,7 +403,7 @@ function ui(force){
 }
 Wallet.onChange(()=>ui(true));
 let prev=performance.now(),saveT=0;
-function frame(t){const dt=Math.min(1,(t-prev)/1000);prev=t;tick(dt);ui();saveT+=dt;if(saveT>5){saveT=0;save()}requestAnimationFrame(frame)}
+function frame(t){const dt=Math.min(1,(t-prev)/1000);prev=t;tick(dt);Street.frame(dt);ui();saveT+=dt;if(saveT>5){saveT=0;save()}requestAnimationFrame(frame)}
 // background tabs pause rAF: catch up with a timer so managers keep earning while the tab is open but hidden
 setInterval(()=>{const t=performance.now();if(t-prev>900){tick(Math.min(OFFLINE_CAP,(t-prev)/1000));prev=t;save()}},1000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
