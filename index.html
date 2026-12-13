@@ -30,6 +30,7 @@ a:active{background:#ff4d6d}
 <a href="sporeline/">Sporeline<br>Colony Wars</a>
 <a href="squadrun/">Horde Lane</a>
 <a href="splitlane/">Split Lane</a>
+<a href="snackstreet/">Snack Street<br>Idle Tycoon</a>
 <a href="sudoku/">Sudoku</a>
 </div>
 <script>
@@ -37,7 +38,7 @@ const walN=document.getElementById('walN'),showWal=()=>walN.textContent=Math.flo
 const st=document.getElementById('st');
 if('serviceWorker' in navigator){
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!window.__r){window.__r=1;location.reload();}});
-  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();return r;}).then(()=>navigator.serviceWorker.ready).then(()=>{st.textContent='✅ All 8 games saved for offline play';}).catch(e=>{st.textContent='Offline save failed: '+e;});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();return r;}).then(()=>navigator.serviceWorker.ready).then(()=>{st.textContent='✅ All '+document.querySelectorAll('.g a').length+' games saved for offline play';}).catch(e=>{st.textContent='Offline save failed: '+e;});
 }else st.textContent='Offline mode not supported in this browser';
 </script>
 </body></html>

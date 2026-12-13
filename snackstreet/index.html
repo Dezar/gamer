@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Snack Street</title>
+<script src="../wallet.js"></script>
+<meta name="claude:search" content="Snack Street is an idle tycoon game. Start with one lemonade stand, tap to sell, buy more stands and open bigger food businesses down the street, hire managers so they keep earning while you are away, and hit street goals to earn arcade coins.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, busy evening food street; satisfying numbers going up
+   LAYOUT: cash header, current street goal, buy-amount toggle, then one card per business down the street */
+:root{color-scheme:dark;--bg:#16182e;--panel:#242847;--line:#3a3f6b;--ink:#fff8ec;--dim:#b9b6d3;--acc:#ffb340;--cash:#6ee7a0;--coin:#ffd23f;--warn:#ff6b6b}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(120% 60% at 50% 0,#2b2350,var(--bg));color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;min-height:100vh;-webkit-tap-highlight-color:transparent;padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+.wrap{max-width:560px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 10px 10px;display:flex;flex-direction:column;gap:10px}
+.top{display:flex;align-items:center;gap:8px}
+h1{font:400 26px/1 'Lilita One',Impact,sans-serif;margin:0;color:var(--acc);letter-spacing:.5px}
+.chip{font:400 17px 'Lilita One',sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px;white-space:nowrap}
+.chip.coin{margin-left:auto;color:var(--coin);border-color:#6d5a1a}
+.cashbox{text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px 12px 8px}
+#cash{font:400 clamp(34px,10vw,46px)/1.05 'Lilita One',sans-serif;color:var(--cash)}
+#rate{color:var(--dim);font-size:14px}
+#rush{color:var(--coin);font-weight:800}
+button{font:800 15px Nunito,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--acc);color:#2a1700;border-color:var(--acc)}
+button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
+.goal{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#3a2f17,#2a2540);border:1px solid #6d5a1a;border-radius:16px;padding:8px 10px}
+.goal .gt{flex:1}
+.goal .lv{font:400 13px 'Lilita One',sans-serif;color:var(--coin);letter-spacing:.5px}
+.goal .gd{font-weight:800;font-size:15px}
+.bar{height:8px;border-radius:99px;background:#0006;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;width:0;background:var(--coin);border-radius:99px}
+.tools{display:flex;gap:6px;align-items:center}
+.tools .seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tools .seg button{border:0;border-radius:0;min-width:52px}
+.tools .seg button.on{background:var(--acc);color:#2a1700}
+.tools #bRush{margin-left:auto}
+.list{display:flex;flex-direction:column;gap:8px}
+.biz{display:grid;grid-template-columns:64px 1fr;gap:4px 10px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px 10px}
+.biz .ico{grid-row:span 2;width:64px;height:64px;border-radius:50%;border:3px solid var(--line);background:#0003;font-size:34px;display:grid;place-items:center;position:relative;padding:0}
+.biz .ico.tap{border-color:var(--acc);animation:pulse 1.2s infinite}
+.biz .ico .n{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);font:400 13px 'Lilita One',sans-serif;background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 7px;min-width:30px;text-align:center}
+@keyframes pulse{50%{box-shadow:0 0 0 6px #ffb34033}}
+.biz .hd{display:flex;align-items:baseline;gap:6px}
+.biz .nm{font:400 18px 'Lilita One',sans-serif}
+.biz .ms{font-size:12px;color:var(--dim);margin-left:auto;white-space:nowrap}
+.pbar{position:relative;height:26px;border-radius:10px;background:#0005;overflow:hidden}
+.pbar i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#3fae73,var(--cash))}
+.pbar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 8px;font-weight:800;font-size:14px;text-shadow:0 1px 2px #000}
+.row{grid-column:1/-1;display:flex;gap:6px}
+.row .buy{flex:1;display:flex;justify-content:space-between;align-items:center}
+.row .mgr{flex:none}
+.row .mgr.has{background:#2d4a3a;border-color:#3fae73;color:var(--cash)}
+.biz.locked{opacity:.9;background:#1e2140;border-style:dashed}
+.biz.locked .ico{filter:grayscale(1) brightness(.6)}
+.ovl{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0c0d1ee8;padding:20px;text-align:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;max-width:360px;width:100%}
+.card h2{font:400 32px/1.1 'Lilita One',sans-serif;margin:0 0 8px;color:var(--acc)}
+.card p{margin:0 0 12px;color:var(--dim)}
+.card .big{font:400 34px 'Lilita One',sans-serif;color:var(--cash);margin:4px 0 14px}
+.card .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.how{list-style:none;padding:0;margin:0 0 16px;text-align:left;display:grid;gap:6px}
+.how li{background:#0003;border-radius:12px;padding:7px 11px;font-size:15px}
+.how b{color:var(--acc)}
+.pop{position:fixed;pointer-events:none;font:400 18px 'Lilita One',sans-serif;color:var(--cash);text-shadow:0 1px 3px #000;transition:transform .8s ease-out,opacity .8s;z-index:40}
+.foot{text-align:center;color:var(--dim);font-size:13px}
+.foot button{min-height:34px;font-size:13px;background:none}
+@media (max-width:400px){h1{font-size:21px}.biz{grid-template-columns:54px 1fr}.biz .ico{width:54px;height:54px;font-size:28px}.tools .seg button{min-width:44px;padding:0 8px}}
+@media (prefers-reduced-motion:reduce){.biz .ico.tap{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>🏪 Snack Street</h1>
+    <span class="chip coin" id="coins" title="Arcade coins, shared by every game">🪙 0</span>
+  </div>
+  <div class="cashbox">
+    <div id="cash">$0</div>
+    <div id="rate">$0 / sec</div>
+    <div id="rush" hidden></div>
+  </div>
+  <div class="goal" id="goal">
+    <div class="gt">
+      <div class="lv" id="gLv">STREET GOAL 1 · 🪙 25</div>
+      <div class="gd" id="gDesc">…</div>
+      <div class="bar"><i id="gBar"></i></div>
+    </div>
+    <button class="cn" id="gClaim" disabled>Claim</button>
+  </div>
+  <div class="tools">
+    <div class="seg" id="mult">
+      <button data-m="1" class="on">×1</button><button data-m="10">×10</button><button data-m="100">×100</button><button data-m="max">Max</button>
+    </div>
+    <button id="bRush" class="cn" title="Spend arcade coins for double cash">⚡ Rush</button>
+  </div>
+  <div class="list" id="list"></div>
+  <div class="foot"><button id="bHow">How to play</button> · <button id="bReset">Start over</button></div>
+</div>
+
+<div class="ovl" id="how" hidden><div class="card">
+  <h2>Snack Street</h2>
+  <p>Build a food street empire, one lemonade at a time.</p>
+  <ul class="how">
+    <li>Tap a <b>shop icon</b> to make a sale. Buy more of a shop to earn more per sale.</li>
+    <li><b>Hire a manager</b> and that shop sells on its own, even while you're away.</li>
+    <li>Own <b>25, 50, 100…</b> of a shop and it works twice as fast.</li>
+    <li>Finish <b>street goals</b> to earn arcade 🪙 coins. Spend coins on <b>⚡ Rush</b> for double cash.</li>
+  </ul>
+  <div class="btns"><button class="go" id="bGo">Open shop</button></div>
+</div></div>
+
+<div class="ovl" id="away" hidden><div class="card">
+  <h2>Welcome back!</h2>
+  <p id="awayT">Your managers kept the street busy.</p>
+  <div class="big" id="awayN">$0</div>
+  <div class="btns"><button class="go" id="bTake">Collect</button><button class="cn" id="bAd">▶ Watch ad: ×2</button></div>
+</div></div>
+
+<div class="ovl" id="rushO" hidden><div class="card">
+  <h2>⚡ Rush hour</h2>
+  <p>Double all cash for 5 minutes. Buy again to add more time (up to 30 minutes).</p>
+  <div class="btns"><button class="cn" id="bRushBuy">🪙 40 · Start</button><button id="bRushNo">Not now</button></div>
+</div></div>
+
+<div class="ovl" id="resetO" hidden><div class="card">
+  <h2>Start over?</h2>
+  <p>This wipes your street and cash. Arcade coins and claimed goals stay paid.</p>
+  <div class="btns"><button class="go" id="bResetYes" style="background:var(--warn);border-color:var(--warn)">Wipe street</button><button id="bResetNo">Keep playing</button></div>
+</div></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+// id, name, icon, first cost, cost growth, cash per sale per shop, seconds per sale, manager cost
+const BIZ=[
+  ['lemon','Lemonade Stand','🍋',4,1.07,1,1,1e3],
+  ['pretzel','Pretzel Cart','🥨',60,1.15,60,3,15e3],
+  ['taco','Taco Truck','🌮',720,1.14,540,6,1e5],
+  ['donut','Donut Shop','🍩',8640,1.13,4320,12,5e5],
+  ['noodle','Noodle Bar','🍜',103680,1.12,51840,24,1.2e6],
+  ['pizza','Pizza Oven','🍕',1.24416e6,1.11,622080,48,1e7],
+  ['sushi','Sushi Boat','🍣',1.492992e7,1.10,7.46496e6,96,1.11e8],
+  ['diner','Sky Diner','🍔',1.7915904e8,1.09,8.957952e7,192,5.55e8]
+].map(a=>({id:a[0],name:a[1],icon:a[2],c0:a[3],g:a[4],rev:a[5],t:a[6],mc:a[7]}));
+const MILES=[25,50,100,200,300,400,500];
+const OFFLINE_CAP=3*3600, RUSH_COST=40, RUSH_T=300, RUSH_MAX=1800;
+const KEY='snackstreet.v1';
+
+// Street goals: the only way this game pays arcade coins. Each must be claimed by tapping, one at a time.
+const GOALS=[
+  {t:'own',b:0,n:10},{t:'earn',n:300},{t:'own',b:1,n:1},{t:'own',b:0,n:25},{t:'mgr',b:0},
+  {t:'own',b:1,n:10},{t:'own',b:2,n:1},{t:'earn',n:25e3},{t:'mgr',b:1},{t:'own',b:2,n:25},
+  {t:'own',b:3,n:1},{t:'mgr',b:2},{t:'earn',n:1e6},{t:'own',b:0,n:100},{t:'own',b:4,n:1},
+  {t:'mgr',b:3},{t:'own',b:3,n:50},{t:'mgr',b:4},{t:'own',b:5,n:1},{t:'earn',n:1e8},
+  {t:'mgr',b:5},{t:'own',b:6,n:1},{t:'own',b:4,n:100},{t:'mgr',b:6},{t:'earn',n:5e9},
+  {t:'own',b:7,n:1},{t:'mgr',b:7},{t:'all',n:50},{t:'earn',n:1e12}
+];
+function goal(i){
+  if(i<GOALS.length)return GOALS[i];
+  const j=i-GOALS.length; // endless: alternate "own N of every shop" and lifetime cash targets
+  return j%2?{t:'earn',n:1e12*Math.pow(1000,(j+1)/2)}:{t:'all',n:100+50*(j/2)};
+}
+const goalPay=i=>Math.min(25+5*i,100);
+
+const F=['','K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc'];
+function fmt(n){if(!isFinite(n))return '∞';if(n<1000)return n<100&&n%1?n.toFixed(2).replace(/\.?0+$/,''):Math.floor(n).toLocaleString();
+  let e=Math.min(Math.floor(Math.log10(n)/3),F.length-1);if(e<F.length-1||n<Math.pow(1000,F.length))return (n/Math.pow(1000,e)).toFixed(2).replace(/\.?0+$/,'')+F[e];
+  return n.toExponential(2)}
+const money=n=>'$'+fmt(n);
+function dur(s){s=Math.ceil(s);if(s<60)return s+'s';const m=Math.floor(s/60);if(m<60)return m+'m '+(s%60)+'s';return Math.floor(m/60)+'h '+(m%60)+'m'}
+
+// ---------- state ----------
+function fresh(){return {cash:0,life:0,own:BIZ.map((b,i)=>i?0:1),mgr:BIZ.map(()=>0),prog:BIZ.map(()=>0),run:BIZ.map(()=>0),goal:0,rush:0,last:Date.now(),seen:0}}
+let S=fresh();
+try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&Array.isArray(v.own)){S=Object.assign(fresh(),v);
+  for(const k of ['own','mgr','prog','run'])S[k]=BIZ.map((b,i)=>+v[k]?.[i]||0)}}catch(e){}
+function save(){S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+const speed=i=>{let m=1;for(const x of MILES)if(S.own[i]>=x)m*=2;return m};
+const cycle=i=>BIZ[i].t/speed(i);
+const mult=()=>S.rush>0?2:1;
+const perSale=i=>BIZ[i].rev*S.own[i];
+const rateOf=i=>S.own[i]&&S.mgr[i]?perSale(i)/cycle(i):0;
+const costN=(i,n)=>{const b=BIZ[i];return b.c0*Math.pow(b.g,S.own[i])*(Math.pow(b.g,n)-1)/(b.g-1)};
+function maxN(i){const b=BIZ[i];const c=b.c0*Math.pow(b.g,S.own[i]);return Math.max(0,Math.floor(Math.log(S.cash*(b.g-1)/c+1)/Math.log(b.g)))}
+let buyM=1;
+function buyCount(i){if(buyM==='max')return Math.max(1,maxN(i));if(buyM===1)return 1;
+  return buyM}
+
+function gain(x){x*=mult();S.cash+=x;S.life+=x}
+
+// ---------- offline earnings (managed shops only, capped) ----------
+let awayCash=0;
+(function(){const dt=Math.min(OFFLINE_CAP,Math.max(0,(Date.now()-S.last)/1000));
+  if(dt>30){let r=0;for(let i=0;i<BIZ.length;i++)r+=rateOf(i);awayCash=r*dt;
+    if(awayCash>0){$('awayN').textContent=money(awayCash);$('awayT').textContent='Your managers kept the street busy for '+dur(dt)+(dt>=OFFLINE_CAP?' (3 hour max)':'')+'.';$('away').hidden=false}}})();
+$('bTake').onclick=()=>{S.cash+=awayCash;S.life+=awayCash;awayCash=0;$('away').hidden=true;save()};
+$('bAd').onclick=()=>{const n=awayCash;Wallet.watchAd(()=>{S.cash+=n*2;S.life+=n*2;awayCash=0;$('away').hidden=true;save()})};
+
+// ---------- build list ----------
+const els=[];
+BIZ.forEach((b,i)=>{
+  const d=document.createElement('div');d.className='biz';
+  d.innerHTML=`<button class="ico" aria-label="Sell at ${b.name}">${b.icon}<span class="n">0</span></button>
+  <div class="hd"><span class="nm">${b.name}</span><span class="ms"></span></div>
+  <div class="pbar"><i></i><span><b class="pv"></b><b class="pt"></b></span></div>
+  <div class="row"><button class="buy go"><span class="bl">Buy ×1</span><span class="bc"></span></button><button class="mgr"></button></div>`;
+  $('list').appendChild(d);
+  const q=s=>d.querySelector(s);
+  const e={d,ico:q('.ico'),n:q('.n'),ms:q('.ms'),bar:q('.pbar i'),pv:q('.pv'),pt:q('.pt'),buy:q('.buy'),bl:q('.bl'),bc:q('.bc'),mgr:q('.mgr')};
+  els.push(e);
+  e.ico.onclick=ev=>{if(!S.own[i]||S.mgr[i]||S.run[i])return;S.run[i]=1;S.prog[i]=0;blip(520+i*40,.05)};
+  e.buy.onclick=()=>{const n=buyCount(i),c=costN(i,n);if(S.cash<c)return;S.cash-=c;const was=speed(i);S.own[i]+=n;
+    if(speed(i)>was){Wallet.toast(b.icon+' '+b.name+' now sells twice as fast!');blip(880,.12)}else blip(660,.06);save();ui(true)};
+  e.mgr.onclick=()=>{if(S.mgr[i]||!S.own[i]||S.cash<b.mc)return;S.cash-=b.mc;S.mgr[i]=1;S.run[i]=1;Wallet.toast('Manager hired at '+b.name+'. It runs itself now!');blip(780,.1);save();ui(true)};
+});
+
+document.querySelectorAll('#mult button').forEach(btn=>btn.onclick=()=>{
+  document.querySelectorAll('#mult button').forEach(x=>x.classList.toggle('on',x===btn));
+  buyM=btn.dataset.m==='max'?'max':+btn.dataset.m;ui(true)});
+
+// ---------- goals ----------
+function goalInfo(i){const g=goal(i),B=BIZ[g.b];
+  switch(g.t){
+    case 'own':return {d:g.n===1?'Open a '+B.name+' '+B.icon:'Own '+g.n+' '+B.name+(g.n>1?'s':'')+' '+B.icon,p:S.own[g.b]/g.n};
+    case 'mgr':return {d:'Hire a manager for '+B.name+' '+B.icon,p:S.mgr[g.b]?1:Math.min(.99,S.cash/B.mc)};
+    case 'earn':return {d:'Earn '+money(g.n)+' in total',p:S.life/g.n};
+    case 'all':return {d:'Own '+g.n+' of every shop',p:BIZ.reduce((a,b,k)=>a+Math.min(1,S.own[k]/g.n),0)/BIZ.length};
+  }}
+$('gClaim').onclick=()=>{const gi=goalInfo(S.goal);if(gi.p<1)return;Wallet.award(goalPay(S.goal),'street goal '+(S.goal+1));S.goal++;blip(990,.15);save();ui(true)};
+
+// ---------- rush ----------
+$('bRush').onclick=()=>{$('rushO').hidden=false;ui(true)};
+$('bRushNo').onclick=()=>$('rushO').hidden=true;
+$('bRushBuy').onclick=()=>{if(S.rush+RUSH_T>RUSH_MAX+1)return;if(!Wallet.spend(RUSH_COST))return;S.rush+=RUSH_T;
+  Wallet.toast('⚡ Rush hour! Double cash  ·  '+Math.floor(Wallet.coins)+' coins left');$('rushO').hidden=true;save();ui(true)};
+
+// ---------- misc ----------
+$('bHow').onclick=()=>$('how').hidden=false;$('bGo').onclick=()=>{$('how').hidden=true;S.seen=1;save()};
+if(!S.seen&&!awayCash)$('how').hidden=false;
+$('bReset').onclick=()=>$('resetO').hidden=false;$('bResetNo').onclick=()=>$('resetO').hidden=true;
+$('bResetYes').onclick=()=>{const g=S.goal;S=fresh();S.goal=g;S.seen=1;$('resetO').hidden=true;save();ui(true)};
+// after a reset the goal ladder continues where it was, so already-paid goals can't be claimed twice
+
+let AC=null;function blip(f,d){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(.06,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+function pop(i,x){const r=els[i].ico.getBoundingClientRect();const p=document.createElement('div');p.className='pop';p.textContent='+'+money(x);
+  p.style.left=(r.left+r.width/2-20)+'px';p.style.top=(r.top)+'px';document.body.appendChild(p);
+  requestAnimationFrame(()=>{p.style.transform='translateY(-40px)';p.style.opacity='0'});setTimeout(()=>p.remove(),850)}
+
+// ---------- loop ----------
+function tick(dt){
+  if(S.rush>0)S.rush=Math.max(0,S.rush-dt);
+  for(let i=0;i<BIZ.length;i++){
+    if(!S.own[i]||!S.run[i])continue;
+    const c=cycle(i);S.prog[i]+=dt/c;
+    if(S.prog[i]>=1){
+      const k=Math.floor(S.prog[i]);const x=perSale(i)*(S.mgr[i]?k:1);gain(x);
+      if(c>=.5&&!document.hidden)pop(i,x*mult());
+      if(S.mgr[i])S.prog[i]-=k;else{S.prog[i]=0;S.run[i]=0}
+    }
+  }
+}
+let lastUI=0;
+function ui(force){
+  const now=performance.now();if(!force&&now-lastUI<100)return;lastUI=now;
+  $('cash').textContent=money(S.cash);
+  let r=0;for(let i=0;i<BIZ.length;i++)r+=rateOf(i);
+  $('rate').textContent=money(r*mult())+' / sec from managers';
+  $('rush').hidden=!(S.rush>0);if(S.rush>0)$('rush').textContent='⚡ Rush hour ×2 · '+dur(S.rush)+' left';
+  $('coins').textContent='🪙 '+Math.floor(Wallet.coins);
+  const gi=goalInfo(S.goal),gp=Math.min(1,gi.p);
+  $('gLv').textContent='STREET GOAL '+(S.goal+1)+' · 🪙 '+goalPay(S.goal);$('gDesc').textContent=gi.d;
+  $('gBar').style.width=(gp*100)+'%';$('gClaim').disabled=gp<1;$('gClaim').classList.toggle('go',gp>=1);
+  $('bRush').disabled=Wallet.coins<RUSH_COST&&!(S.rush>0);
+  $('bRushBuy').disabled=Wallet.coins<RUSH_COST||S.rush+RUSH_T>RUSH_MAX+1;
+  let shownLocked=false;
+  BIZ.forEach((b,i)=>{const e=els[i],own=S.own[i];
+    // show every owned shop plus the next one to unlock
+    const hide=!own&&shownLocked;e.d.hidden=hide;if(!own)shownLocked=true;if(hide)return;
+    e.d.classList.toggle('locked',!own);
+    e.n.textContent=own;
+    const nx=MILES.find(m=>m>own);e.ms.textContent=own?(nx?'next ×2 speed at '+nx:'max speed'):'';
+    const c=cycle(i),fast=c<.25&&S.mgr[i];
+    e.bar.style.width=(own?(fast?100:Math.min(1,S.prog[i])*100):0)+'%';
+    e.pv.textContent=own?money(perSale(i)*mult())+(fast?' × '+Math.round(1/c)+'/s':''):'Locked';
+    e.pt.textContent=own?(S.run[i]||S.mgr[i]?dur(Math.max(0,(1-S.prog[i])*c)):'tap '+b.icon):'';
+    e.ico.classList.toggle('tap',own>0&&!S.mgr[i]&&!S.run[i]);
+    const n=own?buyCount(i):1,cost=costN(i,n);
+    e.bl.textContent=own?'Buy ×'+n:'Open';e.bc.textContent=money(cost);e.buy.disabled=S.cash<cost;
+    e.mgr.hidden=!own;
+    if(S.mgr[i]){e.mgr.textContent='👔 Managed';e.mgr.classList.add('has');e.mgr.disabled=false}
+    else{e.mgr.textContent='👔 '+money(b.mc);e.mgr.classList.remove('has');e.mgr.disabled=S.cash<b.mc}
+  });
+}
+Wallet.onChange(()=>ui(true));
+let prev=performance.now(),saveT=0;
+function frame(t){const dt=Math.min(1,(t-prev)/1000);prev=t;tick(dt);ui();saveT+=dt;if(saveT>5){saveT=0;save()}requestAnimationFrame(frame)}
+// background tabs pause rAF: catch up with a timer so managers keep earning while the tab is open but hidden
+setInterval(()=>{const t=performance.now();if(t-prev>900){tick(Math.min(OFFLINE_CAP,(t-prev)/1000));prev=t;save()}},1000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+window.addEventListener('pagehide',save);
+ui(true);requestAnimationFrame(frame);
+window.__S=()=>S; // for testing
+</script>
+<a href="../" aria-label="Arcade home" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:2147483647;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font:16px/30px system-ui;text-align:center;text-decoration:none">⌂</a>
+</body>
+</html>
