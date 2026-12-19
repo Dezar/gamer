@@ -1,5 +1,5 @@
-const CACHE='arcade-v75';
-const GAMES=['mergekeep','marketacres','brickburst','chompcafe','grandstay','thrillhill','sudsempire','rollingfeast','gridbloom','holdout','lastlight','podhop','ringfort','shardlands','snackstreet','splitlane','sporeline','squadrun','sudoku'];
+const CACHE='arcade-v76';
+const GAMES=['boltworks','linkloom','tintlands','mergekeep','marketacres','brickburst','chompcafe','grandstay','thrillhill','sudsempire','rollingfeast','gridbloom','holdout','lastlight','podhop','ringfort','shardlands','snackstreet','splitlane','sporeline','squadrun','sudoku'];
 const ASSETS=['./','index.html','wallet.js','boosts.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-180.png',...GAMES.map(g=>g+'/index.html'),...GAMES.map(g=>g+'/')];
 // cache:'reload' skips the browser HTTP cache so a new version always gets fresh files
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()))});

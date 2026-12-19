@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Boltworks</title>
+<script src="../wallet.js"></script>
+<script src="../boosts.js"></script>
+<meta name="claude:search" content="Boltworks is a factory tycoon game. Parts trucks arrive at receiving, workers stock the parts rack, assemble products at benches, kit them into boxes and load them onto trucks at the shipping doors. Upgrade products, add benches, kit tables and dock doors, hire staff, and keep the star rating up. Factory goals pay arcade coins.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a small garage shop that grows into a busy factory floor
+   LAYOUT: title + coins, star bar, live factory floor, flow chips + tip, cash, goal, then tabs: Products / Floor / Staff */
+:root{color-scheme:dark;--bg:#141b26;--panel:#212b3b;--line:#3a4a63;--ink:#f4f7fb;--dim:#a9b6cc;--acc:#ffb020;--cash:#6ee7a0;--coin:#ffd23f;--warn:#ff6b6b}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(120% 60% at 50% 0,#24324a,var(--bg));color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;min-height:100vh;-webkit-tap-highlight-color:transparent;padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+.wrap{max-width:560px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 10px 10px;display:flex;flex-direction:column;gap:9px}
+.top{display:flex;align-items:center;gap:8px}
+h1{font:400 26px/1 'Lilita One',Impact,sans-serif;margin:0;color:var(--acc);letter-spacing:.5px}
+.chip{font:400 17px 'Lilita One',sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px;white-space:nowrap}
+.chip.coin{margin-left:auto;color:var(--coin);border-color:#6d5a1a}
+#scene{display:block;width:100%;border-radius:16px;border:1px solid var(--line);touch-action:manipulation;cursor:pointer;background:#4a4f57}
+#stars{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;font-weight:800;font-size:15px;cursor:pointer;white-space:nowrap;overflow:hidden}
+#stars .st{color:#ffd43b;font-size:24px;letter-spacing:1px;line-height:1}#stars small{color:var(--dim);font-weight:600;font-size:12px;margin-left:auto}
+.cashrow{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:6px 8px 6px 14px}
+.cashrow .cv{flex:1}
+#cash{font:400 clamp(28px,8vw,38px)/1.05 'Lilita One',sans-serif;color:var(--cash)}#cash.neg{color:var(--warn)}
+#rate,#happy{color:var(--dim);font-size:13px;height:18px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#happy{color:var(--coin);font-weight:800}
+.cbtns{display:flex;flex-direction:column;gap:6px}
+button{font:800 15px Nunito,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--acc);color:#2a1a00;border-color:var(--acc)}
+button.cn{background:var(--coin);color:#2a1d00;border-color:var(--coin)}
+.goal{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#3a3117,#212b3b);border:1px solid #6d5a1a;border-radius:16px;padding:7px 10px;cursor:pointer}
+.goal .gt{flex:1}
+.goal .lv{font:400 13px 'Lilita One',sans-serif;color:var(--coin);letter-spacing:.5px}
+.goal .gd{font-weight:800;font-size:15px;min-height:2.5em;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bar{height:8px;border-radius:99px;background:#0006;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;width:0;background:var(--coin);border-radius:99px}
+.tabs{display:flex;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tabs button{flex:1;border:0;border-radius:0;position:relative}
+.tabs button.on{background:var(--acc);color:#2a1a00}
+.tabs button .dot{position:absolute;top:7px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--cash);box-shadow:0 0 0 2px var(--panel)}
+.list{display:flex;flex-direction:column;gap:7px}
+.it{display:grid;grid-template-columns:50px 1fr auto;align-items:center;gap:2px 10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:7px 8px}
+.it .ico{width:50px;height:50px;border-radius:50%;background:#0003;border:2px solid var(--line);display:grid;place-items:center;font-size:27px;position:relative}
+.it .ico .n{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);font:400 12px 'Lilita One',sans-serif;background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:0 6px;white-space:nowrap}
+.it .nm{font:400 17px/1.15 'Lilita One',sans-serif}
+.it .sb{font-size:13px;color:var(--dim);line-height:1.25}
+.it .sb b{color:var(--cash)}
+.it button{min-width:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:4px 10px}
+.it button small{font-weight:600;font-size:11px;opacity:.85}
+.it.lock{background:#1a2230;border-style:dashed}.it.lock .ico{filter:grayscale(1) brightness(.6)}
+.it.max button{background:#24493a;border-color:#3fae73;color:var(--cash)}
+.note{font-size:13px;color:var(--dim);background:#0002;border-radius:12px;padding:8px 10px}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;font-size:12.5px;margin-top:-3px}
+.flow span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.flow span.hot{border-color:var(--warn);color:#ffc9c9}
+.flow .tip{grid-column:1/-1;white-space:normal;color:var(--coin);font-weight:800;background:none;border:0;padding:0 2px;text-align:left;height:2.6em;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.flow .tip.calm{color:var(--dim);font-weight:600}.flow .tip i{font-style:normal;opacity:.6;font-size:.85em}
+.ovl{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0a0f18e8;padding:20px;text-align:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;max-width:380px;width:100%;max-height:calc(100vh - 40px);overflow:auto}
+.card h2{font:400 30px/1.1 'Lilita One',sans-serif;margin:0 0 8px;color:var(--acc)}
+.card p{margin:0 0 12px;color:var(--dim)}
+.card .big{font:400 34px 'Lilita One',sans-serif;color:var(--cash);margin:4px 0 14px}
+.card .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.how{list-style:none;padding:0;margin:0 0 16px;text-align:left;display:grid;gap:6px}
+.how li{background:#0003;border-radius:12px;padding:7px 11px;font-size:15px}.how b{color:var(--acc)}
+.gls{display:grid;gap:7px;margin:0 0 12px;text-align:left}
+.gl{display:grid;grid-template-columns:30px 1fr auto;gap:2px 8px;align-items:center;background:#0003;border-radius:12px;padding:7px 10px}
+.gl .gi{font-size:22px;text-align:center;grid-row:span 2}.gl .gn{font-weight:800;font-size:14px}.gl .gv{font:400 14px 'Lilita One',sans-serif;color:var(--dim);white-space:nowrap}
+.gl.ok .gv{color:#69db7c}.gl .bar{grid-column:2/-1;margin-top:2px}.gl.ok .bar i{background:#40c057}
+.rvl,.tlog{display:flex;flex-direction:column;gap:6px;margin:8px 0;max-height:50vh;overflow:auto;text-align:left}
+.rvl div,.tlog div{background:#0003;border:1px solid var(--line);border-radius:10px;padding:6px 8px;display:flex;gap:8px;align-items:baseline}
+.rvl b,.tlog b{flex:1;font-weight:700;line-height:1.3}.rvl small,.tlog small{color:var(--dim);white-space:nowrap}.tlog div:first-child{border-color:var(--coin)}
+.bigstar{font:400 34px/1.1 'Lilita One',sans-serif;color:#ffd43b;text-align:center}
+.pl{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0;text-align:left}.pl td{padding:3px 4px}.pl td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pl .h td{font-weight:800;color:var(--coin);padding-top:10px}.pl .t td{font-weight:800;border-top:1px solid var(--line)}.pl .neg{color:#ff8787}.pl .pos{color:#69db7c}
+.seg{display:flex;gap:6px;justify-content:center}.seg button{min-height:34px;font-size:13px}.seg button.on{background:var(--acc);color:#2a1a00;border-color:var(--acc)}
+.trophy{font-size:56px;line-height:1;animation:pop .6s ease-out}@keyframes pop{0%{transform:scale(.2)}70%{transform:scale(1.2)}100%{transform:scale(1)}}
+.prize{background:linear-gradient(180deg,#3a3117,#212b3b);border:1px solid #6d5a1a;border-radius:16px;padding:10px;margin:0 0 12px}
+.prize .pc{font:400 40px/1.1 'Lilita One',sans-serif;color:var(--coin)}.prize button{width:100%;margin-top:6px}
+.foot{text-align:center;color:var(--dim);font-size:13px}.foot button{min-height:34px;font-size:13px;background:none}
+@media (max-width:400px){h1{font-size:22px}.it{grid-template-columns:44px 1fr auto}.it .ico{width:44px;height:44px;font-size:23px}.it button{min-width:84px;padding:4px 8px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>🏭 Boltworks</h1>
+    <span class="chip coin" id="coins" title="Arcade coins, shared by every game">🪙 0</span>
+  </div>
+  <div id="stars" role="button" title="Customer rating: tap for reviews"></div>
+  <canvas id="scene" aria-label="Your factory floor. Tap an area to send your foreman there."></canvas>
+  <div class="flow" id="flow"></div>
+  <div class="cashrow">
+    <div class="cv"><div id="cash">$0</div><div id="rate">$0 / min</div><div id="happy"></div></div>
+    <div class="cbtns"><button class="cn" id="bBoost">⚡ Boosts</button><button id="bBooks" hidden>📊 Books</button></div>
+  </div>
+  <div class="goal" id="goalBox">
+    <div class="gt"><div class="lv" id="gLv">FACTORY 1</div><div class="gd" id="gDesc">…</div><div class="bar"><i id="gBar"></i></div></div>
+    <button class="cn" id="gGoals">🎯 Goals</button>
+    <button class="cn" id="gClaim" hidden>Win!</button>
+  </div>
+  <div class="tabs" role="tablist"><button data-t="prod" class="on">Products</button><button data-t="floor">Floor</button><button data-t="staff">Staff</button></div>
+  <div class="list" id="list"></div>
+  <div class="foot"><button id="bHow">How to play</button> · <button id="bSnd">Sound: on</button><span id="advWrap" hidden> · <button id="bAdv">Real books: off</button></span> · <button id="bReset">Start over</button></div>
+</div>
+
+<div class="ovl" id="how" hidden><div class="card">
+  <h2>Boltworks</h2>
+  <p>Turn a two-door garage shop into a factory that ships all day.</p>
+  <ul class="how">
+    <li><b>Parts trucks</b> drop crates at receiving. They get carried to the <b>parts rack</b>.</li>
+    <li>Order trucks wait at the gate, back into a <b>dock door</b> and wait while each item is <b>assembled</b> at its bench, <b>kitted</b> into a box, then <b>loaded</b>. You get paid when the truck pulls out.</li>
+    <li>You're the 👷 <b>foreman</b>: you do every job nobody's been hired for. Once you hire staff, you jump in wherever the backlog is biggest. <b>Tap an area</b> of the floor to send yourself there.</li>
+    <li><b>Upgrade products</b> to sell for more. A product gets a 2nd bench at 1/3 of its max level and a 3rd at 2/3.</li>
+    <li>Fast orders earn good reviews. Your <b>star rating</b> drives how many orders come in, with a short delay.</li>
+    <li>Hit the factory's <b>goals</b> to win arcade 🪙 coins and move to a bigger factory.</li>
+  </ul>
+  <div class="btns"><button class="go" id="bGo">Open the factory</button></div>
+</div></div>
+
+<div class="ovl" id="away" hidden><div class="card">
+  <h2>Welcome back!</h2>
+  <p id="awayT">Your crew kept the line running.</p>
+  <div class="big" id="awayN">$0</div>
+  <div class="btns"><button class="go" id="bTake">Collect</button><button class="cn" id="bAwayAd">▶ Watch ad: ×2</button></div>
+</div></div>
+
+<div class="ovl" id="winO" hidden><div class="card" style="text-align:center">
+  <div class="trophy">🏆</div>
+  <h2 id="wTitle">Factory complete!</h2>
+  <p id="wSub"></p>
+  <div class="prize" id="wPrize"><div class="pc">🪙 <span id="wCoins">+0</span></div><button class="cn" id="bWinAd">▶ Watch ad: ×2 coins</button></div>
+  <p id="wNext" style="color:var(--ink);font-weight:800"></p>
+  <div class="btns"><button class="go" id="bNext" style="width:100%;min-height:54px;font-size:19px">Let's go! ▶</button><button id="bStay" style="background:none;border:0;min-height:34px;font-size:13px;color:var(--dim)">Stay here a little longer</button></div>
+</div></div>
+
+<div class="ovl" id="todoO" hidden><div class="card">
+  <h2>🎯 Goals</h2>
+  <p>Hit every goal to finish this factory.</p>
+  <div class="gls" id="todoL"></div>
+  <div class="btns"><button id="bTodoNo">Close</button></div>
+</div></div>
+
+<div class="ovl" id="starO" hidden><div class="card">
+  <h2>⭐ Customer rating</h2>
+  <div class="bigstar" id="starBig"></div>
+  <p id="starP"></p>
+  <div class="rvl" id="starL"></div>
+  <div class="btns"><button id="bStarNo">Close</button></div>
+</div></div>
+
+<div class="ovl" id="tipO" hidden><div class="card">
+  <h2>📜 Tip log</h2>
+  <p>Recent tips, newest at the top, as of when you opened this. Repeats are grouped with a count.</p>
+  <div class="tlog" id="tipL"></div>
+  <div class="btns"><button id="bTipNo">Close</button></div>
+</div></div>
+
+<div class="ovl" id="advO" hidden><div class="card">
+  <h2>📊 Want to go advanced?</h2>
+  <p>From here on you can run the <b>real books</b>. Every parts crate costs money, every hired worker draws wages each second, and the building pays rent. A 📊 Books screen shows your profit and loss: sales by product, costs, profit and margin.</p>
+  <p>It makes cash tighter, so every hire has to pay for itself. It's optional and not needed to win. Switch it on or off any time at the bottom of the page.</p>
+  <div class="btns"><button class="go" id="bAdvYes">Yes, run the books</button><button id="bAdvNo">Not now</button></div>
+</div></div>
+
+<div class="ovl" id="booksO" hidden><div class="card">
+  <h2>📊 The books</h2>
+  <div class="seg" id="bkSeg"><button data-p="6">Last minute</button><button data-p="30" class="on">Last 5 minutes</button></div>
+  <div id="bkBody"></div>
+  <div class="btns"><button id="bBkRef">Refresh</button><button id="bBkNo">Close</button></div>
+</div></div>
+
+<div class="ovl" id="resetO" hidden><div class="card">
+  <h2>Start over?</h2>
+  <p>This restarts the factory you are on now from scratch. Your arcade coins stay yours.</p>
+  <div class="btns"><button class="go" id="bResetYes" style="background:var(--warn);border-color:var(--warn)">Restart factory</button><button id="bResetNo">Keep playing</button></div>
+</div></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const KEY='boltworks.v1';
+// ---------- factories ----------
+// prod: [name, icon, base price, assemble seconds, kit seconds]. bays: dock doors at start / max. rows: bench rows max (5 benches per row).
+// kits: kit tables max. mix: chance an order is 1, 2 or 3 items. every: seconds between orders at 3 stars.
+const FACT=[
+ {name:'Garage Workshop',ico:'🔧',bays:[2,4],rows:2,kits:2,mix:[1,0,0],every:9,prod:[['Flashlight','🔦',8,3,2],['Birdhouse','🐦',14,5,2.5],['Toolbox','🧰',22,6,3]]},
+ {name:'Toy Factory',ico:'🧸',bays:[2,6],rows:2,kits:3,mix:[.85,.15,0],every:8.5,prod:[['Yo-yo','🪀',5,2,1.5],['Teddy Bear','🧸',16,4,2],['Kite','🪁',18,4.5,3],['Toy Car','🚗',24,5,2.5],['Robot','🤖',40,8,3.5]]},
+ {name:'Bike Shop',ico:'🚲',bays:[2,5],rows:3,kits:3,mix:[.65,.3,.05],every:8,prod:[['Bike Bell','🔔',6,2.5,1.5],['Skateboard','🛹',28,5,2.5],['Scooter','🛴',45,7,3],['Bicycle','🚲',90,10,4]]},
+ {name:'Appliance Works',ico:'🔌',bays:[2,7],rows:3,kits:4,mix:[.55,.33,.12],every:7.5,prod:[['Desk Lamp','💡',25,4,2.5],['Kettle','🫖',30,5,2.5],['Desk Fan','🌀',40,6,3],['Sewing Machine','🧵',160,10,3.5],['TV','📺',300,13,4]]},
+ {name:'Electronics Plant',ico:'📻',bays:[2,6],rows:3,kits:4,mix:[.6,.3,.1],every:8,prod:[['Headphones','🎧',35,5,2.5],['Radio','📻',45,6,3],['Game Pad','🎮',50,7,3],['Phone','📱',180,10,3.5],['Laptop','💻',350,14,4]]},
+ {name:'Sky Tech',ico:'🛸',bays:[2,7],rows:3,kits:4,mix:[.5,.35,.15],every:7.5,prod:[['Watch','⌚',90,6,2.5],['Camera','📷',120,7,3],['Telescope','🔭',250,10,3.5],['Drone','🛸',400,12,4],['Satellite','🛰️',900,16,5]]},
+ {name:'Motor Works',ico:'🏍️',bays:[2,7],rows:3,kits:4,mix:[.55,.35,.1],every:7.5,prod:[['Helmet','⛑️',60,5,2.5],['Wheel','🛞',90,6,3],['Engine','⚙️',250,11,3.5],['Go-Kart','🏎️',600,14,4],['Motorbike','🏍️',1200,18,5]]},
+];
+// cost scale per factory, from a timing run (so each factory takes a similar time)
+const PACE=[.85,.55,.55,.55,.55,.55,.42];
+const DMAX=21;            // product levels; extra benches open at 7 and 14
+const nice=x=>{if(x<10)return Math.round(x);const p=Math.pow(10,Math.floor(Math.log10(x))-1);return Math.round(x/p)*p};
+function fac(i){const n=FACT.length;let b,sfx='',k=i;if(i>=n){const j=i-n,pool=FACT.slice(2);k=2+j%pool.length;b=pool[j%pool.length];sfx=' '+(2+Math.floor(j/pool.length))}else b=FACT[i];
+  const f=1+.1*i,avg=b.prod.reduce((a,p)=>a+p[2],0)/b.prod.length;
+  return Object.assign({},b,{i,name:b.name+sfx,f,cf:avg*f*(PACE[k]||1)/14,prod:b.prod.map(p=>({name:p[0],icon:p[1],base:p[2]*f,asm:p[3],kit:p[4]}))})}
+let FC=null,FCi=-1;const F=()=>{if(FCi!==S.level){FC=fac(S.level);FCi=S.level}return FC};const P=()=>F().prod;
+// ---------- costs (realistic, no compounding from factory to factory) ----------
+const ROLES=['rec','asm','kit','shp'];
+const RN={rec:['Receiver','📦','Unloads parts crates and stocks the rack'],asm:['Assembler','🔧','Builds products at the benches'],kit:['Kitter','🎁','Packs built products into boxes'],shp:['Shipper','🚚','Loads boxed orders onto trucks']};
+const RCOL={rec:'#4dabf7',asm:'#ff922b',kit:'#da77f2',shp:'#69db7c',lead:'#ffd23f'};
+const UPG={train:['🏃','Safety training','Everyone walks faster',20,6],tools:['🔩','Power tools','Assembly is faster',24,6],pack:['📏','Packing gear','Kitting is faster',18,5],sign:['📣','Sales team','More orders come in',26,6],supply:['🚛','Supplier deal','Bigger parts deliveries and a bigger rack',16,4]};
+const COST={
+  up:(i,l)=>nice(P()[i].base*2*Math.pow(1.12,l-1)),
+  line:i=>nice(F().cf*30*Math.pow(1.9,i-1)),
+  bay:n=>nice(F().cf*12*Math.pow(1.75,n-F().bays[0])),
+  row:r=>nice(F().cf*90*Math.pow(2.6,r-1)),
+  kitT:n=>nice(F().cf*14*Math.pow(1.9,n-1)),
+  hire:(r,n)=>nice(F().cf*{rec:10,asm:12,kit:10,shp:10}[r]*Math.pow(1.55,n)),
+  upg:(k,l)=>nice(F().cf*UPG[k][3]*Math.pow(1.6,l)),
+};
+const capRole=r=>r==='rec'?1+S.rows:r==='asm'?2+2*S.rows:r==='kit'?S.kits:Math.min(4,1+Math.ceil(S.bays/2));
+const capRoleMax=r=>r==='rec'?1+F().rows:r==='asm'?2+2*F().rows:r==='kit'?F().kits:Math.min(4,1+Math.ceil(F().bays[1]/2));
+// money target: a bit less than maxing everything out
+const tgtCache={};
+function targetFor(){const i=S.level;if(tgtCache[i])return tgtCache[i];let t=0;const Fx=F(),pr=Fx.prod;
+  pr.forEach((p,j)=>{if(j)t+=COST.line(j);for(let l=1;l<DMAX;l++)t+=COST.up(j,l)});
+  for(let n=Fx.bays[0];n<Fx.bays[1];n++)t+=COST.bay(n);for(let r=1;r<Fx.rows;r++)t+=COST.row(r);for(let n=1;n<Fx.kits;n++)t+=COST.kitT(n);
+  ROLES.forEach(r=>{for(let n=0;n<capRoleMax(r);n++)t+=COST.hire(r,n)});for(const k in UPG)for(let l=0;l<UPG[k][4];l++)t+=COST.upg(k,l);
+  return tgtCache[i]=nice(t*.22)}
+const levelPay=i=>Math.min(60+30*i,300);
+// ---------- formatting ----------
+function fmt(n){const neg=n<0;n=Math.abs(n);let s;if(n<1000)s=n<100&&n%1?n.toFixed(2).replace(/\.?0+$/,''):Math.floor(n).toLocaleString();
+  else{const tr=x=>x.indexOf('.')>=0?x.replace(/\.?0+$/,''):x;s=n<1e6?tr((n/1e3).toFixed(n<1e4?2:n<1e5?1:0))+'K':tr((n/1e6).toFixed(2))+'M'}return (neg?'-':'')+s}
+const money=n=>(n<0?'-$':'$')+fmt(Math.abs(n));
+// ---------- state ----------
+function fresh(lv=0,keep){const Fx=fac(lv);const s={v:1,level:lv,cash:nice(Fx.cf*14),earned:0,life:keep?keep.life:0,lv:Fx.prod.map((p,j)=>j===0?1:0),bays:Fx.bays[0],rows:1,kits:1,
+  st:{rec:0,asm:0,kit:0,shp:0},train:0,tools:0,pack:0,sign:0,supply:0,stars:3,sl:3,dock:0,rack:4,avg:0,last:Date.now(),
+  adv:keep?keep.adv:0,advAsked:keep?keep.advAsked:0,paid:keep?keep.paid:{},mute:keep?keep.mute:0,seen:keep?keep.seen:0,maxLevel:keep?Math.max(keep.maxLevel||0,lv):lv,
+  happy:keep?keep.happy:0,speed:keep?keep.speed:0,rush:keep?keep.rush:0,bstRate:0,orders:0,lost:0};return s}
+let S=fresh();
+try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.v===1)S=Object.assign(fresh(v.level||0),v)}catch(e){}
+function save(){S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+// ---------- economy helpers ----------
+const owned=i=>S.lv[i]>0;
+const price=(i,l=S.lv[i])=>P()[i].base*(1+2*(Math.max(1,l)-1)/(DMAX-1));        // tops out at 3x
+const copiesOf=i=>!owned(i)?0:1+(S.lv[i]>=Math.ceil(DMAX/3)?1:0)+(S.lv[i]>=Math.ceil(2*DMAX/3)?1:0);
+const asmTime=i=>P()[i].asm*1.6/(1+.25*S.tools)/(1+.012*(S.lv[i]-1));
+const kitTime=i=>P()[i].kit*1.5/(1+.25*S.pack);
+const walkSpeed=()=>72*(1+.15*S.train);
+const rackCap=()=>14+4*S.supply,loadSize=()=>6+3*S.supply,carryN=()=>1+Math.floor(S.supply/2);
+const stars=()=>S.stars,starMult=()=>.2+.3*S.sl;
+const arriveEvery=()=>F().every/starMult()/(1+.2*S.sign)/(S.rush>0?3:1);
+const mult=()=>S.happy>0?2:1;
+const avgPrice=()=>{let t=0,n=0;P().forEach((p,i)=>{if(owned(i)){t+=price(i);n++}});return n?t/n:1};
+const staffCount=()=>ROLES.reduce((a,r)=>a+S.st[r],0);
+const wage=()=>.004*avgPrice(),rent=()=>.005*avgPrice()*(1+.3*(S.rows-1)+.08*S.bays);
+const partCost=()=>.25*avgPrice();
+// books: 10-second buckets
+let bk={rev:{},parts:0,wages:0,rent:0},bkT=0,BOOKS=[];
+function bookRev(name,v){bk.rev[name]=(bk.rev[name]||0)+v}
+// ---------- sound ----------
+let AC=null;
+function blip(f,d,type){if(S.mute)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type||'triangle';o.frequency.value=f;g.gain.setValueAtTime(.07,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+let lastChing=0;function ching(){const t=performance.now();if(t-lastChing<120)return;lastChing=t;blip(1320,.08,'square');setTimeout(()=>blip(1760,.1,'square'),60)}
+// ---------- layout (logical units, 400 wide) ----------
+// phones held upright get a taller, roomier floor with bigger people; the page scrolls
+const TALL=()=>window.matchMedia&&matchMedia('(max-width:600px) and (orientation:portrait)').matches;
+const W=400,AX1=22,AX2=378,AXS=[22,200,378],BX=[50,102,154,246,298,350];
+let RZ=100,BR=70,PS=1,KY=0,SY=0,PARKY=0,RY1=0,RY2=0,H=360,LOADY=0,STX=324;
+const DOCK={x:70,y:78},RACK={x:255,y:78},BENCHX=k=>BX[k],TOPY=20;
+function geo(){const t=TALL();PS=t?1.35:1;RZ=t?132:100;BR=t?108:72;KY=RZ+28+S.rows*BR;SY=KY+BR-10;LOADY=SY-14;PARKY=SY+26;RY1=SY+66;RY2=SY+92;H=SY+106;
+  DOCK.y=RZ-20;RACK.y=RZ-20;benchKey='';}
+const benchY=r=>RZ+28+r*BR;
+// obstacles: each row of benches and the kit row is a wall you have to walk around (aisles at both ends)
+function band(y){let b=0;for(let r=0;r<S.rows;r++)if(y>benchY(r))b++;if(y>KY)b++;return b}
+function mv(e,tx,ty,d){const dx=tx-e.x,dy=ty-e.y,L=Math.hypot(dx,dy);if(L<=d||L<.01){e.x=tx;e.y=ty;return true}e.x+=dx/L*d;e.y+=dy/L*d;if(Math.abs(dx)>1)e.face=dx>0?1:-1;return false}
+// walkways at both walls and down the middle of every row
+function route(e,tx,ty,d){if(band(e.y)!==band(ty)){if(!AXS.some(a=>Math.abs(e.x-a)<1)){let b=AXS[0],bd=1e9;for(const a of AXS){const c=Math.abs(e.x-a)+Math.abs(a-tx);if(c<bd){bd=c;b=a}}mv(e,b,e.y,d);return false}mv(e,e.x,ty,d);return false}return mv(e,tx,ty,d)}
+// ---------- benches: each product gets one bench, a 2nd at 1/3 of max level and a 3rd at 2/3 ----------
+let benchKey='',benches=[],benchMap={};
+function getBenches(){const key=S.rows+'|'+S.lv.map((l,i)=>copiesOf(i)).join(',')+'|'+H;if(key===benchKey)return benches;benchKey=key;
+  const want=[];for(let c=0;c<3;c++)P().forEach((p,i)=>{if(copiesOf(i)>c)want.push([i,c])});
+  const spots=[];for(let r=0;r<S.rows;r++)for(let k=0;k<6;k++)spots.push({x:BENCHX(k),y:benchY(r)});
+  const nb=[],nm={};want.forEach(([i,c],j)=>{if(j>=spots.length)return;const id=i+'-'+c,b=benchMap[id]||{id,p:i,c,res:null};b.x=spots[j].x;b.y=spots[j].y;b.wx=b.x;b.wy=b.y+22*PS;nb.push(b);nm[id]=b});
+  benches=nb;benchMap=nm;return benches}
+const benchWanted=()=>P().reduce((a,p,i)=>a+copiesOf(i),0);
+let ktabs=[];
+function getKits(){while(ktabs.length<S.kits)ktabs.push({res:null});ktabs.length=S.kits;ktabs.forEach((k,j)=>{k.x=BENCHX(j);k.y=KY;k.wx=k.x;k.wy=KY+22*PS});return ktabs}
+let bays=[];
+function getBays(){while(bays.length<S.bays)bays.push({tr:null});bays.forEach((b,k)=>{b.x=42+k*52;b.y=SY});return bays}
+// ---------- live objects ----------
+let trucks=[],units=[],workers=[],inb=null,inbT=1,spawnT=2,tid=0,pops=[],dockRes=0,rackRes=0,rackIn=0,focus=null,incomeWin=[],winT=0,winAcc=0;
+let reviews=[];
+const TCOL=['#e03131','#1971c2','#2f9e44','#f08c00','#6741d9','#0c8599','#c2255c','#5c940d'];
+function syncStaff(){if(!workers.some(w=>w.role==='lead'))workers.push({role:'lead',x:W/2,y:RZ+6,job:null,face:1});
+  ROLES.forEach(r=>{let have=workers.filter(w=>w.role===r).length;while(have<S.st[r]){workers.push({role:r,x:AX1,y:RZ-8,job:null,face:1});have++}})}
+function home(w){const k=workers.filter(x=>x.role===w.role).indexOf(w);
+  if(w.role==='lead')return {x:W/2,y:RZ+4};
+  if(w.role==='rec')return {x:150+k*20,y:RZ+4};
+  if(w.role==='asm')return {x:60+(k%4)*84+24,y:benchY(Math.min(S.rows-1,k>>2))+44*PS};
+  if(w.role==='kit')return {x:60+k*62+24,y:KY+44*PS};
+  return {x:300+(k%2)*24,y:LOADY-4-(k>>1)*18}}
+// ---------- jobs ----------
+const qUnits=st=>units.filter(u=>u.st===st).sort((a,b)=>a.tr.id-b.tr.id||a.k-b.k);
+function freeBench(i,w){let b=null,bd=1e9;for(const q of getBenches()){if(q.p!==i||q.res)continue;const d=Math.hypot(q.wx-w.x,q.wy-w.y);if(d<bd){bd=d;b=q}}return b}
+function backlog(r){
+  if(r==='rec'){const a=S.dock-dockRes,room=rackCap()-S.rack-rackIn;return a>0&&room>0?Math.ceil(Math.min(a,room)/carryN()):0}
+  if(r==='asm'){const q=units.filter(u=>u.st==='q'&&getBenches().some(b=>b.p===u.p&&!b.res)).length;return Math.min(q,S.rack-rackRes)}
+  if(r==='kit')return Math.min(units.filter(u=>u.st==='built').length,getKits().filter(k=>!k.res).length);
+  return units.filter(u=>u.st==='kitted').length}
+function findJob(r,w){
+  if(r==='rec'){const a=S.dock-dockRes,room=rackCap()-S.rack-rackIn,n=Math.min(carryN(),a,room);if(n<=0)return null;dockRes+=n;rackIn+=n;
+    return {r,steps:[{x:DOCK.x+30,y:DOCK.y+16,fn:()=>{S.dock-=n;dockRes-=n;w.carry={c:'crate',n}}},{x:RACK.x,y:RACK.y+16,t:.3,fn:()=>{S.rack+=n;rackIn-=n;w.carry=null}}]}}
+  if(r==='asm'){if(S.rack-rackRes<=0)return null;for(const u of qUnits('q')){const b=freeBench(u.p,w);if(!b)continue;u.st='asm';b.res=u;rackRes++;u.bench=b;
+    return {r,steps:[{x:RACK.x-20,y:RACK.y+16,fn:()=>{S.rack--;rackRes--;w.carry={c:'crate',n:1};if(S.adv){const c=partCost();S.cash-=c;bk.parts+=c}}},
+      {x:b.wx,y:b.wy,t:asmTime(u.p),bench:b,fn:()=>{u.st='built';b.res=null;w.carry=null;blip(520,.05)}}]}}return null}
+  if(r==='kit'){const k=getKits().find(k=>!k.res);if(!k)return null;const u=qUnits('built')[0];if(!u)return null;u.st='tokit';k.res=u;
+    return {r,steps:[{x:u.bench.wx+14,y:u.bench.wy,fn:()=>{u.st='carry';u.bench=null;w.carry={c:'item',p:u.p}}},
+      {x:k.wx,y:k.wy,t:kitTime(u.p),kit:k,fn:()=>{w.carry={c:'box'};k.res=null}},{x:STX,y:KY+22*PS,fn:()=>{u.st='kitted';w.carry=null}}]}}
+  const u=qUnits('kitted')[0];if(!u)return null;u.st='ship';
+  return {r,steps:[{x:STX,y:KY+22*PS,fn:()=>{w.carry={c:'box'}}},{x:u.tr.bay.x,y:LOADY,t:.5,fn:()=>{u.st='loaded';w.carry=null;blip(660,.05);checkTruck(u.tr)}}]}}
+// the foreman: does every job nobody's hired for; once staff are hired, helps wherever the backlog is biggest and leaves work to idle staff
+function leadJob(w){const now=performance.now(),c=[];
+  ROLES.slice().reverse().forEach((r,ord)=>{const idle=workers.filter(x=>x.role===r&&!x.job).length,need=backlog(r)-idle;if(need<=0)return;
+    const wt={shp:4,kit:3,asm:2,rec:S.rack-rackRes<4?2.5:.3}[r];let sc=Math.min(need,4)*wt*(S.st[r]?1:1.5)-ord*.01;if(focus&&focus.until>now&&focus.r===r)sc+=1000;c.push({r,sc})});
+  c.sort((a,b)=>b.sc-a.sc);for(const x of c){const j=findJob(x.r,w);if(j)return j}return null}
+function runWorker(w,dt){const sp=walkSpeed()*dt;
+  if(!w.job){w.job=w.role==='lead'?leadJob(w):findJob(w.role,w);if(w.job)w.job.k=0}
+  if(!w.job){const h=home(w);route(w,h.x,h.y,sp*.7);w.work=null;return}
+  const s=w.job.steps[w.job.k];if(!s){w.job=null;return}
+  if(!s.arr){if(route(w,s.x,s.y,sp))s.arr=1;else return}
+  if(s.t){w.work=s;s.el=(s.el||0)+dt;if(s.el<s.t)return;w.work=null}
+  s.fn&&s.fn();w.job.k++;if(w.job.k>=w.job.steps.length)w.job=null}
+// ---------- trucks ----------
+function orderSize(){const m=F().mix,r=Math.random();return r<m[0]?1:r<m[0]+m[1]?2:3}
+function pickProduct(){const o=[];P().forEach((p,i)=>{if(owned(i))o.push(i)});return o[Math.floor(Math.random()*o.length)]}
+const LINE_MAX=6,LINE_PAT=55;
+function spawnTruck(){const line=trucks.filter(t=>t.st==='line').length;S.orders++;
+  if(line>=LINE_MAX){S.lost++;review(1.5,'Saw the line at the gate and went elsewhere');return}
+  const n=orderSize(),items=[];for(let k=0;k<n;k++)items.push(pickProduct());
+  trucks.push({id:++tid,st:'line',x:W+40,y:RY1,age:0,items,col:TCOL[tid%TCOL.length],bay:null})}
+function lineSlot(k){return 36+k*62}
+function checkTruck(t){if(units.some(u=>u.tr===t&&u.st!=='loaded'))return;
+  t.st='go';t.bay.tr=null;let v=0;const exp=Math.max(...t.items.map(i=>asmTime(i)+kitTime(i)))*1.5+32+6*t.items.length;
+  t.items.forEach(i=>{const p=price(i)*mult();v+=p;bookRev(P()[i].name,p)});units=units.filter(u=>u.tr!==t);
+  S.cash+=v;S.earned+=v;S.life+=v;winAcc+=v;ching();pops.push({x:t.x,y:PARKY-20,t:0,txt:'+'+money(v)});
+  const late=t.age-exp,sc=late<=0?5:Math.max(1,5-late/(exp*.45));
+  review(sc,sc>=4.8?'Fast turnaround!':sc>=4?'Shipped on time':sc>=3?'A little slow':sc>=2?'Late delivery':'Very late, waited forever')}
+function review(sc,why){S.stars=S.stars+(sc-S.stars)*.045;reviews.unshift({sc,why});if(reviews.length>40)reviews.pop()}
+function runTrucks(dt){const line=trucks.filter(t=>t.st==='line').sort((a,b)=>a.id-b.id);
+  line.forEach((t,k)=>{t.age+=dt;mv(t,lineSlot(k),RY1,90*dt);if(t.age>LINE_PAT){t.st='out';S.lost++;review(1.2,'Gave up waiting at the gate')}});
+  const free=getBays().filter(b=>!b.tr);
+  if(line.length&&free.length&&Math.abs(line[0].x-lineSlot(0))<60){const t=line[0];const b=free[0];t.st='dockin';t.bay=b;b.tr=t}
+  for(const t of trucks){if(t.st==='line')continue;
+    if(t.st==='dockin'){t.age+=dt;if(Math.abs(t.x-t.bay.x)>1)mv(t,t.bay.x,t.y,110*dt);else if(mv(t,t.bay.x,PARKY,70*dt)){t.st='dock';t.items.forEach((p,k)=>units.push({tr:t,p,k,st:'q'}));blip(330,.08)}}
+    else if(t.st==='dock')t.age+=dt;
+    else if(t.st==='go'){if(t.y<RY2-1)mv(t,t.x,RY2,80*dt);else{mv(t,W+80,RY2,120*dt);if(t.x>=W+79)t.dead=1}}
+    else if(t.st==='out'){if(t.y<RY2-1)mv(t,t.x,RY2,80*dt);else{mv(t,W+80,RY2,120*dt);if(t.x>=W+79)t.dead=1}}}
+  trucks=trucks.filter(t=>!t.dead)}
+function runInbound(dt){
+  if(!inb){if(S.dock<6&&S.dock+S.rack<rackCap()+4){inbT-=dt;if(inbT<=0){inb={x:-70,y:TOPY,st:'in'}}}return}
+  if(inb.st==='in'){if(mv(inb,DOCK.x,TOPY,110*dt)){inb.st='un';inb.t=1.2}}
+  else if(inb.st==='un'){inb.t-=dt;if(inb.t<=0){const n=loadSize();S.dock+=n;inb.st='out';blip(250,.08)}}
+  else if(mv(inb,W+80,TOPY,120*dt)){inb=null;inbT=3/(1+.25*S.supply)}}
+// ---------- main step ----------
+let tipT=0,tip={txt:'',calm:1},tipLog=[];
+function step(dt){
+  const sdt=dt*(S.speed>0?2:1);geoCheck();syncStaff();
+  spawnT-=sdt;if(spawnT<=0){spawnT=arriveEvery()*(.75+Math.random()*.5);spawnTruck()}
+  runInbound(sdt);runTrucks(sdt);
+  // staff first, then the foreman, so the foreman sees who is idle
+  workers.forEach(w=>{if(w.role!=='lead')runWorker(w,sdt)});workers.forEach(w=>{if(w.role==='lead')runWorker(w,sdt)});
+  // the rating people see drifts toward recent reviews; arrivals follow it with a lag
+  S.sl+=(S.stars-S.sl)*Math.min(1,sdt/30);
+  if(S.adv){const wg=wage()*staffCount()*sdt,rt=rent()*sdt;S.cash-=wg+rt;bk.wages+=wg;bk.rent+=rt}
+  bkT+=sdt;if(bkT>=10){bkT=0;BOOKS.push(bk);if(BOOKS.length>30)BOOKS.shift();bk={rev:{},parts:0,wages:0,rent:0}}
+  winT+=dt;if(winT>=5){incomeWin.push(winAcc/winT);if(incomeWin.length>12)incomeWin.shift();winT=0;winAcc=0;const r=incomeRate();S.avg=S.avg?S.avg*.9+r*.1:r}
+  pops.forEach(p=>p.t+=dt);pops=pops.filter(p=>p.t<1.2);
+  tipT-=dt;if(tipT<=0){tipT=1;updTip()}}
+const incomeRate=()=>incomeWin.length?incomeWin.reduce((a,b)=>a+b,0)/incomeWin.length:0;
+let geoKey='';
+function geoCheck(){const k=S.rows+'|'+S.kits+'|'+S.bays+'|'+TALL();if(k!==geoKey){geoKey=k;geo();fit();getBenches();getKits();getBays()}}
+// ---------- tips ----------
+function updTip(){const line=trucks.filter(t=>t.st==='line').length,q=units.filter(u=>u.st==='q').length,built=units.filter(u=>u.st==='built').length,kt=units.filter(u=>u.st==='kitted').length;
+  const noBench=P().some((p,i)=>copiesOf(i)>0)&&benchWanted()>getBenches().length;let t='',calm=0;
+  if(S.cash<0)t='💸 Cash is below zero. Wages and rent keep running, so hold off on hiring until orders catch up.';
+  else if(noBench)t='🏗️ A product earned another bench but there is no room. Add floor space (Floor tab).';
+  else if(kt>=3)t='🚚 Boxed orders are waiting to be loaded. Hire a shipper (Staff tab).';
+  else if(built>=3&&S.kits<F().kits&&S.st.kit>=S.kits)t='🎁 Built items are piling up on the benches. Add a kit table (Floor tab).';
+  else if(built>=3)t='🎁 Built items are piling up on the benches. Hire a kitter (Staff tab).';
+  else if(q>=2&&S.rack===0)t='📦 The parts rack is empty, so nothing can be built. Hire a receiver or get a supplier deal.';
+  else if(q>=3&&P().some((p,i)=>copiesOf(i)<3&&units.some(u=>u.st==='q'&&u.p===i)&&getBenches().filter(x=>x.p===i).every(x=>x.res)))t='🛠️ Every bench for a product is busy. Upgrade it: a 2nd bench opens at Lv '+Math.ceil(DMAX/3)+' and a 3rd at Lv '+Math.ceil(2*DMAX/3)+'.';
+  else if(q>=3)t='🔧 Orders are waiting on assembly. Hire assemblers, buy power tools or upgrade products for more benches.';
+  else if(line>=3&&S.bays<F().bays[1])t='🚛 Trucks are lining up at the gate. Add a dock door (Floor tab).';
+  else if(line>=3)t='🚛 Trucks are lining up at the gate. Speed up the floor so each truck leaves sooner.';
+  else if(S.stars<3)t='⭐ Late trucks leave bad reviews, and fewer orders come in. Clear the backlog to win them back.';
+  else{calm=1;t=S.lv.some(l=>l===0)&&S.cash>=COST.line(S.lv.findIndex(l=>l===0))?'✨ You can afford a new product line (Products tab).':'✅ The floor is flowing. Upgrade products so every order pays more.'}
+  if(t!==tip.txt){tip={txt:t,calm};tipLog.unshift({txt:t,at:Date.now()});if(tipLog.length>60)tipLog.pop()}}
+// ---------- drawing ----------
+const cv=$('scene'),cx=cv.getContext('2d');let SC=1,DPR=1;
+function fit(){const w=cv.clientWidth||Math.min(540,innerWidth-20);SC=w/W;DPR=Math.min(2,window.devicePixelRatio||1);cv.width=Math.round(w*DPR);cv.height=Math.round(H*SC*DPR);cv.style.height=Math.round(H*SC)+'px'}
+addEventListener('resize',()=>{geoKey='';});
+function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h)}
+function emo(e,x,y,s){cx.font=s+'px system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(e,x,y)}
+function label(t,x,y,c){cx.font='800 10px Nunito,system-ui,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle=c||'#ffffffaa';cx.fillText(t,x,y)}
+function crate(x,y,s){cx.fillStyle='#c08a4a';cx.fillRect(x-s/2,y-s/2,s,s);cx.strokeStyle='#7a5226';cx.lineWidth=1.2;cx.strokeRect(x-s/2,y-s/2,s,s);cx.beginPath();cx.moveTo(x-s/2,y-s/2);cx.lineTo(x+s/2,y+s/2);cx.stroke()}
+function box(x,y,s){cx.fillStyle='#d9b37a';cx.fillRect(x-s/2,y-s/2,s,s);cx.fillStyle='#b8894a';cx.fillRect(x-s/2,y-1,s,2.4)}
+function truck(x,y,col,dir,big){const L=big?62:56,h=24;cx.save();cx.translate(x,y);if(dir<0)cx.scale(-1,1);
+  cx.fillStyle='#0004';cx.fillRect(-L/2+2,h/2-2,L,5);cx.fillStyle='#e9ecef';rr(-L/2,-h/2,L-16,h,3);cx.fill();cx.fillStyle=col;rr(L/2-17,-h/2+3,17,h-3,4);cx.fill();
+  cx.fillStyle='#a5d8ff';cx.fillRect(L/2-8,-h/2+6,6,7);cx.fillStyle='#222';[-L/2+9,L/2-24,L/2-8].forEach(wx=>{cx.beginPath();cx.arc(wx,h/2,4,0,7);cx.fill()});cx.restore()}
+function truckUp(t){// parked nose-down at a door: draw as a vertical truck
+  const x=t.x,y=t.y;cx.fillStyle='#0004';cx.fillRect(x-13,y-20,28,46);cx.fillStyle='#e9ecef';rr(x-12,y-22,24,34,3);cx.fill();cx.fillStyle=t.col;rr(x-11,y+10,22,14,4);cx.fill();cx.fillStyle='#a5d8ff';cx.fillRect(x-8,y+17,16,5);
+  t.items.forEach((p,k)=>{const u=units.find(u=>u.tr===t&&u.k===k),ok=u&&u.st==='loaded';const ix=x+(t.items.length===1?0:(k-(t.items.length-1)/2)*8),iy=y-6-(t.items.length>2?(k%2)*0:0);
+    cx.globalAlpha=ok?1:.45;emo(P()[p].icon,ix,iy-(t.items.length>1?k*0:0),t.items.length>1?9:13);cx.globalAlpha=1;if(ok){cx.fillStyle='#2f9e44';cx.beginPath();cx.arc(ix+5,iy+6,3.5,0,7);cx.fill()}})}
+function person(w){const s=PS,x=w.x,y=w.y,col=RCOL[w.role],lead=w.role==='lead';
+  cx.fillStyle='#0003';cx.beginPath();cx.ellipse(x,y+9*s,7*s,2.5*s,0,0,7);cx.fill();
+  cx.fillStyle=lead?'#ff922b':'#495057';rr(x-5.5*s,y-1*s,11*s,10*s,3*s);cx.fill(); // body / vest
+  if(!lead){cx.fillStyle=col;cx.fillRect(x-5.5*s,y+2*s,11*s,2.2*s)}else{cx.fillStyle='#fff3';cx.fillRect(x-5.5*s,y+2*s,11*s,2*s)}
+  cx.fillStyle='#f1c27d';cx.beginPath();cx.arc(x,y-5*s,4.6*s,0,7);cx.fill();
+  cx.fillStyle=lead?'#ffd23f':col;cx.beginPath();cx.arc(x,y-6.5*s,5*s,Math.PI,0);cx.fill();cx.fillRect(x-6.5*s,y-6.8*s,13*s,1.8*s);
+  if(lead){cx.fillStyle='#2a1d00';cx.font=(7*s)+'px system-ui';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('★',x,y-8.5*s)}
+  const c=w.carry;if(c){const cy=y-15*s;if(c.c==='crate'){crate(x,cy,9*s);if(c.n>1)label('×'+c.n,x+10*s,cy,'#fff')}else if(c.c==='box')box(x,cy,9*s);else emo(P()[c.p].icon,x,cy,11*s)}
+  if(w.work){const p=Math.min(1,w.work.el/w.work.t);cx.fillStyle='#0008';cx.fillRect(x-11*s,y-24*s,22*s,4*s);cx.fillStyle='#69db7c';cx.fillRect(x-11*s,y-24*s,22*s*p,4*s)}}
+function draw(){cx.setTransform(SC*DPR,0,0,SC*DPR,0,0);
+  // floor
+  const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#5a616b');g.addColorStop(1,'#474d56');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  cx.strokeStyle='#ffffff0d';cx.lineWidth=1;for(let x=0;x<W;x+=40){cx.beginPath();cx.moveTo(x,40);cx.lineTo(x,SY);cx.stroke()}for(let y=40;y<SY;y+=40){cx.beginPath();cx.moveTo(0,y);cx.lineTo(W,y);cx.stroke()}
+  // aisles: yellow safety lines
+  cx.strokeStyle='#ffd23f55';cx.setLineDash([6,5]);cx.lineWidth=2;[AX1+12,AX2-12,W/2-14,W/2+14].forEach(x=>{cx.beginPath();cx.moveTo(x,RZ-2);cx.lineTo(x,SY-4);cx.stroke()});cx.setLineDash([]);
+  // top road + inbound parts truck
+  cx.fillStyle='#2b2f36';cx.fillRect(0,0,W,40);cx.strokeStyle='#ffffff40';cx.setLineDash([10,8]);cx.beginPath();cx.moveTo(0,38);cx.lineTo(W,38);cx.stroke();cx.setLineDash([]);
+  cx.fillStyle='#343a40';cx.fillRect(0,40,W,6);
+  if(inb)truck(inb.x,inb.y,'#1971c2',inb.st==='out'?1:1,1);
+  // receiving dock
+  cx.fillStyle='#6c7580';rr(20,48,120,RZ-52,6);cx.fill();cx.strokeStyle='#ffd23f';cx.lineWidth=2;cx.setLineDash([4,4]);cx.strokeRect(22,50,116,RZ-56);cx.setLineDash([]);
+  label('RECEIVING',80,56,'#fff');const nd=Math.min(S.dock,16);for(let k=0;k<nd;k++)crate(36+(k%8)*12,RZ-28-Math.floor(k/8)*12,10);if(S.dock>16)label('+'+(S.dock-16),130,RZ-40,'#fff');
+  // parts rack
+  cx.fillStyle='#3d4a5c';rr(185,48,150,RZ-52,6);cx.fill();label('PARTS RACK '+S.rack+'/'+rackCap(),260,56,S.rack?'#fff':'#ff8787');
+  cx.strokeStyle='#8aa4c8';cx.lineWidth=2;for(let s=0;s<2;s++){const y=RZ-36+s*16;cx.beginPath();cx.moveTo(192,y+6);cx.lineTo(328,y+6);cx.stroke()}
+  const cap=rackCap();for(let k=0;k<Math.min(S.rack,24);k++){const row=k<12?0:1,col=k%12;crate(198+col*11,RZ-36+row*16,9)}
+  // bench rows
+  const bs=getBenches();for(let r=0;r<S.rows;r++)for(let k=0;k<6;k++){const x=BENCHX(k),y=benchY(r);if(!bs.some(b=>b.x===x&&b.y===y)){cx.strokeStyle='#ffffff30';cx.setLineDash([3,3]);cx.strokeRect(x-23,y-11,46,22);cx.setLineDash([])}}
+  label('ASSEMBLY',AX1+40,benchY(0)-20,'#ffffff80');
+  for(const b of bs){cx.fillStyle='#0004';cx.fillRect(b.x-21,b.y-8,46,22);cx.fillStyle='#8d99ae';rr(b.x-23,b.y-11,46,22,3);cx.fill();cx.fillStyle='#adb5bd';cx.fillRect(b.x-23,b.y-11,46,4);
+    emo(P()[b.p].icon,b.x-10,b.y+1,14*PS);if(b.c>0){cx.fillStyle='#ffd23f';cx.beginPath();cx.arc(b.x-20,b.y-8,5,0,7);cx.fill();label(String(b.c+1),b.x-20,b.y-8,'#2a1d00')}
+    const tray=units.filter(u=>(u.st==='built'||u.st==='tokit')&&u.bench===b);tray.slice(0,4).forEach((u,j)=>emo(P()[u.p].icon,b.x+7+(j%2)*9,b.y-3+Math.floor(j/2)*9,9*PS));
+    if(tray.length>4)label('+'+(tray.length-4),b.x+21,b.y+8,'#fff')}
+  // kit row + staging
+  label('KITTING',AX1+40,KY-20,'#ffffff80');
+  getKits().forEach(k=>{cx.fillStyle='#0004';cx.fillRect(k.x-21,k.y-8,46,22);cx.fillStyle='#b07d4f';rr(k.x-23,k.y-11,46,22,3);cx.fill();cx.fillStyle='#c99a6b';cx.fillRect(k.x-23,k.y-11,46,4);
+    if(k.res&&(k.res.st==='carry'))box(k.x,k.y,12);else{cx.font='800 9px Nunito';label('KIT',k.x,k.y+1,'#ffffffaa')}});
+  for(let j=S.kits;j<F().kits;j++){const x=BENCHX(j);cx.strokeStyle='#ffffff30';cx.setLineDash([3,3]);cx.strokeRect(x-23,KY-11,46,22);cx.setLineDash([])}
+  cx.fillStyle='#3d4a5c';rr(STX-24,KY-12,48,24,3);cx.fill();const kt=units.filter(u=>u.st==='kitted'||u.st==='ship');
+  label('OUTBOUND',STX,KY-19,'#ffffff80');kt.slice(0,8).forEach((u,j)=>box(STX-16+(j%4)*10.5,KY-4+Math.floor(j/4)*10,9));
+  // wall + dock doors
+  cx.fillStyle='#343a40';cx.fillRect(0,SY,W,8);
+  getBays().forEach(b=>{cx.fillStyle=b.tr&&b.tr.st==='dock'?'#ffd23f':'#868e96';cx.fillRect(b.x-18,SY-2,36,10);cx.fillStyle='#212529';cx.fillRect(b.x-16,SY+8,32,4)});
+  for(let k=S.bays;k<F().bays[1];k++){const x=42+k*52;cx.strokeStyle='#ffffff25';cx.setLineDash([3,3]);cx.strokeRect(x-18,SY-2,36,10);cx.setLineDash([])}
+  label('SHIPPING',W-50,SY-8,'#ffffff80');
+  // yard + road
+  cx.fillStyle='#3b4048';cx.fillRect(0,SY+8,W,H-SY-8);cx.fillStyle='#2b2f36';cx.fillRect(0,RY1-16,W,H-RY1+16);cx.strokeStyle='#ffffff40';cx.setLineDash([10,8]);cx.beginPath();cx.moveTo(0,(RY1+RY2)/2);cx.lineTo(W,(RY1+RY2)/2);cx.stroke();cx.setLineDash([]);
+  label('◀ FRONT OF LINE',52,RY1-22+(RY2-RY1)*0,'#ffffff00');
+  // trucks: the gate line fills front (left) to back (right), newest at the back
+  for(const t of trucks){if(t.st==='dock'||(t.st==='dockin'&&Math.abs(t.x-t.bay.x)<=1))truckUp(t);else{truck(t.x,t.y,t.col,t.st==='line'||t.st==='dockin'?-1:1);
+    if(t.st==='line'){const p=Math.max(0,1-t.age/LINE_PAT);cx.fillStyle='#0008';cx.fillRect(t.x-14,t.y-19,28,3);cx.fillStyle=p>.4?'#69db7c':p>.2?'#ffd43b':'#ff6b6b';cx.fillRect(t.x-14,t.y-19,28*p,3)}}}
+  workers.forEach(person);
+  for(const p of pops){cx.globalAlpha=1-p.t/1.2;cx.font='800 15px Nunito';cx.fillStyle='#6ee7a0';cx.strokeStyle='#0008';cx.lineWidth=3;cx.textAlign='center';cx.strokeText(p.txt,p.x,p.y-p.t*26);cx.fillText(p.txt,p.x,p.y-p.t*26);cx.globalAlpha=1}}
+// tap the floor: send the foreman to that area for a while
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),y=(e.clientY-r.top)/SC;let role,name;
+  if(y<RZ){role='rec';name='receiving'}else if(y<KY-30){role='asm';name='assembly'}else if(y<SY-20){role='kit';name='kitting'}else{role='shp';name='shipping'}
+  focus={r:role,until:performance.now()+15000};Wallet.toast('👷 You head over to help with '+name);blip(700,.06)});
+// ---------- UI ----------
+let tab='prod';
+function starStr(v){let s='';for(let k=1;k<=5;k++)s+=v>=k-.25?'★':v>=k-.75?'⯪':'☆';return s}
+function rowItem(o){return o}
+function items(){const L=[];
+  if(tab==='prod'){P().forEach((p,i)=>{const l=S.lv[i];
+    if(l>0){const c=copiesOf(i),nxt=l<Math.ceil(DMAX/3)?Math.ceil(DMAX/3):l<Math.ceil(2*DMAX/3)?Math.ceil(2*DMAX/3):0;
+      L.push({ico:p.icon,n:'Lv '+l,nm:p.name,sb:()=>'<b>'+money(price(i))+'</b> each · build '+asmTime(i).toFixed(1)+'s · '+c+' bench'+(c>1?'es':'')+(nxt?' (next at Lv '+nxt+')':''),
+        max:()=>S.lv[i]>=DMAX,btn:()=>['Upgrade',money(COST.up(i,S.lv[i]))],can:()=>S.cash>=COST.up(i,S.lv[i]),
+        buy:()=>{if(S.lv[i]>=DMAX||S.cash<COST.up(i,S.lv[i]))return false;const before=copiesOf(i);S.cash-=COST.up(i,S.lv[i]);S.lv[i]++;if(copiesOf(i)>before)Wallet.toast('🛠️ '+p.name+' gets another bench!');blip(700,.06);return true}})}
+    else{const first=S.lv.findIndex(x=>x===0)===i;L.push({ico:p.icon,nm:p.name,lock:!first,sb:()=>first?'New product line · sells for '+money(p.base)+' to start':'Open the line above first',
+      max:()=>false,btn:()=>['Open line',money(COST.line(i))],can:()=>first&&S.cash>=COST.line(i),
+      buy:()=>{if(!first||S.cash<COST.line(i))return false;S.cash-=COST.line(i);S.lv[i]=1;Wallet.toast(p.icon+' '+p.name+' line is open! Orders for it start coming in');blip(880,.2);return true}})}})}
+  if(tab==='floor'){const Fx=F();
+    L.push({ico:'🚪',n:S.bays+'/'+Fx.bays[1],nm:'Dock doors',sb:()=>'More trucks can load at once, so fewer wait at the gate',max:()=>S.bays>=Fx.bays[1],btn:()=>['Add door',money(COST.bay(S.bays))],can:()=>S.cash>=COST.bay(S.bays),
+      buy:()=>{if(S.bays>=Fx.bays[1]||S.cash<COST.bay(S.bays))return false;S.cash-=COST.bay(S.bays);S.bays++;Wallet.toast('🚪 New dock door open');blip(880,.15);return true}});
+    L.push({ico:'🏗️',n:S.rows+'/'+Fx.rows,nm:'Floor space',sb:()=>'Another row of 6 bench spots. Room for extra benches and assemblers',max:()=>S.rows>=Fx.rows,btn:()=>['Expand',money(COST.row(S.rows))],can:()=>S.cash>=COST.row(S.rows),
+      buy:()=>{if(S.rows>=Fx.rows||S.cash<COST.row(S.rows))return false;S.cash-=COST.row(S.rows);S.rows++;Wallet.toast('🏗️ The floor grows! A new row of bench spots');blip(880,.2);return true}});
+    L.push({ico:'🎁',n:S.kits+'/'+Fx.kits,nm:'Kit tables',sb:()=>'More items can be boxed at once. Room for one more kitter',max:()=>S.kits>=Fx.kits,btn:()=>['Add table',money(COST.kitT(S.kits))],can:()=>S.cash>=COST.kitT(S.kits),
+      buy:()=>{if(S.kits>=Fx.kits||S.cash<COST.kitT(S.kits))return false;S.cash-=COST.kitT(S.kits);S.kits++;blip(880,.15);return true}});
+    ['supply','tools','pack','sign'].forEach(k=>L.push(upgItem(k)))}
+  if(tab==='staff'){L.push({note:'👷 You are the foreman with the ★ hard hat. You do every job nobody has been hired for. Once staff are hired, you jump in wherever the backlog is biggest and leave work to anyone idle. Tap an area of the floor to send yourself there.'});
+    ROLES.forEach(r=>{const [nm,ico,d]=RN[r];L.push({ico,n:S.st[r]+'/'+capRole(r),nm:nm+'s',sb:()=>d+(S.st[r]>=capRole(r)&&capRole(r)<capRoleMax(r)?' · expand to hire more':'')+(S.adv?' · wage '+money(wage()*60)+'/min':''),
+      max:()=>S.st[r]>=capRoleMax(r),btn:()=>S.st[r]>=capRole(r)?['Full','needs room']:['Hire',money(COST.hire(r,S.st[r]))],can:()=>S.st[r]<capRole(r)&&S.cash>=COST.hire(r,S.st[r]),
+      buy:()=>{if(S.st[r]>=capRole(r)||S.cash<COST.hire(r,S.st[r]))return false;S.cash-=COST.hire(r,S.st[r]);S.st[r]++;if(staffCount()===1)Wallet.toast('👷 First hire! You can focus on the jobs nobody else covers');blip(880,.15);return true}})});
+    L.push(upgItem('train'))}
+  return L}
+function upgItem(k){const [ico,nm,d,,mx]=UPG[k];return {ico,n:S[k]+'/'+mx,nm,sb:()=>d+(k==='supply'?' · loads of '+loadSize()+', rack '+rackCap():''),max:()=>S[k]>=mx,btn:()=>['Upgrade',money(COST.upg(k,S[k]))],can:()=>S.cash>=COST.upg(k,S[k]),
+  buy:()=>{if(S[k]>=mx||S.cash<COST.upg(k,S[k]))return false;S.cash-=COST.upg(k,S[k]);S[k]++;blip(780,.1);return true}}}
+let curItems=[],listKey='';
+function renderList(force){const L=items(),key=tab+'|'+L.map(o=>(o.nm||'note')+(o.n||'')+(o.lock?1:0)).join(',');
+  if(!force&&key===listKey){curItems.forEach((o,j)=>updItem(o,j));return}listKey=key;curItems=L;
+  $('list').innerHTML=L.map((o,j)=>o.note?'<div class="note">'+o.note+'</div>':'<div class="it'+(o.lock?' lock':'')+'" id="it'+j+'"><div class="ico">'+o.ico+(o.n?'<span class="n">'+o.n+'</span>':'')+'</div><div><div class="nm">'+o.nm+'</div><div class="sb"></div></div><button></button></div>').join('');
+  L.forEach((o,j)=>{if(o.note)return;const b=$('it'+j).querySelector('button');b.onclick=()=>{if(o.buy()){save();renderList(true);ui()}};updItem(o,j)})}
+function updItem(o,j){if(o.note)return;const el=$('it'+j);if(!el)return;const b=el.querySelector('button'),sb=el.querySelector('.sb');const s=o.sb();if(sb.innerHTML!==s)sb.innerHTML=s;
+  const mx=o.max();el.classList.toggle('max',mx);const h=mx?'MAX':(()=>{const [a,c]=o.btn();return a+'<small>'+c+'</small>'})();if(b.innerHTML!==h)b.innerHTML=h;b.disabled=mx?true:!o.can()}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));renderList(true)});
+function goals(){const t=targetFor();return [
+  {ico:'💰',n:'Earn '+money(t)+' here',v:Math.min(1,S.earned/t),txt:money(Math.min(S.earned,t))+' / '+money(t)},
+  {ico:'🏭',n:'Open every product line',v:S.lv.filter(l=>l>0).length/S.lv.length,txt:S.lv.filter(l=>l>0).length+' / '+S.lv.length},
+  {ico:'⭐',n:'Reach a 4-star rating',v:Math.min(1,S.stars/4),txt:S.stars.toFixed(1)+' / 4'}]}
+const beaten=()=>goals().every(g=>g.v>=1);
+function ui(){const Fx=F(),gs=goals(),t=targetFor();
+  $('coins').textContent='🪙 '+Math.floor(Wallet.coins);
+  $('cash').textContent=money(S.cash);$('cash').classList.toggle('neg',S.cash<0);
+  $('rate').textContent=money(incomeRate()*60)+' / min · '+S.orders+' orders';
+  $('happy').textContent=S.happy>0?'💰 Big contract: orders pay double':S.rush>0?'📈 Order rush!':S.speed>0?'⏩ Speed up!':'';
+  $('stars').innerHTML='<span class="st">'+starStr(S.sl)+'</span>'+S.sl.toFixed(1)+'<small>goal 4★ · tap for reviews</small>';
+  $('gLv').textContent='FACTORY '+(S.level+1)+' · '+Fx.ico+' '+Fx.name.toUpperCase();
+  const done=beaten();$('gDesc').textContent=done?'Every goal met! Tap Win! for your coins and a bigger factory.':gs.filter(g=>g.v<1).map(g=>g.n).join(' · ');
+  $('gBar').style.width=(gs.reduce((a,g)=>a+g.v,0)/gs.length*100)+'%';$('gClaim').hidden=!done;$('gGoals').hidden=done;
+  const q=n=>units.filter(u=>u.st===n).length,line=trucks.filter(t=>t.st==='line').length;
+  const ch=[['📦 Parts '+S.rack,S.rack===0&&q('q')>0],['🔧 To build '+(q('q')+q('asm')),q('q')>=3],['🎁 To kit '+(q('built')+q('tokit')+q('carry')),q('built')>=3],['🚚 To load '+(q('kitted')+q('ship')),q('kitted')>=3],['🚛 At gate '+line,line>=3],['👷 Crew '+(staffCount()+1),false]];
+  $('flow').innerHTML=ch.map(([s,h])=>'<span'+(h?' class="hot"':'')+'>'+s+'</span>').join('')+'<span class="tip'+(tip.calm?' calm':'')+'" id="tipLine">'+tip.txt+' <i>📜 log</i></span>';
+  $('tipLine').onclick=openTips;
+  $('bBooks').hidden=!S.adv;$('advWrap').hidden=(S.maxLevel||0)<2;$('bAdv').textContent='Real books: '+(S.adv?'on':'off');$('bSnd').textContent='Sound: '+(S.mute?'off':'on');
+  // green dot on tabs with something affordable
+  document.querySelectorAll('.tabs button').forEach(b=>{const keep=tab;tab=b.dataset.t;const any=items().some(o=>!o.note&&!o.max()&&o.can());tab=keep;let d=b.querySelector('.dot');if(any&&!d){d=document.createElement('i');d.className='dot';b.appendChild(d)}else if(!any&&d)d.remove()});
+  renderList()}
+function openTips(){const g=[];for(const x of tipLog){const o=g.find(y=>y.txt===x.txt);if(o)o.n++;else g.push({txt:x.txt,at:x.at,n:1})}
+  const ago=a=>{const s=Math.round((Date.now()-a)/1000);return s<60?s+'s ago':Math.floor(s/60)+'m ago'};
+  $('tipL').innerHTML=g.map(x=>'<div><b>'+x.txt+'</b><small>'+(x.n>1?'×'+x.n+' · ':'')+ago(x.at)+'</small></div>').join('')||'<div><b>No tips yet.</b></div>';$('tipO').hidden=false}
+$('bTipNo').onclick=()=>$('tipO').hidden=true;
+$('stars').onclick=()=>{$('starBig').textContent=starStr(S.sl)+' '+S.sl.toFixed(1);
+  $('starP').textContent='Every truck rates its order when it leaves. Fast turnaround earns 5 stars; trucks that wait too long leave bad reviews. More stars bring more orders, but it takes a little while for word to get around.';
+  $('starL').innerHTML=reviews.slice(0,25).map(r=>'<div><b>'+r.why+'</b><small>'+'★'.repeat(Math.round(r.sc))+'</small></div>').join('')||'<div><b>No reviews yet.</b></div>';$('starO').hidden=false};
+$('bStarNo').onclick=()=>$('starO').hidden=true;
+function openGoals(){$('todoL').innerHTML=goals().map(g=>'<div class="gl'+(g.v>=1?' ok':'')+'"><div class="gi">'+g.ico+'</div><div class="gn">'+g.n+'</div><div class="gv">'+(g.v>=1?'✓':g.txt)+'</div><div class="bar"><i style="width:'+(g.v*100)+'%"></i></div></div>').join('');$('todoO').hidden=false}
+$('gGoals').onclick=e=>{e.stopPropagation();openGoals()};$('goalBox').onclick=()=>{if(beaten())showWin();else openGoals()};$('bTodoNo').onclick=()=>$('todoO').hidden=true;
+let winPay=0;
+function showWin(){if(!beaten())return;const pay=levelPay(S.level),first=!S.paid[S.level];winPay=first?pay:0;
+  if(first){S.paid[S.level]=1;Wallet.add(pay)}S.maxLevel=Math.max(S.maxLevel||0,S.level+1);save();
+  $('wSub').textContent=F().name+' is running like clockwork.';$('wPrize').hidden=!first;$('wCoins').textContent='+'+pay;$('bWinAd').disabled=false;$('bWinAd').textContent='▶ Watch ad: ×2 coins';
+  const nx=fac(S.level+1);$('wNext').textContent='Next up: '+nx.ico+' '+nx.name+' · '+nx.prod.map(p=>p.icon).join(' ');$('winO').hidden=false;blip(990,.12);setTimeout(()=>blip(1320,.2),120);setTimeout(()=>blip(1760,.25),260)}
+$('gClaim').onclick=e=>{e.stopPropagation();showWin()};
+$('bWinAd').onclick=()=>{const n=winPay;if(!n)return;$('bWinAd').disabled=true;Wallet.watchAd(()=>{Wallet.add(n);winPay=0;$('wCoins').textContent='+'+(n*2);$('bWinAd').textContent='✅ Doubled!'})};
+$('bStay').onclick=()=>$('winO').hidden=true;
+$('bNext').onclick=()=>{S=fresh(S.level+1,S);resetLive();save();$('winO').hidden=true;Wallet.toast(F().ico+' Welcome to '+F().name+'!');ui();renderList(true);maybeAdv()};
+function resetLive(){trucks=[];units=[];workers=[];inb=null;inbT=1;spawnT=2;dockRes=rackRes=rackIn=0;benchKey='';benchMap={};benches=[];ktabs=[];bays=[];geoKey='';reviews=[];incomeWin=[];BOOKS=[];bk={rev:{},parts:0,wages:0,rent:0}}
+function maybeAdv(){if(S.level>=2&&!S.advAsked){S.advAsked=1;save();$('advO').hidden=false}}
+function setAdv(v){S.adv=v?1:0;save();ui()}
+$('bAdv').onclick=()=>{setAdv(!S.adv);Wallet.toast(S.adv?'📊 Real books on: parts, wages and rent now cost money':'📊 Real books off: back to the simple game')};
+$('bAdvYes').onclick=()=>{setAdv(1);$('advO').hidden=true;Wallet.toast('📊 Real books on. Tap 📊 Books to see your P&L')};
+$('bAdvNo').onclick=()=>{setAdv(0);$('advO').hidden=true;Wallet.toast('No problem. Switch on Real books at the bottom of the page any time')};
+let bkP=30;
+function renderBooks(){const B=BOOKS.slice(-bkP).concat([bk]),rev={};let parts=0,wages=0,rnt=0;B.forEach(b=>{for(const k in b.rev)rev[k]=(rev[k]||0)+b.rev[k];parts+=b.parts;wages+=b.wages;rnt+=b.rent});
+  const tot=Object.values(rev).reduce((a,b)=>a+b,0),cost=parts+wages+rnt,pro=tot-cost,row=(a,b,c)=>'<tr'+(c?' class="'+c+'"':'')+'><td>'+a+'</td><td>'+b+'</td></tr>';
+  let h='<table class="pl">'+row('Sales','','h');Object.keys(rev).sort((a,b)=>rev[b]-rev[a]).forEach(k=>{const p=P().find(x=>x.name===k);h+=row((p?p.icon+' ':'')+k,money(rev[k]))});
+  h+=row('Total sales',money(tot),'t')+row('Costs','','h')+row('🔩 Parts',money(-parts))+row('👷 Wages ('+staffCount()+' staff)',money(-wages))+row('🏢 Rent',money(-rnt))+row('Total costs',money(-cost),'t');
+  h+='<tr class="t"><td>Profit</td><td class="'+(pro<0?'neg':'pos')+'">'+money(pro)+'</td></tr>'+row('Margin',tot>0?Math.round(pro/tot*100)+'%':'–')+'</table>';
+  const secs=Math.round(BOOKS.slice(-bkP).length*10+bkT);h+='<p style="font-size:12px">Covers the last '+(secs<60?secs+' seconds':Math.round(secs/60)+' min')+' of play.</p>';$('bkBody').innerHTML=h}
+$('bBooks').onclick=()=>{renderBooks();$('booksO').hidden=false};$('bBkNo').onclick=()=>$('booksO').hidden=true;$('bBkRef').onclick=renderBooks;
+$('bkSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{bkP=+b.dataset.p;$('bkSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));renderBooks()});
+$('bHow').onclick=()=>$('how').hidden=false;$('bGo').onclick=()=>{$('how').hidden=true;S.seen=1;save()};
+$('bSnd').onclick=()=>{S.mute=S.mute?0:1;save();ui()};
+$('bReset').onclick=()=>$('resetO').hidden=false;$('bResetNo').onclick=()=>$('resetO').hidden=true;
+$('bResetYes').onclick=()=>{S=fresh(S.level,S);resetLive();save();$('resetO').hidden=true;ui();renderList(true)};
+// ---------- away earnings ----------
+let awayN=0;
+(function(){const away=(Date.now()-(S.last||Date.now()))/1000;if(away>60&&S.avg>0){awayN=Math.round(S.avg*Math.min(away,2*3600)*.5);if(awayN>0){$('awayT').textContent='Your crew kept the line running for '+(away<3600?Math.round(away/60)+' min':(away/3600).toFixed(1)+' hours')+' (up to 2 hours count).';$('awayN').textContent=money(awayN);$('away').hidden=false}}})();
+function takeAway(n){S.cash+=n;S.earned+=n;S.life+=n;awayN=0;$('away').hidden=true;save();ui()}
+$('bTake').onclick=()=>takeAway(awayN);$('bAwayAd').onclick=()=>{const n=awayN;Wallet.watchAd(()=>takeAway(n*2))};
+// ---------- loop ----------
+let lastT=performance.now(),uiT=0,saveT=0;
+function frame(t){const dt=Math.min(.1,(t-lastT)/1000);lastT=t;
+  if(!document.hidden){step(dt);draw();uiT+=dt;if(uiT>.25){uiT=0;ui()}saveT+=dt;if(saveT>5){saveT=0;save()}}
+  requestAnimationFrame(frame)}
+addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+Wallet.onChange(()=>ui());
+Boosts.init({state:()=>S,save,refresh:ui,open:[$('bBoost')],items:[
+  {k:'happy',ico:'💰',name:'Big Contract',tag:'2× cash',d:'Every order pays double',cost:30,T:120,max:600,tick:true},
+  {k:'speed',ico:'⏩',name:'Speed Up',tag:'2× speed',d:'The whole floor works twice as fast',cost:30,T:120,max:600,tick:true},
+  {k:'rush',ico:'📈',name:'Order Rush',tag:'more orders',d:'Three times as many trucks show up',cost:30,T:120,max:600,tick:true}],
+  cash:{life:()=>S.life,give:n=>{S.cash+=n}}});
+geoCheck();syncStaff();ui();renderList(true);if(!S.seen)$('how').hidden=false;
+requestAnimationFrame(frame);
+// for testing: run the simulation forward without drawing
+window.__S=()=>S;window.__items=t=>{const k=tab;tab=t;const L=items();tab=k;return L};window.__win=()=>{if(beaten()){S=fresh(S.level+1,S);resetLive();return true}return false};window.__sim=(sec,h=.05)=>{for(let t=0;t<sec;t+=h)step(h)};window.__live=()=>({trucks,units,workers,benches:getBenches()});
+</script>
+<a href="../" aria-label="Arcade home" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:2147483647;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font:16px/30px system-ui;text-align:center;text-decoration:none">⌂</a>
+</body>
+</html>

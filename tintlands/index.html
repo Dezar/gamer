@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tintlands</title>
+<script src="../wallet.js"></script>
+<meta name="claude:search" content="Tintlands is a color-fill map puzzle. Pick a paint pot and pour it into an empty area of an island map; when enough touching areas share a color they unite and clear. Only a few colors fit on the map at once, so plan which colors to keep. Earn and buy bonuses (Sponge, Spill, Rainbow, New Pots). 30 levels plus an endless mode. Coins from the shared arcade wallet are earned for beating levels.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: bright, tidy, a little clever; a thinking puzzle you can play one-handed
+   IDEA: an unpainted island map; pour paint pots into its areas, unite colors to clear them
+   PICTURE: the map, big, with the color slots above and three paint pots right under your thumb
+   COLOUR and TYPE: deep sea navy around parchment land, saturated paint colors each with its own symbol; Baloo 2
+   LAYOUT: top bar (back, title, level, coins), goal and paint, color slots, map, pots, tools; overlays for menu, win and lose */
+:root{color-scheme:dark;--bg:#0f1c2e;--panel:#1c2c45;--line:#2f4566;--ink:#f4f1e6;--dim:#a6b4cc;--acc:#ffc93c;--land:#efe3c2}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 70% at 50% 0,#1a3150,var(--bg));color:var(--ink);font:16px/1.35 'Baloo 2',system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+.wrap{max-width:540px;margin:0 auto;padding:calc(6px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:7px}
+.top{width:100%;display:flex;align-items:center;gap:8px}
+.top a{color:var(--dim);text-decoration:none;font-weight:800;font-size:24px;padding:0 6px;min-height:44px;display:grid;place-items:center}
+h1{font:800 24px/1 'Baloo 2',sans-serif;margin:0;color:var(--acc);letter-spacing:.3px}
+.chip{font:700 15px 'Baloo 2',sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 11px;white-space:nowrap}
+.chip.coin{margin-left:auto;color:#ffe08a;border-color:#7a6326}
+.hud{width:100%;display:flex;align-items:center;gap:10px;color:var(--dim);font-weight:500}
+.hud b{color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
+.bar{flex:1;height:10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4fd17a,var(--acc));border-radius:99px;transition:width .35s ease}
+.slots{width:100%;display:flex;align-items:center;gap:8px;color:var(--dim);font-size:14px;font-weight:600}
+.slots .s{width:26px;height:26px;border-radius:50%;border:2px dashed #4d6488;display:grid;place-items:center}
+.slots .s.on{border:2px solid #0008}
+.slots .meter{margin-left:auto;display:flex;align-items:center;gap:6px}
+.slots .meter .bar{width:70px;flex:none;height:8px}
+.slots .meter .bar i{background:linear-gradient(90deg,#b77cff,#ff7ad9)}
+#cv{display:block;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:16px}
+.pots{display:flex;gap:14px;justify-content:center;align-items:center;width:100%}
+.pot{position:relative;width:64px;height:64px;border-radius:50%;border:3px solid #0006;padding:0;display:grid;place-items:center;box-shadow:inset 0 -6px 0 #0003,0 3px 8px #0006;transition:transform .15s}
+.pot.sel{transform:translateY(-6px) scale(1.08);outline:3px solid var(--acc);outline-offset:3px}
+.pot svg{width:28px;height:28px}
+.pot.lock{filter:saturate(.25) brightness(.7)}
+.pot.lock::after{content:'🔒';position:absolute;right:-6px;bottom:-4px;font-size:18px}
+.pot.wild{background:conic-gradient(#ff5d5d,#ffb526,#4fd17a,#4aa8ff,#b77cff,#ff7ad9,#ff5d5d)!important}
+.potlbl{font-size:12px;color:var(--dim);text-align:center;width:100%;margin-top:-4px;min-height:16px}
+.tools{display:flex;gap:6px;width:100%}
+.tools button{flex:1 1 0;padding:2px 2px;font-size:13px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+.tools button .ic{font-size:20px;line-height:1.1}
+.tools button small{font-size:11px;color:var(--acc);font-weight:700}
+.tools button.arm{border-color:var(--acc);background:#3b3520}
+button{font:700 15px 'Baloo 2',sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:14px;min-height:48px;padding:0 14px;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--acc)}button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.go{background:var(--acc);color:#2a1d00;border-color:var(--acc)}
+.ov{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#060d18cc;padding:16px;backdrop-filter:blur(3px)}
+.card{width:min(440px,100%);max-height:calc(100svh - 32px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:20px 18px;text-align:center;box-shadow:0 20px 60px #000a}
+.card h2{font:800 32px/1.1 'Baloo 2',sans-serif;margin:0 0 4px;color:var(--acc)}
+.card p{margin:0 0 12px;color:var(--dim)}
+.card .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.lv{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0 14px}
+.lv button{min-height:52px;padding:0;font-size:18px;display:grid;place-items:center;line-height:1}
+.lv button small{display:block;font-size:11px;color:var(--acc);font-weight:600}
+.lv button.cur{border-color:var(--acc)}
+.big{font:800 44px/1 'Baloo 2',sans-serif;color:var(--acc);margin:4px 0 8px}
+.how{text-align:left;font-size:14px;color:var(--dim);margin:0 0 12px;padding-left:18px}
+.how li{margin:3px 0}.how b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <div class="top">
+    <a href="../" aria-label="Back to the arcade">‹</a>
+    <h1>Tintlands</h1>
+    <button class="chip" id="mode" style="min-height:32px">Level 1</button>
+    <span class="chip coin">🪙 <span id="coins">0</span></span>
+  </div>
+  <div class="hud"><span id="goalTxt">United <b id="done">0</b>/<b id="goal">0</b></span><div class="bar"><i id="fill"></i></div><span id="paintTxt"></span></div>
+  <div class="slots"><span>Map colors</span><span id="slots" style="display:flex;gap:5px"></span><span class="meter" title="Bonus meter: unite colors to fill it">⚡<span class="bar"><i id="charge"></i></span></span></div>
+  <canvas id="cv" aria-label="Island map"></canvas>
+  <div class="pots" id="pots"></div>
+  <div class="potlbl" id="potlbl"></div>
+  <div class="tools">
+    <button id="tSponge"><span class="ic">🧽</span>Sponge<small id="nSponge"></small></button>
+    <button id="tSpill"><span class="ic">🪣</span>Spill<small id="nSpill"></small></button>
+    <button id="tRainbow"><span class="ic">🌈</span>Rainbow<small id="nRainbow"></small></button>
+    <button id="tShuffle"><span class="ic">🔄</span>New pots<small id="nShuffle"></small></button>
+  </div>
+</div>
+
+<div class="ov" id="ovMenu" hidden><div class="card">
+  <h2>Tintlands</h2>
+  <p>Paint the island. Unite the colors.</p>
+  <ul class="how">
+    <li>Pick a <b>paint pot</b>, then tap an empty area of the map to pour it.</li>
+    <li>When <b id="howK">3</b> or more touching areas share a color they <b>unite</b> and clear, freeing the land.</li>
+    <li>Only a few colors fit on the map at once (the <b>Map colors</b> slots). A pot whose color has no free slot is 🔒 locked until you unite a color.</li>
+    <li>Each pour uses 🎨 paint. Unite the goal before the paint runs out.</li>
+    <li>Big unites and the ⚡ meter earn bonuses: 🧽 wipe an area, 🪣 pour into neighbours too, 🌈 wild pot, 🔄 new pots. Out of a bonus? Buy one with coins.</li>
+    <li>🪙 Beat a level for coins. First clears pay the most.</li>
+  </ul>
+  <div class="row"><button class="go" id="bCont" hidden>Continue</button><button id="bEndless">Endless island</button></div>
+  <div class="lv" id="lvGrid"></div>
+</div></div>
+
+<div class="ov" id="ovWin" hidden><div class="card">
+  <h2 id="winH">Island painted!</h2>
+  <div class="big" id="winStars">★★★</div>
+  <p id="winP"></p>
+  <div class="row"><button id="bWinMenu">Levels</button><button class="go" id="bNext">Next level</button></div>
+</div></div>
+
+<div class="ov" id="ovLose" hidden><div class="card">
+  <h2 id="loseH">Out of paint</h2>
+  <p id="loseP"></p>
+  <div class="row" style="margin-bottom:8px"><button class="go" id="bBuy"></button></div>
+  <div class="row"><button id="bLoseMenu">Levels</button><button id="bRetry">Try again</button></div>
+</div></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const COLS=30,ROWS=38,LEVELS=30;
+const PAL=['#ff5d5d','#ffb526','#4fd17a','#4aa8ff','#b77cff','#ff7ad9'];
+const PNAME=['Red','Gold','Green','Blue','Violet','Pink'];
+const SEA='#16304a',LAKE='#1f4a6e',LAND='#efe3c2';
+const PRICE={sponge:25,spill:40,rainbow:35,shuffle:20};
+const PAINT_PACK=6,PAINT_COST=50,CHARGE_FULL=12;
+const BONUS_KEYS=['sponge','spill','rainbow','shuffle'];
+
+// ---------- rng ----------
+function rngFor(seed){let a=seed>>>0||1;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function rnd(){let a=G.rs|0;a=a+0x6D2B79F5|0;G.rs=a;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+
+// ---------- map generation: island mask, then regions grown from spaced seeds ----------
+let M=null;
+function genMap(seed,R){
+  const r=rngFor(seed),N=COLS*ROWS,land=new Uint8Array(N),ph=Array.from({length:6},()=>r()*6.283);
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+    const nx=(x+.5)/COLS*2-1,ny=(y+.5)/ROWS*2-1,a=Math.atan2(ny,nx),d=Math.hypot(nx*.96,ny*.98);
+    const edge=.84+.07*Math.sin(3*a+ph[0])+.05*Math.sin(5*a+ph[1])+.04*Math.sin(2*a+ph[2])+.035*Math.sin(x*.7+ph[3])*Math.cos(y*.6+ph[4]);
+    land[y*COLS+x]=d<edge&&x>0&&y>0&&x<COLS-1&&y<ROWS-1?1:0}
+  // keep the largest piece of land
+  const comp=new Int32Array(N).fill(-1);let best=-1,bestN=0,cid=0;
+  for(let i=0;i<N;i++)if(land[i]&&comp[i]<0){let q=[i],n=0;comp[i]=cid;while(q.length){const c=q.pop();n++;for(const o of nb(c))if(land[o]&&comp[o]<0){comp[o]=cid;q.push(o)}}if(n>bestN){bestN=n;best=cid}cid++}
+  for(let i=0;i<N;i++)if(comp[i]!==best)land[i]=0;
+  const lc=[];for(let i=0;i<N;i++)if(land[i])lc.push(i);
+  // spaced seeds
+  for(let i=lc.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[lc[i],lc[j]]=[lc[j],lc[i]]}
+  let dmin=Math.sqrt(lc.length/R)*.8;const seeds=[];
+  while(seeds.length<R&&dmin>.5){for(const c of lc){if(seeds.length>=R)break;const x=c%COLS,y=(c/COLS)|0;
+    if(seeds.every(s=>Math.hypot(s%COLS-x,((s/COLS)|0)-y)>=dmin))seeds.push(c)}dmin*=.85}
+  // grow: smallest region (with a little noise) takes the next cell, so sizes stay even and shapes wobble
+  const cell=new Int32Array(N).fill(-1),front=seeds.map(s=>[s]),size=seeds.map(()=>0);
+  seeds.forEach((s,i)=>{cell[s]=i;size[i]=1});
+  for(;;){let pick=-1,pv=1e9;
+    for(let i=0;i<front.length;i++){const f=front[i];while(f.length){const k=Math.floor(r()*f.length),c=f[k];
+        if(nb(c).some(o=>land[o]&&cell[o]<0))break;f[k]=f[f.length-1];f.pop()}
+      if(f.length){const v=size[i]+r()*7;if(v<pv){pv=v;pick=i}}}
+    if(pick<0)break;
+    const f=front[pick],opts=[];for(const c of f)for(const o of nb(c))if(land[o]&&cell[o]<0)opts.push(o);
+    const o=opts[Math.floor(r()*opts.length)];cell[o]=pick;size[pick]++;f.push(o)}
+  const Rn=seeds.length,adj=Array.from({length:Rn},()=>new Set()),cells=Array.from({length:Rn},()=>[]);
+  for(let i=0;i<N;i++){const a=cell[i];if(a<0)continue;cells[a].push(i);for(const o of nb(i)){const b=cell[o];if(b>=0&&b!==a){adj[a].add(b)}}}
+  // distance from each region's border, used for shading and label spots
+  const dist=new Int16Array(N).fill(-1),q=[];
+  for(let i=0;i<N;i++){if(cell[i]<0)continue;const x=i%COLS,y=(i/COLS)|0;
+    if(x===0||y===0||x===COLS-1||y===ROWS-1||nb(i).some(o=>cell[o]!==cell[i])){dist[i]=0;q.push(i)}}
+  for(let h=0;h<q.length;h++){const c=q[h];for(const o of nb(c))if(dist[o]<0&&cell[o]===cell[c]){dist[o]=dist[c]+1;q.push(o)}}
+  const lab=cells.map(cs=>{let b=cs[0],bd=-1,sx=0,sy=0;for(const c of cs){sx+=c%COLS;sy+=(c/COLS)|0}sx/=cs.length;sy/=cs.length;
+    for(const c of cs){const v=dist[c]*4-Math.hypot(c%COLS-sx,((c/COLS)|0)-sy);if(v>bd){bd=v;b=c}}return b});
+  return {R:Rn,cell,adj:adj.map(s=>[...s]),cells,dist,lab}}
+function nb(i){const x=i%COLS,y=(i/COLS)|0,o=[];if(x>0)o.push(i-1);if(x<COLS-1)o.push(i+1);if(y>0)o.push(i-COLS);if(y<ROWS-1)o.push(i+COLS);return o}
+
+// ---------- levels ----------
+function levelCfg(n){
+  const colors=n<=2?3:n<=8?4:n<=18?5:6;
+  const limit=colors-(n<=2?0:n<=14?1:2);
+  const K=n<=10?3:4;
+  return {colors,limit,K,R:Math.min(18+Math.round(n*.6),36),lakes:n<6?0:Math.min(1+Math.floor((n-6)/6),4),
+    goal:Math.min(4+Math.floor(n*.4),14),pre:Math.min(1+Math.floor(n/3),7)}}
+function paintFor(c){return Math.ceil(c.goal*c.K*1.05)+2}
+function endlessCfg(done){return {colors:done<40?5:6,limit:3,K:done<20?3:4,R:32,lakes:2,goal:0,pre:4}}
+function reward(n,stars,first){return first?40+8*Math.min(n,25)+10*stars:15}
+
+// ---------- save ----------
+const SKEY='tintlands.v1';
+let save={un:1,best:0,stars:{},cur:null};
+try{Object.assign(save,JSON.parse(localStorage.getItem(SKEY)||'{}'))}catch(e){}
+function store(){try{localStorage.setItem(SKEY,JSON.stringify(save))}catch(e){}}
+
+// ---------- state ----------
+let G=null; // {mode,lv,seed,col[],pots[{c,w}],sel,inv{},tool,done,goal,paint,paint0,score,charge,combo,rs,over,won}
+function cfg(){return G.mode==='level'?levelCfg(G.lv):endlessCfg(G.done)}
+function newGame(mode,lv){
+  const seed=mode==='level'?lv*7919+13:(Date.now()%1e9)|0;
+  const c=mode==='level'?levelCfg(lv):endlessCfg(0);
+  M=genMap(seed,c.R);
+  const r=rngFor(seed^0x5bd1e995),col=Array(M.R).fill(-1);
+  // lakes: never touching each other
+  for(let n=0,t=0;n<c.lakes&&t<200;t++){const i=Math.floor(r()*M.R);if(col[i]!==-1||M.adj[i].some(j=>col[j]===-2))continue;col[i]=-2;n++}
+  G={mode,lv:lv||0,seed,col,pots:[],sel:0,inv:{sponge:1,spill:0,rainbow:0,shuffle:1},tool:null,done:0,goal:c.goal,
+    paint:mode==='level'?paintFor(c):0,paint0:0,score:0,charge:0,combo:0,rs:seed^0x9e3779b9,over:false,won:false};
+  G.paint0=G.paint;
+  // starting paint, kept below a unite and inside the color limit
+  for(let n=0,t=0;n<c.pre&&t<300;t++){const i=Math.floor(rnd()*M.R);if(col[i]!==-1)continue;
+    const k=Math.floor(rnd()*c.limit);col[i]=k;if(group(i).length>=c.K){col[i]=-1;continue}n++}
+  for(let i=0;i<3;i++)G.pots.push(newPot());
+  save.cur=G;store();
+}
+function present(){const s=new Set();for(const v of G.col)if(v>=0)s.add(v);return s}
+function canColor(k){const p=present();return p.has(k)||p.size<cfg().limit}
+function newPot(){
+  const c=cfg(),p=present(),full=p.size>=c.limit,w=[];
+  for(let k=0;k<c.colors;k++)w.push(p.has(k)?3:full?.7:1.4);
+  if(rnd()<.04&&p.size)return {c:-1,w:1};
+  let t=rnd()*w.reduce((a,b)=>a+b,0);for(let k=0;k<w.length;k++){t-=w[k];if(t<0)return {c:k,w:0}}return {c:0,w:0}}
+function group(i){const k=G.col[i],seen=new Set([i]),q=[i];
+  while(q.length){const a=q.pop();for(const b of M.adj[a])if(!seen.has(b)&&G.col[b]===k){seen.add(b);q.push(b)}}return [...seen]}
+function wildColor(i){let best=-1,bs=0;for(const b of M.adj[i]){const k=G.col[b];if(k<0)continue;G.col[i]=k;const n=group(i).length;G.col[i]=-1;if(n>bs){bs=n;best=k}}return best}
+
+// ---------- playing ----------
+function potOk(p){if(p.w)return present().size>0;return canColor(p.c)}
+function act(rid){
+  if(!G||G.over||G.won||rid<0)return;
+  const v=G.col[rid];
+  if(G.tool==='sponge'){
+    if(v<0){Wallet.toast(v===-2?'That\'s a lake. Tap a painted area to wipe it.':'Tap a painted area to wipe it.');return}
+    G.col[rid]=-1;G.inv.sponge--;G.tool=null;burst(rid,'#ffffff',10);afterMove(false);return}
+  if(v===-2){Wallet.toast('That\'s a lake. Paint the land.');return}
+  if(v>=0){Wallet.toast('Already painted. Pour into an empty area.');return}
+  if(G.mode==='level'&&G.paint<=0){lose('paint');return}
+  const pot=G.pots[G.sel];let k=pot.c;
+  if(pot.w){k=wildColor(rid);if(k<0){Wallet.toast('🌈 Rainbow copies a touching color. Pour it next to paint.');return}}
+  else if(!canColor(k)){Wallet.toast('Only '+cfg().limit+' colors fit on the map. Unite one to free a slot.');shakeSlots();return}
+  const targets=[rid];
+  if(G.tool==='spill'){for(const b of M.adj[rid])if(G.col[b]===-1)targets.push(b);G.inv.spill--;G.tool=null}
+  for(const t of targets){G.col[t]=k;burst(t,PAL[k],6)}
+  if(G.mode==='level')G.paint--;
+  G.pots[G.sel]=null;
+  resolve(targets);
+  G.pots[G.sel]=newPot();
+  afterMove(true)}
+function resolve(targets){
+  const c=cfg(),seen=new Set();let cleared=0;
+  for(const t of targets){if(seen.has(t)||G.col[t]<0)continue;const g=group(t);g.forEach(x=>seen.add(x));
+    if(g.length<c.K)continue;
+    const k=G.col[t],extra=g.length-c.K;cleared++;G.done++;
+    const pts=Math.round(g.length*10*(1+extra*.5)*(1+G.combo*.5));G.score+=pts;
+    clearFx(g,k,'+'+pts+(G.combo?'  combo ×'+(G.combo+1):''));
+    for(const x of g)G.col[x]=-1;
+    G.charge+=g.length;
+    if(extra>=2)giveBonus('Big unite! ');}
+  while(G.charge>=CHARGE_FULL){G.charge-=CHARGE_FULL;giveBonus('⚡ Meter full! ')}
+  G.combo=cleared?G.combo+1:0}
+function giveBonus(why){const k=BONUS_KEYS[Math.floor(rnd()*4)];G.inv[k]++;
+  const nm={sponge:'🧽 Sponge',spill:'🪣 Spill',rainbow:'🌈 Rainbow',shuffle:'🔄 New pots'}[k];setTimeout(()=>Wallet.toast(why+'+1 '+nm),350)}
+function afterMove(){
+  if(G.mode==='level'&&G.done>=G.goal){G.won=true;save.cur=G;store();hud();setTimeout(win,700);return}
+  if(G.mode==='level'&&G.paint<=0){save.cur=G;store();hud();setTimeout(()=>lose('paint'),600);return}
+  if(stuck()){save.cur=G;store();hud();setTimeout(()=>{if(stuck())lose('stuck')},600);return}
+  save.cur=G;store();hud()}
+function anyBlank(){return G.col.some(v=>v===-1)}
+function stuck(){
+  if(G.inv.sponge||G.inv.shuffle||G.inv.rainbow)return false;
+  const blank=anyBlank();if(!blank)return true;
+  return !G.pots.some(potOk)}
+
+// ---------- tools ----------
+function useTool(k){
+  if(!G||G.over||G.won)return;
+  if((k==='sponge'||k==='spill')&&G.tool===k){G.tool=null;hud();return}
+  if(!G.inv[k]){if(!Wallet.spend(PRICE[k])){Wallet.toast('Need '+PRICE[k]+' coins for that. Unite colors and the ⚡ meter to earn bonuses.');return}
+    G.inv[k]++;Wallet.toast('Bought for '+PRICE[k]+' coins  ·  '+Math.floor(Wallet.coins)+' left')}
+  if(k==='sponge'||k==='spill'){G.tool=k;Wallet.toast(k==='sponge'?'🧽 Tap a painted area to wipe it':'🪣 Pour the selected pot: it spills into empty neighbours too')}
+  else if(k==='rainbow'){if(G.pots[G.sel].w){Wallet.toast('That pot is already a Rainbow');return}G.pots[G.sel]={c:-1,w:1};G.inv.rainbow--}
+  else if(k==='shuffle'){for(let i=0;i<3;i++)G.pots[i]=newPot();G.inv.shuffle--;}
+  save.cur=G;store();hud()}
+$('tSponge').onclick=()=>useTool('sponge');$('tSpill').onclick=()=>useTool('spill');
+$('tRainbow').onclick=()=>useTool('rainbow');$('tShuffle').onclick=()=>useTool('shuffle');
+
+// ---------- drawing ----------
+const cv=$('cv'),cx=cv.getContext('2d'),off=document.createElement('canvas'),ox=off.getContext('2d');
+let cs=12,dpr=1,fx=[],parts=[],anim=0,hover=-1;
+function fit(){
+  const wrap=$('wrap'),others=wrap.scrollHeight-cv.offsetHeight;
+  const aw=Math.min(wrap.clientWidth-20,520),ah=Math.max(220,innerHeight-others-6);
+  cs=Math.max(7,Math.min(aw/COLS,ah/ROWS));dpr=Math.min(devicePixelRatio||1,2.5);
+  const w=COLS*cs,h=ROWS*cs;cv.style.width=w+'px';cv.style.height=h+'px';
+  for(const c of [cv,off]){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
+  render()}
+function mix(h,t,a){const n=parseInt(h.slice(1),16),r=n>>16,g=n>>8&255,b=n&255,m=parseInt(t.slice(1),16);
+  return 'rgb('+Math.round(r+((m>>16)-r)*a)+','+Math.round(g+((m>>8&255)-g)*a)+','+Math.round(b+((m&255)-b)*a)+')'}
+function glyph(c,k,x,y,s){c.beginPath();
+  if(k===0)c.arc(x,y,s*.8,0,7);
+  else if(k===1){c.moveTo(x,y-s);c.lineTo(x+s*.95,y+s*.7);c.lineTo(x-s*.95,y+s*.7);c.closePath()}
+  else if(k===2)c.rect(x-s*.72,y-s*.72,s*1.44,s*1.44);
+  else if(k===3){c.moveTo(x,y-s);c.lineTo(x+s*.85,y);c.lineTo(x,y+s);c.lineTo(x-s*.85,y);c.closePath()}
+  else if(k===4){for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?s*.45:s;c.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}c.closePath()}
+  else {const t=s*.32;c.moveTo(x-t,y-s);c.lineTo(x+t,y-s);c.lineTo(x+t,y-t);c.lineTo(x+s,y-t);c.lineTo(x+s,y+t);c.lineTo(x+t,y+t);c.lineTo(x+t,y+s);c.lineTo(x-t,y+s);c.lineTo(x-t,y+t);c.lineTo(x-s,y+t);c.lineTo(x-s,y-t);c.lineTo(x-t,y-t);c.closePath()}
+  c.fill()}
+const shadeCache={};
+function shade(col,d){const key=col+d;return shadeCache[key]||(shadeCache[key]=col===LAND?LAND:col===LAKE?(d?LAKE:mix(LAKE,'#000000',.15)):mix(col,'#ffffff',Math.min(d,4)*.06))}
+function render(){
+  if(!M||!G)return;
+  const c=ox;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=SEA;c.fillRect(0,0,COLS*cs,ROWS*cs);
+  // sea ripples
+  c.strokeStyle='#ffffff14';c.lineWidth=1.2;for(let y=1;y<ROWS;y+=3)for(let x=(y*7)%5;x<COLS;x+=6){if(M.cell[y*COLS+x]>=0)continue;c.beginPath();c.arc(x*cs,y*cs,cs*.6,.2*Math.PI,.8*Math.PI);c.stroke()}
+  const tool=G.tool,pot=G.pots[G.sel],sel=pot&&!tool?pot:null;
+  for(let i=0;i<M.cell.length;i++){const r=M.cell[i];if(r<0)continue;const v=G.col[r];
+    const col=v>=0?PAL[v]:v===-2?LAKE:LAND;c.fillStyle=shade(col,M.dist[i]);
+    const k=cs*dpr,x0=Math.round((i%COLS)*k),y0=Math.round(((i/COLS)|0)*k);c.setTransform(1,0,0,1,0,0);
+    c.fillRect(x0,y0,Math.round((i%COLS+1)*k)-x0,Math.round((((i/COLS)|0)+1)*k)-y0)}
+  c.setTransform(dpr,0,0,dpr,0,0);
+  // hover hint
+  if(hover>=0&&G.col[hover]===-1){c.fillStyle=sel&&!sel.w?PAL[sel.c]+'55':'#0000001a';for(const i of M.cells[hover])c.fillRect((i%COLS)*cs,((i/COLS)|0)*cs,cs,cs)}
+  // borders between regions, coast heavier
+  c.lineCap='round';
+  const inner=new Path2D(),coast=new Path2D();
+  for(let i=0;i<M.cell.length;i++){const a=M.cell[i],x=i%COLS,y=(i/COLS)|0;
+    const seg=(b,x1,y1,x2,y2)=>{if(a===b)return;const p=(a<0||b<0)?coast:inner;p.moveTo(x1*cs,y1*cs);p.lineTo(x2*cs,y2*cs)};
+    const right=x<COLS-1?M.cell[i+1]:-1,down=y<ROWS-1?M.cell[i+COLS]:-1;
+    if(a>=0||right>=0)seg(right,x+1,y,x+1,y+1);if(a>=0||down>=0)seg(down,x,y+1,x+1,y+1);
+    if(a>=0&&x===0)seg(-1,0,y,0,y+1);if(a>=0&&y===0)seg(-1,x,0,x+1,0)}
+  c.strokeStyle='#5a4a2e';c.lineWidth=Math.max(1.2,cs*.14);c.stroke(inner);
+  c.strokeStyle='#e8f4ff';c.lineWidth=Math.max(3,cs*.42);c.globalAlpha=.25;c.stroke(coast);c.globalAlpha=1;
+  c.strokeStyle='#3b2d16';c.lineWidth=Math.max(1.6,cs*.2);c.stroke(coast);
+  // symbols and group counts
+  const K=cfg().K,done=new Set();
+  for(let r=0;r<M.R;r++){const v=G.col[r],l=M.lab[r],x=(l%COLS+.5)*cs,y=(((l/COLS)|0)+.5)*cs,s=Math.min(cs*.55,cs*(.25+M.dist[l]*.2));
+    if(v>=0){c.fillStyle='#ffffffd0';glyph(c,v,x,y,s)}
+    else if(v===-2){c.strokeStyle='#ffffff55';c.lineWidth=Math.max(1.2,cs*.14);c.beginPath();c.arc(x-cs*.3,y,cs*.4,.2*Math.PI,.8*Math.PI);c.arc(x+cs*.4,y-cs*.3,cs*.3,.2*Math.PI,.8*Math.PI);c.stroke()}}
+  for(let r=0;r<M.R;r++){if(G.col[r]<0||done.has(r))continue;const g=group(r);g.forEach(x=>done.add(x));if(g.length<2)continue;
+    let best=g[0];for(const x of g)if(M.dist[M.lab[x]]>M.dist[M.lab[best]])best=x;
+    const l=M.lab[best],x=(l%COLS+.5)*cs+cs*.75,y=(((l/COLS)|0)+.5)*cs-cs*.75;
+    c.fillStyle='#1b1b1bdd';c.beginPath();c.arc(x,y,cs*.62,0,7);c.fill();
+    c.fillStyle='#fff';c.font='800 '+Math.round(cs*.72)+'px "Baloo 2",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(g.length+'/'+K,x,y+cs*.05)}
+  draw()}
+function draw(){
+  cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.drawImage(off,0,0);cx.setTransform(dpr,0,0,dpr,0,0);
+  const now=performance.now();
+  fx=fx.filter(f=>now-f.t<900);
+  for(const f of fx){const p=(now-f.t)/900;
+    if(f.g){cx.fillStyle=mix(PAL[f.k],'#ffffff',.6);cx.globalAlpha=Math.max(0,1-p)*.9;
+      for(const r of f.g)for(const i of M.cells[r])cx.fillRect((i%COLS)*cs,((i/COLS)|0)*cs,cs,cs);cx.globalAlpha=1}
+    if(f.txt){cx.globalAlpha=Math.min(1,2-p*2);cx.fillStyle='#fff';cx.strokeStyle='#000a';cx.lineWidth=4;cx.font='800 '+Math.round(Math.max(18,cs*1.6))+'px "Baloo 2",sans-serif';
+      cx.textAlign='center';cx.textBaseline='middle';const y=f.y-p*cs*3;cx.strokeText(f.txt,f.x,y);cx.fillText(f.txt,f.x,y);cx.globalAlpha=1}}
+  parts=parts.filter(p=>p.l>0);
+  for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.12;p.l-=.022;cx.globalAlpha=Math.max(0,p.l);cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,p.s,0,7);cx.fill()}
+  cx.globalAlpha=1;
+  if(fx.length||parts.length)anim=requestAnimationFrame(draw);else anim=0}
+function kick(){if(!anim)anim=requestAnimationFrame(draw)}
+function center(r){const l=M.lab[r];return [(l%COLS+.5)*cs,(((l/COLS)|0)+.5)*cs]}
+function burst(r,col,n){const [x,y]=center(r);for(let i=0;i<n;i++){const a=Math.random()*6.28,s=1+Math.random()*2.5;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-1.5,c:col,l:1,s:2+Math.random()*2.5})}kick()}
+function clearFx(g,k,txt){let sx=0,sy=0;for(const r of g){const [x,y]=center(r);sx+=x;sy+=y;burst(r,PAL[k],10)}
+  fx.push({t:performance.now(),g:[...g],k,txt,x:sx/g.length,y:sy/g.length});kick()}
+function regionAt(e){const b=cv.getBoundingClientRect(),x=Math.floor((e.clientX-b.left)/cs),y=Math.floor((e.clientY-b.top)/cs);
+  if(x<0||y<0||x>=COLS||y>=ROWS)return -1;return M.cell[y*COLS+x]}
+cv.addEventListener('pointerdown',e=>{if(!M)return;e.preventDefault();act(regionAt(e))});
+cv.addEventListener('pointermove',e=>{if(!M||e.pointerType!=='mouse')return;const r=regionAt(e);if(r!==hover){hover=r;render()}});
+cv.addEventListener('pointerleave',()=>{if(hover>=0){hover=-1;render()}});
+function shakeSlots(){const s=$('slots');s.animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:260})}
+
+// ---------- HUD ----------
+const SVG=k=>{const s=document.createElement('canvas');s.width=s.height=56;const c=s.getContext('2d');c.fillStyle='#ffffffe6';glyph(c,k,28,28,22);return s.toDataURL()};
+const GLYPH_URL=PAL.map((_,k)=>SVG(k));
+function hud(){
+  if(!G)return;const c=cfg(),p=present();
+  $('mode').textContent=G.mode==='level'?'Level '+G.lv:'Endless';
+  if(G.mode==='level'){$('goalTxt').innerHTML='United <b>'+G.done+'</b>/<b>'+G.goal+'</b>';$('fill').style.width=Math.min(100,G.done/G.goal*100)+'%';$('paintTxt').innerHTML='🎨 <b>'+G.paint+'</b> paint'}
+  else{$('goalTxt').innerHTML='Score <b>'+G.score+'</b>';$('fill').style.width=Math.min(100,save.best?G.score/save.best*100:0)+'%';$('paintTxt').innerHTML='Best <b>'+Math.max(save.best,G.score)+'</b>'}
+  const sl=$('slots');sl.innerHTML='';const arr=[...p].sort();
+  for(let i=0;i<c.limit;i++){const d=document.createElement('span');d.className='s'+(i<arr.length?' on':'');
+    if(i<arr.length){d.style.background=PAL[arr[i]];d.innerHTML='<img src="'+GLYPH_URL[arr[i]]+'" width="14" height="14" alt="">';d.title=PNAME[arr[i]]}sl.appendChild(d)}
+  $('charge').style.width=(G.charge/CHARGE_FULL*100)+'%';
+  const pots=$('pots');pots.innerHTML='';
+  G.pots.forEach((pt,i)=>{const b=document.createElement('button');b.className='pot'+(i===G.sel?' sel':'')+(pt.w?' wild':'')+(potOk(pt)?'':' lock');
+    if(!pt.w){b.style.background=PAL[pt.c];b.innerHTML='<img src="'+GLYPH_URL[pt.c]+'" width="28" height="28" alt="">';b.setAttribute('aria-label',PNAME[pt.c]+' paint')}
+    else{b.innerHTML='<span style="font-size:24px">✨</span>';b.setAttribute('aria-label','Rainbow paint')}
+    b.onclick=()=>{G.sel=i;if(G.tool==='sponge')G.tool=null;save.cur=G;store();hud()};pots.appendChild(b)});
+  const pt=G.pots[G.sel];
+  $('potlbl').textContent=G.tool==='sponge'?'🧽 Tap a painted area to wipe it':G.tool==='spill'?'🪣 Next pour spills into empty neighbours':
+    pt.w?'Rainbow: copies the touching color that makes the biggest group':!potOk(pt)?PNAME[pt.c]+' is locked: no free color slot':'Unite '+c.K+' touching areas of one color';
+  for(const k of BONUS_KEYS){const el=$('n'+k[0].toUpperCase()+k.slice(1));el.textContent=G.inv[k]?'×'+G.inv[k]:PRICE[k]+'🪙'}
+  $('tSponge').classList.toggle('arm',G.tool==='sponge');$('tSpill').classList.toggle('arm',G.tool==='spill');
+  $('coins').textContent=Math.floor(Wallet.coins);
+  render()}
+Wallet.onChange(()=>{$('coins').textContent=Math.floor(Wallet.coins)});
+
+// ---------- overlays ----------
+function hideAll(){for(const id of ['ovMenu','ovWin','ovLose'])$(id).hidden=true}
+function menu(){
+  hideAll();const g=$('lvGrid');g.innerHTML='';
+  for(let n=1;n<=LEVELS;n++){const b=document.createElement('button'),st=save.stars[n]||0;
+    b.innerHTML=n+'<small>'+(st?'★'.repeat(st):n<=save.un?'·':'🔒')+'</small>';b.disabled=n>save.un;
+    if(G&&G.mode==='level'&&G.lv===n)b.classList.add('cur');b.onclick=()=>start('level',n);g.appendChild(b)}
+  const live=save.cur&&!save.cur.over&&!save.cur.won;$('bCont').hidden=!live;
+  $('bEndless').textContent='Endless island'+(save.best?' (best '+save.best+')':'');
+  $('howK').textContent=G?cfg().K:3;
+  $('ovMenu').hidden=false}
+function start(mode,lv){hideAll();fx=[];parts=[];hover=-1;newGame(mode,lv);fit();hud()}
+function stars(){const f=G.paint/G.paint0;return f>=.15?3:f>=.06?2:1}
+function win(){
+  const st=stars(),n=G.lv,first=!save.stars[n];const old=save.stars[n]||0;
+  save.stars[n]=Math.max(old,st);if(n>=save.un&&n<LEVELS)save.un=n+1;save.cur=null;store();
+  const coins=reward(n,st,first);
+  $('winH').textContent=n>=LEVELS?'Every island painted!':'Island painted!';
+  $('winStars').textContent='★'.repeat(st)+'☆'.repeat(3-st);
+  $('winP').textContent=(first?'First clear: ':'Replay: ')+'+'+coins+' coins. '+G.paint+' paint to spare.';
+  $('bNext').hidden=n>=LEVELS;$('ovWin').hidden=false;
+  Wallet.award(coins,'Level '+n+' painted')}
+let loseWhy='paint';
+function lose(why){
+  if(G.won)return;loseWhy=why;G.over=true;save.cur=G;store();
+  const endless=G.mode==='endless';
+  if(endless){const old=save.best,nb=G.score>old;if(nb){save.best=G.score;
+      if(old>0){const n=Math.min(25+Math.round(G.score*.03),150);Wallet.award(n,'new best score')}}store();
+    $('loseH').textContent='Island full';$('loseP').textContent='Score '+G.score+(nb?' · new best!':' · best '+save.best)+'. Buy a bonus to keep going, or start a new island.'}
+  else if(why==='paint'){$('loseH').textContent='Out of paint';$('loseP').textContent='United '+G.done+' of '+G.goal+'. Buy more paint to finish, or try again.'}
+  else{$('loseH').textContent='No moves left';$('loseP').textContent='Every pot is locked or the map is full. A Sponge or New pots will get you moving.'}
+  const b=$('bBuy');
+  if(why==='paint'){b.textContent='+'+PAINT_PACK+' paint for '+PAINT_COST+'🪙';b.disabled=Wallet.coins<PAINT_COST}
+  else{const k=anyBlank()?'shuffle':'sponge';b.textContent=(k==='shuffle'?'🔄 New pots':'🧽 Sponge')+' for '+PRICE[k]+'🪙';b.disabled=Wallet.coins<PRICE[k];b.dataset.k=k}
+  $('bRetry').textContent=endless?'New island':'Try again';
+  $('ovLose').hidden=false}
+$('bBuy').onclick=()=>{if(!G)return;
+  if(loseWhy==='paint'){if(!Wallet.spend(PAINT_COST))return;G.paint+=PAINT_PACK;Wallet.toast('+'+PAINT_PACK+' paint  ·  '+Math.floor(Wallet.coins)+' coins left')}
+  else{const k=$('bBuy').dataset.k;if(!Wallet.spend(PRICE[k]))return;G.inv[k]++;Wallet.toast('Bought for '+PRICE[k]+' coins  ·  '+Math.floor(Wallet.coins)+' left')}
+  G.over=false;hideAll();save.cur=G;store();hud()};
+$('bRetry').onclick=()=>start(G.mode,G.lv);
+$('bLoseMenu').onclick=menu;$('bWinMenu').onclick=menu;
+$('bNext').onclick=()=>start('level',Math.min(G.lv+1,LEVELS));
+$('bEndless').onclick=()=>start('endless',0);
+$('bCont').onclick=()=>{hideAll();fx=[];parts=[];if(!G)resume();fit();hud()};
+$('mode').onclick=menu;
+function resume(){G=save.cur;const c=G.mode==='level'?levelCfg(G.lv):endlessCfg(0);M=genMap(G.seed,c.R);
+  if(G.col.length!==M.R){G=null;save.cur=null;store();return false}return true}
+
+addEventListener('resize',()=>{if(G)fit()});
+document.fonts&&document.fonts.ready.then(()=>{if(G)render()});
+// boot: resume a game in progress, otherwise show the levels
+if(save.cur&&!save.cur.over&&!save.cur.won&&resume()){fit();hud()}
+else{start('level',Math.min(save.un,LEVELS));menu()}
+</script>
+</body>
+</html>
