@@ -46,7 +46,7 @@
 
     var sheet=document.createElement('div');sheet.id='arcadeMenuSheet';
     sheet.setAttribute('role','dialog');sheet.setAttribute('aria-modal','true');sheet.setAttribute('aria-label','Leave this game');
-    sheet.innerHTML='<div class="box"><h2>Leave this game?</h2><p>Your progress is saved on this device.</p>'+
+    sheet.innerHTML='<div class="box"><h2>Leave this game?</h2><p>Your coins and saved progress stay on this device.</p>'+
       '<button type="button" class="go">Arcade menu</button><button type="button" class="stay">Keep playing</button></div>';
     var go=sheet.querySelector('.go'),stay=sheet.querySelector('.stay');
 

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Boltworks</title>
 <script src="../wallet.js"></script>
+<script src="../menu.js"></script>
 <script src="../boosts.js"></script>
 <meta name="claude:search" content="Boltworks is a factory tycoon game. Parts trucks arrive at receiving, workers stock the parts rack, assemble products at benches, kit them into boxes and load them onto trucks at the shipping doors. Upgrade products, add benches, kit tables and dock doors, hire staff, and keep the star rating up. Factory goals pay arcade coins.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -590,6 +591,5 @@ requestAnimationFrame(frame);
 // for testing: run the simulation forward without drawing
 window.__S=()=>S;window.__items=t=>{const k=tab;tab=t;const L=items();tab=k;return L};window.__win=()=>{if(beaten()){S=fresh(S.level+1,S);resetLive();return true}return false};window.__sim=(sec,h=.05)=>{for(let t=0;t<sec;t+=h)step(h)};window.__live=()=>({trucks,units,workers,benches:getBenches()});
 </script>
-<a href="../" aria-label="Arcade home" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:2147483647;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font:16px/30px system-ui;text-align:center;text-decoration:none">⌂</a>
 </body>
 </html>
