@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Linkloom</title>
+<script src="../wallet.js"></script>
+<meta name="claude:search" content="Linkloom is a color line puzzle. Drag a thread from each colored dot to its matching twin on a grid. Threads can't cross, and every square has to be filled. Six packs from 5 by 5 to 10 by 10, a daily puzzle, hints and undo. Coins from the shared arcade wallet are earned for solving puzzles.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, tidy, satisfying; one more puzzle on the bus
+   IDEA: a loom; every dot is a spool, drag a thread to its twin, weave the whole cloth
+   PICTURE: the board, big and square, with threads glowing as they link
+   COLOUR and TYPE: deep ink navy with bright thread colors; Fredoka throughout
+   LAYOUT: slim top bar (pack, level, coins), status line, board, tool row; overlays for packs, levels, win */
+:root{color-scheme:dark;--bg:#12162a;--panel:#1f2542;--line:#323b66;--ink:#f2f3ff;--dim:#a3aad0;--acc:#ffd23f;--pink:#ff7ab6}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 70% at 50% 0,#222b55,var(--bg));color:var(--ink);font:16px/1.4 Fredoka,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+.wrap{max-width:560px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:8px}
+.top{width:100%;display:flex;align-items:center;gap:8px}
+.top a{color:var(--dim);text-decoration:none;font-weight:700;font-size:22px;padding:4px 6px;min-height:44px;display:grid;place-items:center}
+h1{font:700 24px/1 Fredoka,sans-serif;margin:0;color:var(--pink);letter-spacing:.3px}
+.chip{font:700 15px Fredoka,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 11px;white-space:nowrap}
+.chip.coin{margin-left:auto;color:#ffe08a;border-color:#7a6326}
+.hud{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:500;color:var(--dim);font-size:15px}
+.hud b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+#cv{display:block;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:14px}
+.tools{display:flex;gap:8px;width:100%}
+.tools button{flex:1 1 0;padding:0 4px;white-space:nowrap;font-size:14px}
+button{font:700 15px Fredoka,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:14px;min-height:44px;padding:0 14px;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:var(--acc)}button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.go{background:var(--acc);color:#2a1d00;border-color:var(--acc)}
+.ov{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#070a16cc;padding:16px;backdrop-filter:blur(3px)}
+.card{width:min(460px,100%);max-height:calc(100svh - 32px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px 18px;text-align:center;box-shadow:0 20px 60px #000a}
+.card h2{font:700 30px/1.1 Fredoka,sans-serif;margin:0 0 6px;color:var(--pink)}
+.card p{margin:0 0 14px;color:var(--dim)}
+.card .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.packs{display:flex;flex-direction:column;gap:8px;margin:10px 0 14px}
+.pack{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 14px;min-height:60px;border-radius:16px}
+.pack .sw{width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;font-size:13px;color:#10142a;font-weight:700}
+.pack .nm{flex:1}.pack .nm b{display:block;font-size:17px}.pack .nm small{color:var(--dim);font-weight:500;font-size:13px}
+.pack .pr{font-size:13px;color:var(--acc);white-space:nowrap}
+.lv{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0 16px}
+.lv button{min-height:54px;padding:0;font-size:18px;display:grid;place-items:center;line-height:1}
+.lv button small{display:block;font-size:11px;color:var(--acc);font-weight:500;margin-top:3px;letter-spacing:1px}
+.lv button.done{background:#283062}
+.lv button.cur{border-color:var(--acc)}
+.big{font:700 44px/1 Fredoka,sans-serif;color:var(--acc);margin:6px 0 10px;letter-spacing:4px}
+.how{text-align:left;font-size:14px;color:var(--dim);margin:0 0 14px;padding-left:18px}
+.how li{margin:3px 0}
+.msg{min-height:20px;font-size:14px;color:var(--acc);text-align:center;transition:opacity .3s}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a href="../" aria-label="Back to the arcade">‹</a>
+    <h1>Linkloom</h1>
+    <span class="chip" id="lvl">Level 1</span>
+    <span class="chip coin">🪙 <span id="coins">0</span></span>
+  </div>
+  <div class="hud"><span>Links <b id="links">0/0</b></span><span>Moves <b id="moves">0</b> <span id="best"></span></span><span>Filled <b id="pipe">0%</b></span></div>
+  <canvas id="cv" aria-label="Puzzle board. Drag from a colored dot to its matching dot."></canvas>
+  <div class="msg" id="msg"></div>
+  <div class="tools">
+    <button id="bMenu">☰ Packs</button>
+    <button id="bUndo">↶ Undo</button>
+    <button id="bHint">💡 Hint <span id="hintN"></span></button>
+    <button id="bReset">↺ Clear</button>
+  </div>
+</div>
+
+<div class="ov" id="ovPacks" hidden><div class="card">
+  <h2>🧵 Linkloom</h2>
+  <p>Link every pair of matching dots with a thread.</p>
+  <ul class="how">
+    <li>👆 Drag from a dot to its twin of the same color.</li>
+    <li>✖️ Threads can't cross or branch.</li>
+    <li>⬛ Fill <b>every</b> square on the board to solve it.</li>
+    <li>⭐ Solve in as few moves as there are colors for 3 stars.</li>
+    <li>🪙 First solves pay coins; perfect solves pay a bonus.</li>
+  </ul>
+  <div class="packs" id="packList"></div>
+  <div class="row"><button id="bPacksClose">Close</button></div>
+</div></div>
+
+<div class="ov" id="ovLevels" hidden><div class="card">
+  <h2 id="lvH">Pack</h2>
+  <p id="lvP"></p>
+  <div class="lv" id="lvGrid"></div>
+  <div class="row"><button id="bLvBack">‹ All packs</button><button id="bLvClose">Close</button></div>
+</div></div>
+
+<div class="ov" id="ovWin" hidden><div class="card">
+  <h2 id="winH">Woven!</h2>
+  <div class="big" id="winStars">★★★</div>
+  <p id="winP"></p>
+  <div class="row"><button class="go" id="bNext">Next puzzle ›</button><button id="bWinRe">↺ Replay</button><button id="bWinMenu">Levels</button></div>
+</div></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const COLORS=['#ff4d5e','#3d8bff','#2ed06e','#ffd23f','#ff8a1f','#22d3ee','#c45cff','#ff6fcf','#a3e635','#8b5a2b','#f5f5f5','#14b8a6','#6366f1','#9ca3af'];
+const PER_PACK=30, HINT_COST=20, FREE_HINTS=3, UNLOCK=10;
+const PACKS=[
+  {id:'sprout',name:'Sprout',n:5,k:[5,4],col:'#2ed06e'},
+  {id:'weave',name:'Weave',n:6,k:[6,5],col:'#22d3ee'},
+  {id:'twist',name:'Twist',n:7,k:[7,6],col:'#3d8bff'},
+  {id:'tangle',name:'Tangle',n:8,k:[8,6],col:'#c45cff'},
+  {id:'knot',name:'Knot',n:9,k:[9,7],col:'#ff8a1f'},
+  {id:'labyrinth',name:'Labyrinth',n:10,k:[11,8],col:'#ff4d5e'}
+];
+function pay(n,first,perfect){return first?18+n*4+(perfect?10:0):(perfect?10:0)}
+
+// ---------- seeded rng ----------
+function rngFor(seed){let a=seed>>>0||1;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+// ---------- puzzle generator ----------
+// A random path through every square (zig-zag shuffled by "backbite" moves), cut into k threads.
+// Every puzzle is solvable by construction; any filled solution counts.
+function nbrs(n,i){const x=i%n,y=(i/n)|0,o=[];if(x>0)o.push(i-1);if(x<n-1)o.push(i+1);if(y>0)o.push(i-n);if(y<n-1)o.push(i+n);return o}
+function adj(n,a,b){const ax=a%n,ay=(a/n)|0,bx=b%n,by=(b/n)|0;return Math.abs(ax-bx)+Math.abs(ay-by)===1}
+function hamPath(n,r){
+  let p=[];for(let y=0;y<n;y++)for(let x=0;x<n;x++)p.push(y*n+(y%2?n-1-x:x));
+  const pos=new Int32Array(n*n);const re=()=>{for(let i=0;i<p.length;i++)pos[p[i]]=i};re();
+  const iters=n*n*60;
+  for(let t=0;t<iters;t++){
+    if(r()<.5){p.reverse();re()}
+    const end=p[p.length-1],nb=nbrs(n,end),c=nb[(r()*nb.length)|0],j=pos[c];
+    if(j===p.length-2)continue;
+    // reverse the tail after j so the end attaches to c
+    let a=j+1,b=p.length-1;while(a<b){const t2=p[a];p[a]=p[b];p[b]=t2;pos[p[a]]=a;pos[p[b]]=b;a++;b--}
+  }
+  return p}
+function makePuzzle(n,k,seed){
+  const r=rngFor(seed);
+  for(let tries=0;tries<400;tries++){
+    const p=hamPath(n,r),L=p.length,minL=3,maxL=Math.max(minL+2,Math.ceil(L*0.34));
+    for(let c=0;c<60;c++){
+      const cuts=new Set();while(cuts.size<k-1)cuts.add(1+((r()*(L-1))|0));
+      const cs=[0,...[...cuts].sort((a,b)=>a-b),L];let ok=true;const segs=[];
+      for(let i=0;i<k;i++){const len=cs[i+1]-cs[i];if(len<minL||len>maxL){ok=false;break}
+        const s=p.slice(cs[i],cs[i+1]);if(adj(n,s[0],s[s.length-1])){ok=false;break}
+        // a thread that runs straight along one edge for its whole length is dull
+        segs.push(s)}
+      if(!ok)continue;
+      // reject threads where the two dots could be joined by a much shorter route that still makes sense:
+      // keep at least half of the threads bending (not a straight line)
+      let bent=0;for(const s of segs){const x0=s[0]%n,y0=(s[0]/n)|0,x1=s[s.length-1]%n,y1=(s[s.length-1]/n)|0;if(Math.abs(x0-x1)+Math.abs(y0-y1)<s.length-1)bent++}
+      if(bent<k/2)continue;
+      // shuffle color order so colors aren't in board order
+      for(let i=segs.length-1;i>0;i--){const j=(r()*(i+1))|0;[segs[i],segs[j]]=[segs[j],segs[i]]}
+      return {n,k,sol:segs,dots:segs.map(s=>[s[0],s[s.length-1]])}
+    }
+  }
+  return null}
+const cache={};
+function puzzleFor(pi,li){const key=pi+'-'+li;if(cache[key])return cache[key];const P=PACKS[pi];
+  const t=li/(PER_PACK-1),k=Math.round(P.k[0]+(P.k[1]-P.k[0])*t);
+  let pz=null,s=(pi+1)*100003+li*7919+17;while(!pz)pz=makePuzzle(P.n,k,s++);return cache[key]=pz}
+function todayStr(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function dailyPuzzle(){const ds=todayStr();let h=0;for(const c of ds)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;
+  const n=7+(h%2),k=n-1+((h>>3)%2);let pz=null,s=h;while(!pz)pz=makePuzzle(n,k,s++);return pz}
+
+// ---------- save ----------
+const SKEY='linkloom.v1';
+let save={stars:{},free:FREE_HINTS,daily:{},last:[0,0],seenHow:0};
+try{Object.assign(save,JSON.parse(localStorage.getItem(SKEY)||'{}'))}catch(e){}
+function store(){try{localStorage.setItem(SKEY,JSON.stringify(save))}catch(e){}}
+function solvedIn(pi){let c=0;for(let i=0;i<PER_PACK;i++)if(save.stars[pi+'-'+i])c++;return c}
+function starsIn(pi){let c=0;for(let i=0;i<PER_PACK;i++)c+=save.stars[pi+'-'+i]||0;return c}
+function packOpen(pi){return pi===0||solvedIn(pi-1)>=UNLOCK}
+function levelOpen(pi,li){if(!packOpen(pi))return false;if(li<3)return true;for(let i=li-3;i<li;i++)if(save.stars[pi+'-'+i])return true;return false}
+
+// ---------- game state ----------
+let G=null; // {pz, pi, li, daily, paths:[[cells]], moves, lastCol, undo:[], won}
+let owner=null; // dot owner per cell: color index or -1
+function startPuzzle(pz,pi,li,daily){
+  G={pz,pi,li,daily:!!daily,paths:pz.dots.map(()=>[]),moves:0,lastCol:-1,undo:[],won:false,hinted:0};
+  owner=new Int8Array(pz.n*pz.n).fill(-1);pz.dots.forEach((d,c)=>{owner[d[0]]=c;owner[d[1]]=c});
+  if(!daily){save.last=[pi,li];store()}
+  hideAll();resize();hud();draw();
+  if(!save.seenHow){save.seenHow=1;store();say('Drag from a dot to its matching dot. Fill every square!',5000)}}
+function playLevel(pi,li){startPuzzle(puzzleFor(pi,li),pi,li,false)}
+function playDaily(){startPuzzle(dailyPuzzle(),0,0,true)}
+
+function complete(c){const p=G.paths[c],d=G.pz.dots[c];if(p.length<2)return false;const a=p[0],b=p[p.length-1];return (a===d[0]&&b===d[1])||(a===d[1]&&b===d[0])}
+function cellMap(){const m=new Int8Array(G.pz.n*G.pz.n).fill(-1);G.paths.forEach((p,c)=>p.forEach(i=>m[i]=c));return m}
+function stats(){let links=0,filled=0;G.paths.forEach((p,c)=>{if(complete(c))links++});const m=cellMap();for(let i=0;i<m.length;i++)if(m[i]>=0||owner[i]>=0)filled++;
+  return {links,filled,total:m.length}}
+
+// ---------- drawing input ----------
+let drag=null; // {c, snap, cur, changed}
+const cv=$('cv'),ctx=cv.getContext('2d');let S=0,cell=0,dpr=1;
+function cellAt(e){const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*G.pz.n,y=(e.clientY-r.top)/r.height*G.pz.n;
+  if(x<0||y<0||x>=G.pz.n||y>=G.pz.n)return -1;return ((y|0)*G.pz.n+(x|0))}
+function beginAt(i){
+  if(G.won||i<0)return;const m=cellMap();let c=-1,cur=null;
+  if(owner[i]>=0){c=owner[i];cur=[i]}
+  else if(m[i]>=0){c=m[i];const p=G.paths[c];cur=p.slice(0,p.indexOf(i)+1)}
+  if(c<0)return;
+  drag={c,snap:G.paths.map(p=>p.slice()),before:G.paths.map(p=>p.slice()),cur,last:i,fx:0,fy:0};apply()}
+function stepTo(i){
+  const d=drag,cur=d.cur,c=d.c,n=G.pz.n;const k=cur.indexOf(i);
+  if(k>=0){cur.length=k+1;return}
+  const last=cur[cur.length-1];
+  if(cur.length>1&&owner[last]===c&&last!==cur[0])return; // already linked: only backtracking
+  if(owner[i]>=0&&owner[i]!==c)return;
+  if(!adj(n,last,i))return;
+  cur.push(i)}
+function moveTo(i){
+  if(!drag||i<0||i===drag.last)return;const n=G.pz.n;
+  // walk one square at a time toward the finger so fast swipes don't skip
+  let guard=0;
+  while(drag.last!==i&&guard++<40){
+    const lx=drag.last%n,ly=(drag.last/n)|0,tx=i%n,ty=(i/n)|0;
+    // if the finger went back over our own thread, jump straight there
+    if(drag.cur.indexOf(i)>=0){stepTo(i);drag.last=i;break}
+    let nx=lx,ny=ly;if(Math.abs(tx-lx)>=Math.abs(ty-ly))nx+=Math.sign(tx-lx);else ny+=Math.sign(ty-ly);
+    const nxt=ny*n+nx,before=drag.cur.length,tail=drag.cur[drag.cur.length-1];
+    stepTo(nxt);
+    const now=drag.cur[drag.cur.length-1];
+    if(now===tail&&drag.cur.length===before){break} // blocked
+    drag.last=now;
+  }
+  apply()}
+function apply(){
+  const d=drag,set=new Set(d.cur);
+  G.paths=d.snap.map((p,c)=>{if(c===d.c)return d.cur.slice();const j=p.findIndex(x=>set.has(x));return j<0?p.slice():p.slice(0,j)});
+  draw();hud()}
+function endDrag(){
+  if(!drag)return;const d=drag;drag=null;
+  const changed=JSON.stringify(d.before)!==JSON.stringify(G.paths);
+  if(changed){G.undo.push(d.before);if(G.undo.length>200)G.undo.shift();if(d.c!==G.lastCol){G.moves++;G.lastCol=d.c}}
+  draw();hud();if(changed)checkWin()}
+cv.addEventListener('pointerdown',e=>{if(!G)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  const i=cellAt(e);beginAt(i);if(drag){setFinger(e)}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();setFinger(e);
+  // only take a square once the finger is well inside it, so diagonal wiggles don't jump
+  const r=cv.getBoundingClientRect(),n=G.pz.n,fx=(e.clientX-r.left)/r.width*n,fy=(e.clientY-r.top)/r.height*n;
+  const ix=Math.floor(fx),iy=Math.floor(fy);if(ix<0||iy<0||ix>=n||iy>=n){draw();return}
+  const ox=fx-ix-.5,oy=fy-iy-.5;if(Math.abs(ox)>.42||Math.abs(oy)>.42){draw();return}
+  moveTo(iy*n+ix)});
+['pointerup','pointercancel','lostpointercapture'].forEach(t=>cv.addEventListener(t,()=>{finger=null;endDrag()}));
+let finger=null;function setFinger(e){const r=cv.getBoundingClientRect();finger={x:(e.clientX-r.left)/r.width*S,y:(e.clientY-r.top)/r.height*S}}
+
+function checkWin(){
+  const s=stats();
+  if(s.links===G.pz.k&&s.filled===s.total){win();return}
+  if(s.links===G.pz.k)say('All linked! Now fill every empty square.',3000)}
+function win(){
+  G.won=true;draw();const k=G.pz.k,mv=G.moves,stars=G.hinted?1:mv<=k?3:mv<=k+3?2:1;
+  let coins=0,txt='';
+  if(G.daily){const ds=todayStr(),first=!save.daily[ds];if(first){save.daily[ds]=1;coins=45}txt=first?'Daily puzzle solved!':'Already solved today. Come back tomorrow for a new one.'}
+  else{const key=G.pi+'-'+G.li,prev=save.stars[key]||0,first=!prev;
+    coins=first?pay(G.pz.n,true,stars===3):(stars===3&&prev<3?pay(G.pz.n,false,true):0);
+    save.stars[key]=Math.max(prev,stars);
+    txt=PACKS[G.pi].name+' '+(G.li+1)+' in '+mv+' move'+(mv===1?'':'s')+(stars<3?' · perfect is '+k:' · perfect!')}
+  store();
+  setTimeout(()=>{
+    if(coins)Wallet.award(coins,G.daily?'Daily puzzle':(stars===3?'Perfect solve':'Puzzle solved'));
+    $('winH').textContent=['','Woven!','Nicely woven!','Perfect weave!'][stars];
+    $('winStars').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);
+    $('winP').textContent=txt+(G.hinted?' · hints cap you at 1 star':'');
+    const nx=nextLevel();$('bNext').hidden=G.daily||!nx;$('bWinMenu').textContent=G.daily?'Packs':'Levels';
+    $('ovWin').hidden=false},550)}
+function nextLevel(){if(G.daily)return null;let pi=G.pi,li=G.li+1;if(li>=PER_PACK){pi++;li=0}if(pi>=PACKS.length)return null;return levelOpen(pi,li)?[pi,li]:null}
+
+// ---------- tools ----------
+$('bUndo').onclick=()=>{if(!G||G.won||!G.undo.length)return;G.paths=G.undo.pop();G.lastCol=-1;draw();hud()};
+$('bReset').onclick=()=>{if(!G||G.won)return;if(!G.paths.some(p=>p.length))return;G.undo.push(G.paths.map(p=>p.slice()));G.paths=G.pz.dots.map(()=>[]);G.lastCol=-1;draw();hud()};
+$('bHint').onclick=()=>{
+  if(!G||G.won)return;
+  // pick a color whose thread doesn't match the answer yet
+  const same=c=>{const p=G.paths[c],s=G.pz.sol[c];if(p.length!==s.length)return false;const r=p[0]===s[0]?s:s.slice().reverse();return p.every((x,i)=>x===r[i])};
+  const todo=G.pz.sol.map((_,c)=>c).filter(c=>!same(c));if(!todo.length)return;
+  if(save.free>0)save.free--;else if(!Wallet.spend(HINT_COST)){say('A hint costs '+HINT_COST+' coins. Solve puzzles to earn more.',2600);return}
+  store();
+  const c=todo.reduce((a,b)=>G.pz.sol[a].length>=G.pz.sol[b].length?a:b); // longest unsolved thread helps most
+  G.undo.push(G.paths.map(p=>p.slice()));
+  const set=new Set(G.pz.sol[c]);
+  G.paths=G.paths.map((p,d)=>{if(d===c)return G.pz.sol[c].slice();const j=p.findIndex(x=>set.has(x));return j<0?p:p.slice(0,j)});
+  G.hinted++;G.lastCol=-1;flash=c;flashT=performance.now();draw();hud();
+  say(save.free>0?'Hint used · '+save.free+' free left':'Hint used',2000);
+  checkWin()};
+
+// ---------- menus ----------
+function hideAll(){['ovPacks','ovLevels','ovWin'].forEach(id=>$(id).hidden=true)}
+function showPacks(){
+  hideAll();const L=$('packList');L.innerHTML='';
+  const ds=todayStr(),dDone=!!save.daily[ds];
+  const db=document.createElement('button');db.className='pack';
+  db.innerHTML='<span class="sw" style="background:var(--acc)">☀</span><span class="nm"><b>Daily puzzle</b><small>A fresh 7×7 or 8×8 every day · 45 coins</small></span><span class="pr">'+(dDone?'✓ solved':'new')+'</span>';
+  db.onclick=playDaily;L.appendChild(db);
+  PACKS.forEach((P,pi)=>{const b=document.createElement('button');b.className='pack';const open=packOpen(pi),sv=solvedIn(pi);
+    b.innerHTML='<span class="sw" style="background:'+P.col+'">'+P.n+'×'+P.n+'</span><span class="nm"><b>'+(open?'':'🔒 ')+P.name+'</b><small>'+
+      (open?PER_PACK+' puzzles · '+P.k[0]+' to '+P.k[1]+' colors':'Solve '+UNLOCK+' in '+PACKS[pi-1].name+' to open ('+solvedIn(pi-1)+'/'+UNLOCK+')')+
+      '</small></span><span class="pr">'+(open?sv+'/'+PER_PACK+'<br>★ '+starsIn(pi)+'/'+PER_PACK*3:'')+'</span>';
+    b.disabled=!open;b.onclick=()=>showLevels(pi);L.appendChild(b)});
+  $('ovPacks').hidden=false}
+function showLevels(pi){
+  hideAll();const P=PACKS[pi];$('lvH').textContent=P.name+' · '+P.n+'×'+P.n;
+  $('lvP').textContent=solvedIn(pi)+' of '+PER_PACK+' solved · ★ '+starsIn(pi)+' of '+PER_PACK*3;
+  const g=$('lvGrid');g.innerHTML='';
+  for(let li=0;li<PER_PACK;li++){const b=document.createElement('button'),st=save.stars[pi+'-'+li]||0,open=levelOpen(pi,li);
+    b.innerHTML=(open?(li+1):'🔒')+(st?'<small>'+'★'.repeat(st)+'</small>':'');
+    if(st)b.className='done';if(G&&!G.daily&&G.pi===pi&&G.li===li)b.classList.add('cur');
+    b.disabled=!open;b.onclick=()=>playLevel(pi,li);g.appendChild(b)}
+  $('ovLevels').hidden=false;$('ovLevels').dataset.pi=pi}
+$('bMenu').onclick=showPacks;$('bPacksClose').onclick=()=>{if(G)hideAll()};
+$('bLvBack').onclick=showPacks;$('bLvClose').onclick=()=>{if(G)hideAll();else showPacks()};
+$('bNext').onclick=()=>{const nx=nextLevel();if(nx)playLevel(nx[0],nx[1])};
+$('bWinRe').onclick=()=>startPuzzle(G.pz,G.pi,G.li,G.daily);
+$('bWinMenu').onclick=()=>{if(G.daily)showPacks();else showLevels(G.pi)};
+
+// ---------- hud ----------
+let msgT=0;function say(t,ms){const m=$('msg');m.textContent=t;m.style.opacity=1;clearTimeout(msgT);msgT=setTimeout(()=>m.style.opacity=0,ms||2500)}
+function hud(){
+  $('coins').textContent=Math.floor(Wallet.coins);
+  $('hintN').textContent=save.free>0?'×'+save.free:HINT_COST+'🪙';
+  if(!G)return;const s=stats();
+  $('lvl').textContent=G.daily?'Daily':PACKS[G.pi].name+' '+(G.li+1);
+  $('links').textContent=s.links+'/'+G.pz.k;$('moves').textContent=G.moves;
+  $('best').textContent='(perfect '+G.pz.k+')';
+  $('pipe').textContent=Math.floor(100*s.filled/s.total)+'%';
+  $('bUndo').disabled=G.won||!G.undo.length}
+Wallet.onChange(hud);
+
+// ---------- render ----------
+let flash=-1,flashT=0;
+function resize(){
+  const w=Math.min(document.querySelector('.wrap').clientWidth,540);
+  const avail=window.innerHeight-(document.querySelector('.top').offsetHeight+document.querySelector('.hud').offsetHeight+document.querySelector('.tools').offsetHeight+20+44+40);
+  S=Math.max(240,Math.min(w,avail));dpr=Math.min(window.devicePixelRatio||1,3);
+  cv.style.width=cv.style.height=S+'px';cv.width=cv.height=Math.round(S*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+  if(G)cell=S/G.pz.n;draw()}
+window.addEventListener('resize',resize);
+function hexA(h,a){const n=parseInt(h.slice(1),16);return 'rgba('+(n>>16)+','+(n>>8&255)+','+(n&255)+','+a+')'}
+function ctr(i){const n=G.pz.n;return [(i%n+.5)*cell,(((i/n)|0)+.5)*cell]}
+function draw(){
+  if(!G)return;const n=G.pz.n;cell=S/n;
+  ctx.clearRect(0,0,S,S);
+  ctx.fillStyle='#0c1022';ctx.fillRect(0,0,S,S);
+  // cell tint for threads
+  G.paths.forEach((p,c)=>{const done=complete(c);ctx.fillStyle=hexA(COLORS[c],done?.28:.16);for(const i of p){ctx.fillRect((i%n)*cell,((i/n)|0)*cell,cell,cell)}});
+  // grid
+  ctx.strokeStyle='#2a3263';ctx.lineWidth=1;ctx.beginPath();
+  for(let i=0;i<=n;i++){const v=Math.round(i*cell)+.5;ctx.moveTo(v,0);ctx.lineTo(v,S);ctx.moveTo(0,v);ctx.lineTo(S,v)}ctx.stroke();
+  // threads
+  const now=performance.now();
+  G.paths.forEach((p,c)=>{if(p.length<2)return;ctx.strokeStyle=COLORS[c];ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.lineWidth=cell*(c===flash&&now-flashT<900?.42:.32);ctx.beginPath();p.forEach((i,j)=>{const [x,y]=ctr(i);j?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()});
+  // dots
+  G.pz.dots.forEach((d,c)=>{const done=complete(c);for(const i of d){const [x,y]=ctr(i);
+    if(done){ctx.fillStyle=hexA(COLORS[c],.35);ctx.beginPath();ctx.arc(x,y,cell*.44,0,7);ctx.fill()}
+    ctx.fillStyle=COLORS[c];ctx.beginPath();ctx.arc(x,y,cell*.34,0,7);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(x-cell*.1,y-cell*.1,cell*.1,0,7);ctx.fill()}});
+  // finger halo
+  if(drag&&finger){ctx.fillStyle=hexA(COLORS[drag.c],.3);ctx.beginPath();ctx.arc(finger.x,finger.y,cell*.7,0,7);ctx.fill()}
+  if(G.won){ctx.fillStyle='rgba(255,210,63,.08)';ctx.fillRect(0,0,S,S)}
+  if(flash>=0&&now-flashT<900)requestAnimationFrame(draw)}
+
+// ---------- boot ----------
+hud();
+(function boot(){const [pi,li]=save.last||[0,0];
+  if(PACKS[pi]&&levelOpen(pi,li))playLevel(pi,li);else playLevel(0,0);
+  if(!Object.keys(save.stars).length)showPacks()})();
+</script>
+</body>
+</html>
