@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sudoku</title>
 <script src="../wallet.js"></script>
+<script src="../menu.js"></script>
 <meta name="claude:search" content="A playable Sudoku logic puzzle with freshly generated boards at four difficulties plus a daily puzzle. Players fill the 9 by 9 grid with digits, using pencil notes, hints, undo and a timer, and progress is saved in the browser. It looks like a crisp printed puzzle page with a bold ink grid and blue pen digits.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
@@ -228,5 +229,5 @@ if(g&&g.sol&&g.vals&&g.vals.length===81&&!(g.lv==='daily'&&g.seed!==today()*7+13
 else newGame(g&&g.lv==='daily'?'daily':'easy');
 }
 </script>
-<a href="../" aria-label="Arcade home" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:2147483647;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font:16px/30px system-ui;text-align:center;text-decoration:none">⌂</a></body>
+</body>
 </html>

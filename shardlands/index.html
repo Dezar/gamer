@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shardlands</title>
 <script src="../wallet.js"></script>
+<script src="../menu.js"></script>
 <meta name="claude:search" content="Shardlands is a turn-based territory conquest strategy game played against computer generals. Reinforce your lands, attack neighbours with dice battles, trade cards for bonus armies and hold whole regions for extra troops. Maps are generated from a seed in four shapes: one continent, twin continents, an archipelago and a ring around an inner sea. A war-table style board game in the vein of classic world-domination games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Rubik:wght@400;600;700&display=swap" rel="stylesheet">
@@ -627,5 +628,5 @@ const start=d=>{const s=d&&d.save;if(s&&s.cfg)resume(s);else showSetup()};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
-<a href="../" aria-label="Arcade home" style="position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:2147483647;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font:16px/30px system-ui;text-align:center;text-decoration:none">⌂</a></body>
+</body>
 </html>
