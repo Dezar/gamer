@@ -91,8 +91,8 @@ button.lab{border-color:var(--lab);color:var(--lab)}
         <h2>Merge Keep</h2>
         <p>Hold the wall for 30 waves. Grow your towers.</p>
         <ul class="how">
-          <li>Tap <b>Summon</b> to place a tower in your yard. It fires on its own.</li>
-          <li><b>Drag</b> a tower onto a matching one (same kind, same level) to <b>merge</b> them. Or <b>tap</b> a tower and <b>upgrade</b> it with sparks, as high as you like.</li>
+          <li>Tap a <b>tower button</b> at the bottom to summon the kind you want. It fires on its own.</li>
+          <li><b>Drag</b> a tower onto another of the <b>same kind</b> to <b>merge</b> them, as many times as you like. Their power adds up. Or <b>tap</b> a tower and <b>upgrade</b> it with sparks.</li>
           <li>Drag onto the <b>♻ bin</b> to recycle. Popped slimes pay sparks.</li>
           <li>Beat levels for <b>coins</b> and <b>🔬 research</b>. Spend either in the <b>lab</b> on new towers, power-ups and upgrades.</li>
         </ul>
@@ -218,29 +218,30 @@ function start(n,boost){
 }
 const cost=()=>Math.round(Math.min(10+3*G.summons,48)*(1-.08*R('g_cheap')));
 const cellXY=i=>[40+CELL*(i%COLS),GY+40+CELL*Math.floor(i/COLS)];
-function place(t){const free=G.grid.map((v,i)=>v?-1:i).filter(i=>i>=0);if(!free.length)return -1;
+function setXp(t,x){t.xp=x;t.lv=Math.floor(Math.log2(x)+1e-9)+1;return t}
+function place(t){setXp(t,Math.pow(2,t.lv-1));const free=G.grid.map((v,i)=>v?-1:i).filter(i=>i>=0);if(!free.length)return -1;
   // fill the front row first so new towers reach further up the meadow
   const row=Math.floor(free[0]/COLS),opts=free.filter(i=>Math.floor(i/COLS)===row),i=opts[Math.floor(Math.random()*opts.length)];
   G.grid[i]=Object.assign({cd:Math.random()*.5,pop:1,fire:0},t);return i}
-function summon(){
-  if(state!=='play')return;const c=cost();
+function summon(k){
+  if(state!=='play')return;const c=cost();const ks=pool();if(!ks.includes(k))k=ks[0];
   if(G.sparks<c){say('Need '+c+' ⚡ sparks');blip(160,.12,'square');return}
   if(G.grid.every(Boolean)){say('Yard full: merge, upgrade or recycle');blip(160,.12,'square');return}
-  const ks=pool();G.sparks-=c;G.summons++;place({k:ks[Math.floor(Math.random()*ks.length)],lv:Math.random()<.08*R('g_lucky')?2:1});
+  G.sparks-=c;G.summons++;place({k,lv:Math.random()<.08*R('g_lucky')?2:1});
   if(hint==='summon')hint=G.summons>=2?'merge':'summon';blip(520,.08,'triangle');hud();
 }
 function upgrade(i){
   const t=G.grid[i];if(!t||state!=='play')return false;const c=ucost(t);
   if(G.sparks<c){say('Upgrade needs '+fmt(c)+' ⚡');blip(160,.12,'square');return false}
-  G.sparks-=c;t.lv++;t.pop=1.35;const[x,y]=cellXY(i);fx(x,y,TK[t.k].c,12);blip(500+Math.min(t.lv,20)*40,.12,'triangle');hud();return true}
+  G.sparks-=c;setXp(t,t.xp+Math.pow(2,t.lv-1));t.pop=1.35;const[x,y]=cellXY(i);fx(x,y,TK[t.k].c,12);blip(500+Math.min(t.lv,20)*40,.12,'triangle');hud();return true}
 function say(t){G.banner={txt:t,t:1.8,small:1}}
-function canMerge(a,b){return a&&b&&a!==b&&a.k===b.k&&a.lv===b.lv}
+function canMerge(a,b){return a&&b&&a!==b&&a.k===b.k}
 function drop(from,x,y){
   const t=G.grid[from];if(!t)return;G.sel=-1;
-  if(y>BAR&&x<96){const back=Math.round(5*Math.pow(1.9,t.lv-1));G.grid[from]=null;G.sparks+=back;fx(48,696,'#9fc2bb',8);say('Recycled +'+fmt(back)+' ⚡');blip(300,.1);return}
+  if(y>BAR&&x<60){const back=Math.round(5*Math.pow(t.xp,.93));G.grid[from]=null;G.sparks+=back;fx(48,696,'#9fc2bb',8);say('Recycled +'+fmt(back)+' ⚡');blip(300,.1);return}
   const c=Math.floor(x/CELL),r=Math.floor((y-GY)/CELL);if(c<0||c>=COLS||r<0||r>=ROWS)return;
   const to=r*COLS+c;if(to===from)return;const u=G.grid[to];
-  if(canMerge(t,u)){u.lv++;u.pop=1.4;u.cd=0;G.grid[from]=null;const[cx,cy]=cellXY(to);fx(cx,cy,TK[u.k].c,16);
+  if(canMerge(t,u)){const was=u.lv;setXp(u,u.xp+t.xp);u.pop=u.lv>was?1.4:1.15;u.cd=0;G.grid[from]=null;const[cx,cy]=cellXY(to);fx(cx,cy,TK[u.k].c,16);
     blip(440+Math.min(u.lv,20)*60,.14,'triangle');setTimeout(()=>blip(660+Math.min(u.lv,20)*60,.12,'triangle'),70);
     if(hint==='merge'){hint='';setTimeout(()=>{if(G&&state==='play')say('Tip: tap a tower to upgrade it with sparks')},1500)}return}
   G.grid[to]=t;G.grid[from]=u;t.pop=1.1;if(u)u.pop=1.1;blip(380,.05);
@@ -338,6 +339,7 @@ function tower(t,x,y,sc,alpha){
   else if(t.k==='s'){ctx.beginPath();ctx.moveTo(q*.3,yy-q*1.1);ctx.lineTo(-q*.5,yy+q*.1);ctx.lineTo(q*.2,yy+q*.1);ctx.lineTo(-q*.3,yy+q*1.1);ctx.stroke()}
   else if(t.k==='v'){ctx.beginPath();ctx.moveTo(0,yy-q*1.1);ctx.quadraticCurveTo(q*1.1,yy+q*.3,0,yy+q*.9);ctx.quadraticCurveTo(-q*1.1,yy+q*.3,0,yy-q*1.1);ctx.fill()}
   else{ctx.beginPath();ctx.arc(0,yy,q,0,7);ctx.stroke();ctx.beginPath();ctx.moveTo(-q*1.3,yy);ctx.lineTo(q*1.3,yy);ctx.moveTo(0,yy-q*1.3);ctx.lineTo(0,yy+q*1.3);ctx.stroke()}
+  if(t.xp){const base=Math.pow(2,t.lv-1),f=(t.xp-base)/base;if(f>0){ctx.fillStyle='#0009';rr(-s/2,s/2+5,s,5,3);ctx.fill();ctx.fillStyle='#fff';rr(-s/2,s/2+5,s*f,5,3);ctx.fill()}}
   // level badge
   const lt=t.lv+'',bw=lt.length>1?13:10;ctx.fillStyle='#0b1a1d';rr(s/2-4-bw,-s/2-6,bw*2,20,10);ctx.fill();
   ctx.fillStyle=t.lv>=10?'#ffcf4a':'#fff';ctx.font="700 13px Fredoka,sans-serif";ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lt,s/2-4,-s/2+5);
@@ -390,16 +392,18 @@ function draw(now){
   }
   // bottom bar
   ctx.fillStyle='#0f1d18';ctx.fillRect(0,BAR,W,H-BAR);
-  const overBin=drag&&drag.moved&&drag.y>BAR&&drag.x<96;
-  ctx.fillStyle=overBin?'#ff6b6b55':'#1b3238';rr(8,BAR+6,80,36,10);ctx.fill();
-  ctx.fillStyle='#9fc2bb';ctx.font="800 14px Nunito,sans-serif";ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('♻ bin',48,BAR+24);
-  if(G){const st=G.sel>=0?G.grid[G.sel]:null;ctx.save();ctx.translate(200,BAR+24);
-    if(st){const c=ucost(st),ok=G.sparks>=c&&state==='play';ctx.fillStyle=ok?'#8fe3c8':'#3a4a44';rr(-100,-19,200,38,12);ctx.fill();ctx.fillStyle=ok?'#0b2a22':'#9fc2bb';
-      ctx.font="700 17px Fredoka,sans-serif";ctx.fillText('Upgrade → '+(st.lv+1)+' · '+fmt(c)+' ⚡',0,1,192)}
-    else{const c=cost(),ok=G.sparks>=c&&state==='play'&&!G.grid.every(Boolean),pulse=hint==='summon'&&ok?1+.05*Math.sin(t*8):1;ctx.scale(pulse,pulse);
-      ctx.fillStyle=ok?'#ffcf4a':'#3a4a44';rr(-96,-19,192,38,12);ctx.fill();ctx.fillStyle=ok?'#2a1d00':'#9fc2bb';ctx.font="700 18px Fredoka,sans-serif";ctx.fillText('Summon · '+c+' ⚡',0,1)}
+  const overBin=drag&&drag.moved&&drag.y>BAR&&drag.x<60;
+  ctx.fillStyle=overBin?'#ff6b6b55':'#1b3238';rr(4,BAR+6,54,36,10);ctx.fill();
+  ctx.fillStyle='#9fc2bb';ctx.font="800 13px Nunito,sans-serif";ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('♻ bin',31,BAR+24);
+  if(G){const st=G.sel>=0?G.grid[G.sel]:null;ctx.save();
+    if(st){const c=ucost(st),ok=G.sparks>=c&&state==='play';ctx.translate(190,BAR+24);ctx.fillStyle=ok?'#8fe3c8':'#3a4a44';rr(-126,-19,252,38,12);ctx.fill();ctx.fillStyle=ok?'#0b2a22':'#9fc2bb';
+      ctx.font="700 17px Fredoka,sans-serif";ctx.fillText('Upgrade → '+(st.lv+1)+' · '+fmt(c)+' ⚡',0,1,240)}
+    else{const c=cost(),ks=pool(),full=G.grid.every(Boolean);
+      ks.forEach((k,j)=>{const ok=G.sparks>=c&&state==='play'&&!full,x=64+j*64,pulse=hint==='summon'&&ok&&j===0?1+.06*Math.sin(t*8):1;
+        ctx.save();ctx.translate(x+31,BAR+24);ctx.scale(pulse,pulse);ctx.fillStyle=ok?TK[k].c:'#3a4a44';rr(-31,-20,62,40,10);ctx.fill();
+        ctx.fillStyle=ok?'#1a1200':'#9fc2bb';ctx.font="17px system-ui";ctx.fillText(TK[k].ic,0,-6);ctx.font="700 12px Fredoka,sans-serif";ctx.fillText(c+' ⚡',0,12);ctx.restore()})}
     ctx.restore();
-    ctx.fillStyle='#ffe08a';ctx.font="700 18px Fredoka,sans-serif";ctx.textAlign='right';ctx.fillText('⚡'+fmt(G.sparks),394,BAR+25);
+    ctx.fillStyle='#ffe08a';ctx.font="700 16px Fredoka,sans-serif";ctx.textAlign='right';ctx.fillText('⚡'+fmt(G.sparks),396,BAR+25,66);
     if(G.banner){const b=G.banner;ctx.globalAlpha=Math.min(1,b.t*2);ctx.fillStyle='#0b1a1dcc';ctx.font=b.small?"800 15px Nunito,sans-serif":"700 28px Fredoka,sans-serif";
       const w=Math.min(W-10,ctx.measureText(b.txt).width+28);rr(200-w/2,b.small?330:150,w,b.small?32:48,14);ctx.fill();ctx.fillStyle=b.small?'#fff':'#ffcf4a';ctx.textAlign='center';ctx.fillText(b.txt,200,b.small?347:175,W-24);ctx.globalAlpha=1}
     G.fx.forEach(p=>{ctx.globalAlpha=Math.min(1,p.t*2);ctx.fillStyle=p.c;ctx.fillRect(p.x-3,p.y-3,6,6)});ctx.globalAlpha=1;
@@ -412,7 +416,7 @@ function findPair(){for(let i=0;i<G.grid.length;i++)for(let j=i+1;j<G.grid.lengt
 // ---------- input ----------
 function pt(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]}
 cv.addEventListener('pointerdown',e=>{if(!G||state!=='play')return;const[x,y]=pt(e);
-  if(y>BAR&&x>100&&x<300){if(G.sel>=0&&G.grid[G.sel])upgrade(G.sel);else summon();return}
+  if(y>BAR&&x>62&&x<318){if(G.sel>=0&&G.grid[G.sel])upgrade(G.sel);else{const j=Math.floor((x-64)/64),ks=pool();if(j>=0&&j<ks.length)summon(ks[j])}return}
   const c=Math.floor(x/CELL),r=Math.floor((y-GY)/CELL);if(r<0||r>=ROWS||c<0||c>=COLS){if(y<WALL)G.sel=-1;return}const i=r*COLS+c;
   if(!G.grid[i]){G.sel=-1;return}drag={from:i,x,y,sx:x,sy:y,moved:false,id:e.pointerId};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const[x,y]=pt(e);drag.x=x;drag.y=y;if(Math.hypot(x-drag.sx,y-drag.sy)>8)drag.moved=true});
@@ -421,7 +425,7 @@ const endDrag=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;
   else if(!d.moved&&G.grid[d.from]){if(G.sel===d.from)G.sel=-1;else{G.sel=d.from;const tw=G.grid[d.from],s=tstat(tw);say(`${TK[tw.k].name} lv ${tw.lv}: ${fmt(s.d)} dmg · ${TK[tw.k].info}`)}}
   hud()};
 cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id)drag=null});
-addEventListener('keydown',e=>{if(e.key===' '||e.key==='s'){e.preventDefault();summon()}else if(e.key==='u'&&G&&G.sel>=0)upgrade(G.sel);else if(e.key==='1')usePow('x_met');else if(e.key==='2')usePow('x_bli');else if(e.key==='3')usePow('x_rep')});
+addEventListener('keydown',e=>{if(e.key===' '||e.key==='s'){e.preventDefault();summon(pool()[0])}else if(e.key==='u'&&G&&G.sel>=0)upgrade(G.sel);else if(e.key==='1')usePow('x_met');else if(e.key==='2')usePow('x_bli');else if(e.key==='3')usePow('x_rep')});
 
 // ---------- research lab ----------
 function lab(){
@@ -429,7 +433,7 @@ function lab(){
   let html='',sec='';const p=pool();
   for(const r of RS){
     if(r.kind&&!unlocked(r.kind))continue;
-    if(r.sec!==sec){sec=r.sec;html+=`<div class="sec">${sec}${sec==='Tower power'?' <small style="color:var(--dim)">· pick up to 4 for your summons</small>':''}</div>`}
+    if(r.sec!==sec){sec=r.sec;html+=`<div class="sec">${sec}${sec==='Tower power'?' <small style="color:var(--dim)">· pick up to 4 for your summon buttons</small>':''}</div>`}
     const rank=R(r.id),max=rank>=r.max,c=rcost(r,rank),k=r.kind||(rank?r.unl:null);
     let extra='';if(k&&r.kind){const on=p.includes(k);extra=`<button class="pool ${on?'on':''}" data-pool="${k}">${on?'✓ in summons':'+ add to summons'}</button>`}
     html+=`<div class="rc${max?' maxed':''}"><div class="tx"><b>${r.name}</b>${r.max>1?`<small>${rank}/${r.max}</small>`:rank?'<small>unlocked</small>':''}<div class="d">${r.d}</div>${extra}</div>`+
