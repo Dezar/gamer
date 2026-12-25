@@ -76,7 +76,8 @@ footer{font-size:13px;color:var(--dim);padding:6px}
       <div>Your lantern <b>fires on its own</b> at the closest creature.</div>
       <div>Last until the timer runs out to clear a wave, then <b>pick a power-up</b>.</div>
       <div>Every 5th wave a <b>big shadow</b> comes. Beat it to clear the wave.</div>
-      <div>Every kill gives <b>credits</b>. Stand on a <b>gold pad</b> to spend them on a wall, a turret or a healing beacon.</div>
+      <div>Rocks and pillars block the way, for you and for them. Pillars also stop your shots.</div>
+      <div>Creatures drop <b>credits</b> when they die. Walk over them to pick them up. Stand on a <b>gold pad</b> to spend them on a wall, a turret or a healing beacon.</div>
       <div>Grab <b>hearts</b> to heal. Clear waves to earn <b>coins</b> for the shop, or any arcade game.</div>
     </div>
     <p id="startBest"></p>
@@ -161,7 +162,7 @@ const UPS=[
   {id:'regen',ic:'💚',n:'Slow burn',d:'Heal 1 health every second',max:3},
   {id:'speed',ic:'👟',n:'Light feet',d:'Move 10% faster',max:4},
   {id:'armor',ic:'🛡️',n:'Glass shell',d:'Take 12% less damage',max:3},
-  {id:'magnet',ic:'🧲',n:'Warm pull',d:'Pick up hearts from farther away',max:3},
+  {id:'magnet',ic:'🧲',n:'Warm pull',d:'Pick up hearts and credits from farther away',max:3},
 ];
 const UPD={orbs:['Two embers circle you','+1 ember, spins faster'],nova:['Pulse every 3 seconds','Bigger, stronger, more often'],spark:['Hits 3 creatures every 2 seconds','Jumps to 1 more creature, more often']};
 
@@ -169,16 +170,34 @@ const UPD={orbs:['Two embers circle you','+1 ember, spins faster'],nova:['Pulse 
 const KILLCR={mite:2,runner:2,spitter:3,brute:6,boss:60};
 const BUILDS={
   wall:{ic:'🧱',n:'Wall',cost:50,d:'A big stone block. Creatures have to break it or go around',up:40,ud:'Repair it and make it 50% tougher'},
-  turret:{ic:'🗼',n:'Turret',cost:50,d:'Shoots the closest creature on its own',up:60,ud:'Shoots faster, harder and farther'},
+  turret:{ic:'🗼',n:'Turret',cost:50,d:'Shoots the closest creature on its own',up:50,ud:'Shoots faster, harder and farther',udl:{4:'Fires 2 shots at a time',6:'Shots go through 1 more creature',8:'Fires 3 shots at a time'}},
   beacon:{ic:'💗',n:'Healing beacon',cost:80,d:'Heals you while you stand in its glow',up:60,ud:'Heals faster'},
 };
+// ---------- obstacles: rocks and ruined pillars scattered over the whole field ----------
+const OC=120,obsMemo=new Map();
+function obsAt(i,j){const k=i+','+j;let o=obsMemo.get(k);if(o!==undefined)return o;o=null;
+  const h=hash(i*7+3,j*13+1);
+  if(h<.42){const x=i*OC+OC*(.2+.6*hash(j*5+2,i*3+7)),y=j*OC+OC*(.2+.6*hash(i*11+5,j*2+9));
+    if(hyp(x,y)>90){const kind=h<.12?'pillar':'rock',r=kind==='pillar'?15+h*60:14+hash(i,j*3)*22;
+      const pts=[];const n=kind==='rock'?7:6;for(let q=0;q<n;q++)pts.push(.8+.25*hash(i*31+q,j*17-q));
+      o={x,y,r,kind,pts,rot:hash(i-j,j+i)*TAU};}}
+  if(obsMemo.size>4000)obsMemo.clear();obsMemo.set(k,o);return o;}
+function obsNear(x,y,R,out){out.length=0;const i0=Math.floor((x-R-40)/OC),i1=Math.floor((x+R+40)/OC),j0=Math.floor((y-R-40)/OC),j1=Math.floor((y+R+40)/OC);
+  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const o=obsAt(i,j);if(o)out.push(o);}return out;}
+const OBUF=[];
+// push a circle out of any obstacle; returns true if it touched one
+function pushOut(m,r,steer){let hit=false;for(const o of obsNear(m.x,m.y,r,OBUF)){const dx=m.x-o.x,dy=m.y-o.y,d=hyp(dx,dy)||1,R=o.r+r;
+  if(d<R){m.x=o.x+dx/d*R;m.y=o.y+dy/d*R;hit=true;
+    if(steer){const s=(dx*steer.y-dy*steer.x)>0?1:-1;m.x+=-dy/d*s*steer.v;m.y+=dx/d*s*steer.v;}}}return hit;}
 const sr=d=>d.b&&d.bt>=1?(d.b==='wall'?28:d.b==='turret'?15:0):0;
+const maxLv=d=>d.b==='turret'?8:3;
 const wallMax=d=>(100+15*S.wave)*(1+.5*(d.lv-1));
 function ensurePads(){
   const p=S.p;S.pads=S.pads.filter(d=>d.b||hyp(d.x-p.x,d.y-p.y)<900);
   let near=S.pads.filter(d=>!d.b&&hyp(d.x-p.x,d.y-p.y)<320).length;
   for(let t=0;near<3&&t<60;t++){const a=rnd(0,TAU),r=rnd(90,240),x=p.x+Math.cos(a)*r,y=p.y+Math.sin(a)*r;
     if(S.pads.some(d=>hyp(d.x-x,d.y-y)<80))continue;
+    if(obsNear(x,y,40,OBUF).some(o=>hyp(o.x-x,o.y-y)<o.r+40))continue;
     S.pads.push({x,y,b:null,lv:0,hp:0,bt:0,fireT:0,stand:0,cool:false,aim:0});near++;}
 }
 let padOn=null;
@@ -192,7 +211,7 @@ function openBuild(d){
   if(!d.b){$('buildT').textContent='Build here';
     for(const id in BUILDS){const B=BUILDS[id];card(B.ic,B.n,'',B.d,B.cost,()=>{d.b=id;d.lv=1;d.bt=0;d.hp=wallMax(d);});}}
   else{const B=BUILDS[d.b];$('buildT').textContent=`${B.n} · Lv ${d.lv}`;
-    if(d.lv<3)card(B.ic,'Upgrade','Lv '+(d.lv+1),B.ud,B.up*d.lv,()=>{d.lv++;if(d.b==='wall')d.hp=wallMax(d);});
+    if(d.lv<maxLv(d))card(B.ic,'Upgrade','Lv '+(d.lv+1),(B.udl&&B.udl[d.lv+1])||B.ud,B.up*d.lv,()=>{d.lv++;if(d.b==='wall')d.hp=wallMax(d);});
     else if(d.b==='wall')card(B.ic,'Repair','',"Fix all the wall's damage",25,()=>{d.hp=wallMax(d);});
     else box.innerHTML='<p>This one is fully upgraded.</p>';}
   $('buildP').textContent=`You have ⚙ ${Math.floor(S.credits)} credits. Each kill earns more.`;
@@ -207,7 +226,7 @@ const spd=()=>135*(1+.1*L('speed'))*(1+.05*prog.p.spd);
 const armor=()=>1-.12*L('armor');
 
 function newRun(){
-  S={wave:0,wt:0,wdur:30,spawnAcc:0,packT:6,earned:0,kills:0,credits:0,pads:[],padT:4,
+  S={wave:0,wt:0,wdur:30,spawnAcc:0,packT:6,earned:0,kills:0,credits:0,cr:[],pads:[],padT:4,
     p:{x:0,y:0,r:12,hp:0,max:0,inv:0,vx:0,vy:0},
     up:{},foes:[],shots:[],ebul:[],fx:[],drops:[],zaps:[],
     fireT:0,novaT:1,sparkT:1,orbA:0,boss:null,rerolls:prog.p.reroll,clearT:0};
@@ -253,8 +272,15 @@ function hurt(e,d,kx,ky,kb){
   if(e.hp<=0)kill(e);
 }
 function burst(x,y,col,n,sp){for(let i=0;i<n&&S.fx.length<350;i++){const a=rnd(0,TAU),v=rnd(.3,1)*sp;S.fx.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:0,life:rnd(.3,.6),col,r:rnd(1.5,3.5)});}}
+function dropCredits(x,y,v,big){
+  const n=big?8:1;for(let i=0;i<n;i++){const a=rnd(0,TAU),r=big?rnd(10,40):rnd(0,6);
+    const cx=x+Math.cos(a)*r,cy=y+Math.sin(a)*r,val=big?Math.round(v/n):v;
+    // too many on the ground: add to one that is close by instead
+    if(S.cr.length>160){let best=null,bd=1e9;for(const c of S.cr){const q=hyp(c.x-cx,c.y-cy);if(q<bd){bd=q;best=c;}}if(best){best.v+=val;continue;}}
+    S.cr.push({x:cx,y:cy,v:val,t:0,ph:rnd(0,TAU)});}
+}
 function kill(e){
-  S.kills++;S.credits+=KILLCR[e.kind]||2;burst(e.x,e.y,e.col,e.kind==='boss'?40:8,e.kind==='boss'?220:120);
+  S.kills++;dropCredits(e.x,e.y,KILLCR[e.kind]||2,e.kind==='boss');burst(e.x,e.y,e.col,e.kind==='boss'?40:8,e.kind==='boss'?220:120);
   if(e.kind==='boss'){S.drops.push({x:e.x-15,y:e.y,t:0},{x:e.x+15,y:e.y,t:0});shake=.5;}
   else if(Math.random()<(e.kind==='brute'?.12:.035))S.drops.push({x:e.x,y:e.y,t:0});
 }
@@ -303,7 +329,7 @@ function update(dt){
   if(keys.arrowleft||keys.a)mx--;if(keys.arrowright||keys.d)mx++;if(keys.arrowup||keys.w)my--;if(keys.arrowdown||keys.s)my++;
   if(joy&&joy.on){const dx=joy.x-joy.ax,dy=joy.y-joy.ay,dd=hyp(dx,dy);if(dd>4){const k=Math.min(dd/40,1);mx=dx/dd*k;my=dy/dd*k;}}
   const ml=hyp(mx,my);if(ml>1){mx/=ml;my/=ml;}
-  p.x+=mx*spd()*dt;p.y+=my*spd()*dt;
+  p.x+=mx*spd()*dt;p.y+=my*spd()*dt;pushOut(p,p.r);
   if(p.inv>0)p.inv-=dt;
   // pads: stand on one to build, built things work on their own
   S.padT-=dt;if(S.padT<=0){S.padT=4;ensurePads();}
@@ -315,8 +341,10 @@ function update(dt){
     else{d.stand=0;if(dist>reach+15)d.cool=false;}
     if(d.b&&d.bt<1)d.bt=Math.min(1,d.bt+dt/2);
     if(d.bt<1)continue;
-    if(d.b==='turret'){d.fireT-=dt;if(d.fireT<=0){const tg=nearest(d.x,d.y,200+25*d.lv);
-      if(tg){d.fireT=.8-.15*d.lv;const a=Math.atan2(tg.y-d.y,tg.x-d.x);d.aim=a;S.shots.push({x:d.x+Math.cos(a)*14,y:d.y+Math.sin(a)*14,vx:Math.cos(a)*430,vy:Math.sin(a)*430,d:(7+5*d.lv)*dmgMul(),pierce:0,life:.65,hit:new Set()});}else d.fireT=.1;}}
+    if(d.b==='turret'){d.fireT-=dt;if(d.fireT<=0){const tg=nearest(d.x,d.y,200+20*d.lv);
+      if(tg){d.fireT=.8*Math.pow(.86,d.lv-1);const a=Math.atan2(tg.y-d.y,tg.x-d.x);d.aim=a;
+        const n=d.lv>=8?3:d.lv>=4?2:1,pr=d.lv>=6?1:0;
+        for(let q=0;q<n;q++){const b=a+(q-(n-1)/2)*.1;S.shots.push({x:d.x+Math.cos(b)*14,y:d.y+Math.sin(b)*14,vx:Math.cos(b)*430,vy:Math.sin(b)*430,d:(7+4*d.lv)*dmgMul(),pierce:pr,life:.7,hit:new Set()});}}else d.fireT=.1;}}
     if(d.b==='beacon'&&dist<75)p.hp=Math.min(p.max,p.hp+(2+2*d.lv)*dt);
   }
   if(L('regen'))p.hp=Math.min(p.max,p.hp+L('regen')*dt);
@@ -337,6 +365,7 @@ function update(dt){
     if(e.kb>0){e.x+=e.kx*e.kb*dt;e.y+=e.ky*e.kb*dt;e.kb=Math.max(0,e.kb-900*dt);}
     else{e.x+=dx*sp*dt;e.y+=dy*sp*dt;}
     if(dd>620&&e.kind!=='boss'){const[x,y]=edgePoint();e.x=x;e.y=y;}
+    pushOut(e,e.r,{x:dx,y:dy,v:e.sp*dt*.9});
     for(const d of S.pads){const r=sr(d);if(!r)continue;const qx=e.x-d.x,qy=e.y-d.y,q=hyp(qx,qy)||1;
       if(q<r+e.r){e.x=d.x+qx/q*(r+e.r);e.y=d.y+qy/q*(r+e.r);
         if(d.b==='wall'){d.hp-=e.dmg*.6*dt;if(d.hp<=0){burst(d.x,d.y,'#9a96b5',16,150);d.b=null;d.lv=0;}}}}
@@ -350,7 +379,9 @@ function update(dt){
   for(const s of S.shots){s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;
     for(const e of S.foes){if(e.hp<=0||s.hit.has(e))continue;if(hyp(e.x-s.x,e.y-s.y)<e.r+4){s.hit.add(e);hurt(e,s.d,s.vx/430,s.vy/430,70);if(s.pierce--<=0){s.life=0;break;}}}}
   S.shots=S.shots.filter(s=>s.life>0);
-  for(const b of S.ebul){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(hyp(b.x-p.x,b.y-p.y)<p.r+5){b.life=0;hitPlayer(b.d);}
+  for(const s of S.shots)for(const o of obsNear(s.x,s.y,4,OBUF))if(o.kind==='pillar'&&hyp(s.x-o.x,s.y-o.y)<o.r){s.life=0;burst(s.x,s.y,'#fff6c8',2,60);}
+  S.shots=S.shots.filter(s=>s.life>0);
+  for(const b of S.ebul){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;for(const o of obsNear(b.x,b.y,5,OBUF))if(hyp(b.x-o.x,b.y-o.y)<o.r)b.life=0;if(hyp(b.x-p.x,b.y-p.y)<p.r+5){b.life=0;hitPlayer(b.d);}
     for(const d of S.pads)if(d.b==='wall'&&sr(d)&&hyp(b.x-d.x,b.y-d.y)<30){b.life=0;d.hp-=b.d;if(d.hp<=0){burst(d.x,d.y,'#9a96b5',16,150);d.b=null;d.lv=0;}}}
   S.ebul=S.ebul.filter(b=>b.life>0);
   S.foes=S.foes.filter(e=>e.hp>0);
@@ -360,6 +391,11 @@ function update(dt){
     if(d<pull+20){h.x+=dx/d*220*dt;h.y+=dy/d*220*dt;}
     if(d<p.r+10){h.t=99;p.hp=Math.min(p.max,p.hp+20);burst(h.x,h.y,'#ff6b8a',6,80);}}
   S.drops=S.drops.filter(h=>h.t<20);
+  // credits on the ground: walk close to pick them up
+  for(const c of S.cr){c.t+=dt;const dx=p.x-c.x,dy=p.y-c.y,d=hyp(dx,dy)||1;
+    if(d<pull+10){const v=260+(pull+10-d)*4;c.x+=dx/d*v*dt;c.y+=dy/d*v*dt;}
+    if(d<p.r+8){c.t=99;S.credits+=c.v;S.fx.length<350&&S.fx.push({x:c.x,y:c.y,vx:0,vy:-40,t:0,life:.5,col:'#7fe3ff',r:2.5});}}
+  S.cr=S.cr.filter(c=>c.t<30);
   updFx(dt);
   if(state!=='play')return;
   // wave end
@@ -442,6 +478,14 @@ function draw(now){
   for(let j=j0;j<j0+VH/G+3;j++){ctx.moveTo(cx-G,j*G);ctx.lineTo(cx+VW+G,j*G);}
   ctx.stroke();
   for(let i=i0;i<i0+VW/G+3;i++)for(let j=j0;j<j0+VH/G+3;j++){const h=hash(i,j);if(h<.22){ctx.fillStyle=h<.08?'#2a2145':'#1f1a33';ctx.beginPath();ctx.arc(i*G+hash(j,i)*G,j*G+h*4*G,2+h*14,0,TAU);ctx.fill();}}
+  // obstacles
+  for(const o of obsNear(p.x,p.y,Math.max(VW,VH)/2+20,[])){
+    if(Math.abs(o.x-p.x)>VW/2+o.r+10||Math.abs(o.y-p.y)>VH/2+o.r+10)continue;
+    ctx.fillStyle='#07050c88';ctx.beginPath();ctx.ellipse(o.x+3,o.y+o.r*.35,o.r*1.05,o.r*.75,0,0,TAU);ctx.fill();
+    const n=o.pts.length,poly=(sc2,dy)=>{ctx.beginPath();for(let q=0;q<n;q++){const a=o.rot+q*TAU/n,rr2=o.r*o.pts[q]*sc2;q?ctx.lineTo(o.x+Math.cos(a)*rr2,o.y+dy+Math.sin(a)*rr2):ctx.moveTo(o.x+Math.cos(a)*rr2,o.y+dy+Math.sin(a)*rr2);}ctx.closePath();};
+    if(o.kind==='rock'){ctx.fillStyle='#2c2740';poly(1.05,0);ctx.fill();ctx.fillStyle='#3d3657';poly(.85,-3);ctx.fill();ctx.fillStyle='#4d4669';poly(.4,-o.r*.3);ctx.fill();}
+    else{ctx.fillStyle='#231f35';poly(1.05,0);ctx.fill();ctx.fillStyle='#3a3354';poly(.9,-4);ctx.fill();ctx.strokeStyle='#6b5fa0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(o.x,o.y-4,o.r*.45,0,TAU);ctx.stroke();ctx.fillStyle='#8b7fd0';ctx.beginPath();ctx.arc(o.x,o.y-4,o.r*.16,0,TAU);ctx.fill();}
+  }
   // warm glow
   const fl=1+Math.sin(now/90)*.03+Math.sin(now/37)*.02;
   let g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,170*fl);g.addColorStop(0,'rgba(255,190,80,.22)');g.addColorStop(1,'rgba(255,190,80,0)');
@@ -464,9 +508,14 @@ function draw(now){
       ctx.strokeStyle='#cfe9f2';ctx.lineWidth=5;ctx.lineCap='butt';ctx.beginPath();ctx.moveTo(d.x,d.y);ctx.lineTo(d.x+Math.cos(d.aim)*17,d.y+Math.sin(d.aim)*17);ctx.stroke();}
     if(d.b==='beacon'){const pulse=.5+.5*Math.sin(now/300);let gg=ctx.createRadialGradient(d.x,d.y,0,d.x,d.y,75);gg.addColorStop(0,`rgba(255,107,138,${.18+.08*pulse})`);gg.addColorStop(1,'rgba(255,107,138,0)');ctx.fillStyle=gg;ctx.beginPath();ctx.arc(d.x,d.y,75,0,TAU);ctx.fill();
       ctx.fillStyle='#ff6b8a';ctx.beginPath();ctx.arc(d.x,d.y,8,0,TAU);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(d.x,d.y,3.5,0,TAU);ctx.fill();}
-    for(let i=0;i<d.lv;i++){ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(d.x-(d.lv-1)*5+i*10,d.y+(d.b==='wall'?36:22),3,0,TAU);ctx.fill();}
+    for(let i=0;i<d.lv;i++){ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(d.x-(d.lv-1)*3.5+i*7,d.y+(d.b==='wall'?36:22),2.4,0,TAU);ctx.fill();}
     if(d.stand>0){ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(d.x,d.y,sr(d)+10,-Math.PI/2,-Math.PI/2+TAU*d.stand/.5);ctx.stroke();}
   }
+  // credits on the ground
+  for(const c of S.cr){if(Math.abs(c.x-p.x)>VW/2+20||Math.abs(c.y-p.y)>VH/2+20)continue;if(c.t>26&&Math.floor(c.t*8)%2)continue;
+    const big=c.v>=6,r=big?5.5:3.8,b=Math.sin(now/200+c.ph)*1.5;
+    ctx.fillStyle='rgba(127,227,255,.25)';ctx.beginPath();ctx.arc(c.x,c.y+b,r+4,0,TAU);ctx.fill();
+    ctx.fillStyle=big?'#bff3ff':'#7fe3ff';ctx.beginPath();ctx.moveTo(c.x,c.y+b-r*1.3);ctx.lineTo(c.x+r,c.y+b);ctx.lineTo(c.x,c.y+b+r*1.3);ctx.lineTo(c.x-r,c.y+b);ctx.closePath();ctx.fill();}
   // hearts
   for(const h of S.drops){if(h.t>16&&Math.floor(h.t*8)%2)continue;ctx.font='16px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('❤️',h.x,h.y+Math.sin(h.t*4)*2);}
   // embers orbit
